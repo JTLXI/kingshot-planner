@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kingshot Plan Board</title>
+<meta name="description" content="A free fan-made planner for Kingshot: track resources and speedups, plan upgrades, and see what you're short.">
+<style>
+  :root {
+    --bg: #11151c; --panel: #1a202b; --panel2: #222a37; --line: #2f3a4b;
+    --text: #e8ecf2; --muted: #93a0b4; --accent: #e0a842; --accent2: #4fa3e0;
+    --good: #4cc38a; --bad: #e5645b; --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 14px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header h1 { margin: 0; font-size: 20px; letter-spacing: .3px; }
+  header h1 span { color: var(--accent); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 10px 20px 0; border-bottom: 1px solid var(--line); background: var(--panel); }
+  nav button { background: none; border: none; color: var(--muted); padding: 10px 14px; font: inherit; cursor: pointer; border-bottom: 3px solid transparent; }
+  nav button.active { color: var(--text); border-bottom-color: var(--accent); }
+  main { max-width: 1150px; margin: 0 auto; padding: 20px; }
+  section.tab { display: none; }
+  section.tab.active { display: block; }
+  h2 { font-size: 18px; margin: 0 0 4px; }
+  p.hint { color: var(--muted); margin: 0 0 16px; font-size: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  input, select { width: 100%; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; font: inherit; }
+  input:focus, select:focus { outline: 2px solid var(--accent2); outline-offset: 0; }
+  .time { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .time input { text-align: center; }
+  button.btn { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 7px; padding: 8px 14px; font: inherit; cursor: pointer; }
+  button.btn:hover { border-color: var(--accent2); }
+  button.primary { background: var(--accent); color: #1b1407; border-color: var(--accent); font-weight: 600; }
+  button.danger:hover { border-color: var(--bad); color: var(--bad); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { color: var(--muted); font-weight: 500; font-size: 13px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.done td { opacity: .45; text-decoration: line-through; }
+  tr.done td:first-child, tr.done td:last-child { text-decoration: none; }
+  .scroll { overflow-x: auto; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 12px; background: var(--panel2); border: 1px solid var(--line); }
+  .ok { color: var(--good); } .short { color: var(--bad); }
+  .stats { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  .stat { background: var(--panel2); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
+  .stat .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .stat .v { font-size: 20px; font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .stat .s { font-size: 13px; margin-top: 2px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-top: 12px; }
+  .empty { color: var(--muted); text-align: center; padding: 24px; }
+  .bar { height: 6px; background: var(--panel2); border-radius: 99px; overflow: hidden; margin-top: 6px; }
+  .bar > div { height: 100%; background: var(--good); }
+  .bar > div.partial { background: var(--accent); }
+  footer { color: var(--muted); font-size: 13px; text-align: center; padding: 24px; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--accent2); color: #08121b; padding: 10px 18px; border-radius: 8px; font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  @media print {
+    header .actions, nav, footer, .no-print { display: none !important; }
+    section.tab { display: block !important; }
+    body { background: #fff; color: #000; }
+    .card, .stat { background: #fff; border-color: #ccc; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>⚔️ Kingshot <span>Plan Board</span></h1>
+  <div class="actions">
+    <button class="btn" id="btnSave">💾 Save file</button>
+    <button class="btn" id="btnLoad">📂 Load file</button>
+    <button class="btn" onclick="window.print()">🖨️ Print</button>
+    <button class="btn danger" id="btnReset">Reset</button>
+    <input type="file" id="fileInput" accept="application/json" hidden>
+  </div>
+</header>
+
+<nav id="tabs">
+  <button data-tab="summary" class="active">📊 Summary</button>
+  <button data-tab="plan">🏗️ Upgrade Plan</button>
+  <button data-tab="inventory">📦 Inventory</button>
+  <button data-tab="speedups">⏩ Speedup Counter</button>
+  <button data-tab="timecalc">⏱️ Time Calculator</button>
+</nav>
+
+<main>
+  <!-- SUMMARY -->
+  <section class="tab active" id="tab-summary">
+    <h2>Summary</h2>
+    <p class="hint">Everything still to do in your plan, measured against what you own. Completed upgrades are left out.</p>
+    <div class="card">
+      <h3 style="margin:0 0 10px;font-size:15px">Resources</h3>
+      <div class="stats" id="resStats"></div>
+    </div>
+    <div class="card">
+      <h3 style="margin:0 0 10px;font-size:15px">Time &amp; speedups <span class="pill">speed bonuses applied</span></h3>
+      <div class="stats" id="timeStats"></div>
+      <p class="hint" style="margin:12px 0 0" id="timeNote"></p>
+    </div>
+  </section>
+
+  <!-- PLAN -->
+  <section class="tab" id="tab-plan">
+    <h2>Upgrade Plan</h2>
+    <p class="hint">Add each upgrade you're aiming for, with the cost and base time shown in-game. Amounts accept shortcuts like <b>250k</b>, <b>1.5m</b> or <b>2b</b>.</p>
+    <div class="card no-print">
+      <div class="grid">
+        <div><label>Upgrade name</label><input id="fName" placeholder="e.g. Town Center 22"></div>
+        <div><label>Type</label>
+          <select id="fType">
+            <option value="construction">Construction</option>
+            <option value="research">Research</option>
+            <option value="training">Training</option>
+            <option value="other">Other (no speedups)</option>
+          </select></div>
+        <div id="fResWrap" style="display:contents"></div>
+        <div><label>Base time (days / hours / minutes)</label>
+          <div class="time"><input id="fD" placeholder="d"><input id="fH" placeholder="h"><input id="fM" placeholder="m"></div></div>
+        <div><label>Notes (optional)</label><input id="fNotes" placeholder="e.g. needs Barracks 21"></div>
+      </div>
+      <div class="row">
+        <button class="btn primary" id="btnAdd">+ Add upgrade</button>
+        <button class="btn" id="btnCancel" hidden>Cancel edit</button>
+      </div>
+    </div>
+    <div class="card scroll">
+      <table>
+        <thead id="planHead"></thead>
+        <tbody id="planBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- INVENTORY -->
+  <section class="tab" id="tab-inventory">
+    <h2>Inventory</h2>
+    <p class="hint">What you own right now. Changes save automatically.</p>
+    <div class="card">
+      <h3 style="margin:0 0 10px;font-size:15px">Resources</h3>
+      <div class="grid" id="invRes"></div>
+    </div>
+    <div class="card">
+      <h3 style="margin:0 0 10px;font-size:15px">Speedups (total time)</h3>
+      <p class="hint">Tip: use the <b>Speedup Counter</b> tab to add these up from item counts.</p>
+      <div class="grid" id="invSpd"></div>
+    </div>
+    <div class="card">
+      <h3 style="margin:0 0 10px;font-size:15px">Speed bonuses</h3>
+      <p class="hint">Your bonus % from the game's stats screen. Real time = base time ÷ (1 + bonus).</p>
+      <div class="grid" id="invBonus"></div>
+    </div>
+  </section>
+
+  <!-- SPEEDUP COUNTER -->
+  <section class="tab" id="tab-speedups">
+    <h2>Speedup Counter</h2>
+    <p class="hint">Enter how many of each speedup item you have, then send the total to your inventory.</p>
+    <div class="card">
+      <div class="grid">
+        <div><label>Speedup type</label><select id="scType"></select></div>
+      </div>
+      <div class="grid" id="scItems" style="margin-top:12px"></div>
+      <div class="row">
+        <div class="stat" style="min-width:220px"><div class="k">Total</div><div class="v" id="scTotal">0m</div></div>
+        <button class="btn primary" id="scSet">Set as inventory</button>
+        <button class="btn" id="scAdd">Add to inventory</button>
+        <button class="btn" id="scClear">Clear</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- TIME CALCULATOR -->
+  <section class="tab" id="tab-timecalc">
+    <h2>Time Calculator</h2>
+    <p class="hint">Quick check: how long a single upgrade really takes with your speed bonus.</p>
+    <div class="card">
+      <div class="grid">
+        <div><label>Base time (days / hours / minutes)</label>
+          <div class="time"><input id="tcD" placeholder="d"><input id="tcH" placeholder="h"><input id="tcM" placeholder="m"></div></div>
+        <div><label>Speed bonus %</label><input id="tcB" placeholder="e.g. 85"></div>
+        <div><label>Help from alliance (count)</label><input id="tcHelp" placeholder="optional"></div>
+        <div><label>Minutes cut per help</label><input id="tcHelpMin" placeholder="optional"></div>
+      </div>
+      <div class="stats" style="margin-top:14px">
+        <div class="stat"><div class="k">With bonus</div><div class="v" id="tcOut">—</div></div>
+        <div class="stat"><div class="k">After alliance help</div><div class="v" id="tcOut2">—</div></div>
+        <div class="stat"><div class="k">Time saved</div><div class="v" id="tcSaved">—</div></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  Fan-made tool. Not affiliated with or endorsed by Century Games. Your data stays in your browser.
+</footer>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  // ---------- constants ----------
+  const STORAGE_KEY = "kingshot-plan-board-v1";
+  const RESOURCES = [
+    { key: "bread", label: "🍞 Bread" },
+    { key: "wood", label: "🪵 Wood" },
+    { key: "stone", label: "🪨 Stone" },
+    { key: "iron", label: "⛓️ Iron" },
+    { key: "truegold", label: "✨ True Gold" },
+  ];
+  const SPEEDUPS = [
+    { key: "general", label: "General" },
+    { key: "construction", label: "Construction" },
+    { key: "research", label: "Research" },
+    { key: "training", label: "Training" },
+    { key: "healing", label: "Healing" },
+  ];
+  const BONUS_TYPES = ["construction", "research", "training"];
+  // item denominations in minutes
+  const ITEM_SIZES = [1, 5, 10, 15, 30, 60, 180, 480, 1440, 4320];
+
+  const defaultState = () => ({
+    inventory: Object.fromEntries(RESOURCES.map(r => [r.key, 0])),
+    speedups: Object.fromEntries(SPEEDUPS.map(s => [s.key, 0])),
+    bonus: Object.fromEntries(BONUS_TYPES.map(b => [b, 0])),
+    plan: [],
+    counter: {},
+  });
+
+  let state = load();
+  let editingId = null;
+
+  // ---------- helpers ----------
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  function parseAmount(v) {
+    if (v == null) return 0;
+    const s = String(v).trim().toLowerCase().replace(/,/g, "");
+    if (!s) return 0;
+    const m = s.match(/^(-?\d*\.?\d+)\s*([kmb])?$/);
+    if (!m) return 0;
+    const mult = { k: 1e3, m: 1e6, b: 1e9 }[m[2]] || 1;
+    return Math.max(0, Math.round(parseFloat(m[1]) * mult));
+  }
+  function fmtAmount(n) {
+    n = Math.round(n);
+    const a = Math.abs(n);
+    if (a >= 1e9) return (n / 1e9).toFixed(2).replace(/\.?0+$/, "") + "B";
+    if (a >= 1e6) return (n / 1e6).toFixed(2).replace(/\.?0+$/, "") + "M";
+    if (a >= 1e4) return (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K";
+    return n.toLocaleString();
+  }
+  const fmtInput = n => n ? Math.round(n).toLocaleString("en-US") : "";
+  const num = v => { const n = parseFloat(String(v).replace(/,/g, "")); return isFinite(n) && n > 0 ? n : 0; };
+  const dhmToMin = (d, h, m) => num(d) * 1440 + num(h) * 60 + num(m);
+  function minToDhm(min) {
+    min = Math.max(0, Math.round(min));
+    return { d: Math.floor(min / 1440), h: Math.floor((min % 1440) / 60), m: min % 60 };
+  }
+  function fmtTime(min) {
+    min = Math.round(min);
+    if (min <= 0) return "0m";
+    const { d, h, m } = minToDhm(min);
+    return [d && d + "d", h && h + "h", m && m + "m"].filter(Boolean).join(" ");
+  }
+  const fmtSize = m => m >= 1440 ? m / 1440 + "d" : m >= 60 ? m / 60 + "h" : m + "m";
+  const adjusted = (base, type) => BONUS_TYPES.includes(type) ? base / (1 + (state.bonus[type] || 0) / 100) : base;
+
+  function load() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      return raw ? mergeState(raw) : defaultState();
+    } catch { return defaultState(); }
+  }
+  function mergeState(raw) {
+    const d = defaultState();
+    return {
+      inventory: { ...d.inventory, ...(raw.inventory || {}) },
+      speedups: { ...d.speedups, ...(raw.speedups || {}) },
+      bonus: { ...d.bonus, ...(raw.bonus || {}) },
+      plan: Array.isArray(raw.plan) ? raw.plan : [],
+      counter: raw.counter || {},
+    };
+  }
+  function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+  function toast(msg) {
+    const t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 1800);
+  }
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+  // ---------- tabs ----------
+  $("tabs").addEventListener("click", e => {
+    const b = e.target.closest("button[data-tab]"); if (!b) return;
+    document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("active", x === b));
+    document.querySelectorAll("section.tab").forEach(s => s.classList.toggle("active", s.id === "tab-" + b.dataset.tab));
+    if (b.dataset.tab === "summary") renderSummary();
+  });
+
+  // ---------- inventory ----------
+  function timeField(id, label, minutes) {
+    const { d, h, m } = minToDhm(minutes);
+    return `<div><label>${esc(label)}</label><div class="time" data-time="${id}">
+      <input value="${d || ""}" placeholder="d"><input value="${h || ""}" placeholder="h"><input value="${m || ""}" placeholder="m"></div></div>`;
+  }
+  function renderInventory() {
+    $("invRes").innerHTML = RESOURCES.map(r =>
+      `<div><label>${r.label}</label><input data-res="${r.key}" value="${fmtInput(state.inventory[r.key])}" placeholder="0"></div>`).join("");
+    $("invSpd").innerHTML = SPEEDUPS.map(s => timeField(s.key, s.label, state.speedups[s.key])).join("");
+    $("invBonus").innerHTML = BONUS_TYPES.map(b =>
+      `<div><label>${b[0].toUpperCase() + b.slice(1)} speed %</label><input data-bonus="${b}" value="${state.bonus[b] || ""}" placeholder="0"></div>`).join("");
+  }
+  $("tab-inventory").addEventListener("input", e => {
+    const el = e.target;
+    if (el.dataset.res) state.inventory[el.dataset.res] = parseAmount(el.value);
+    else if (el.dataset.bonus) state.bonus[el.dataset.bonus] = num(el.value);
+    else {
+      const wrap = el.closest("[data-time]"); if (!wrap) return;
+      const [d, h, m] = wrap.querySelectorAll("input");
+      state.speedups[wrap.dataset.time] = dhmToMin(d.value, h.value, m.value);
+    }
+    save(); renderPlan();
+  });
+  $("tab-inventory").addEventListener("change", e => {
+    if (e.target.dataset.res) e.target.value = fmtInput(state.inventory[e.target.dataset.res]);
+  });
+
+  // ---------- plan ----------
+  $("fResWrap").innerHTML = RESOURCES.map(r =>
+    `<div><label>${r.label} cost</label><input data-fres="${r.key}" placeholder="0"></div>`).join("");
+
+  function readForm() {
+    const item = {
+      id: editingId || uid(),
+      name: $("fName").value.trim() || "Untitled upgrade",
+      type: $("fType").value,
+      cost: {},
+      time: dhmToMin($("fD").value, $("fH").value, $("fM").value),
+      notes: $("fNotes").value.trim(),
+      done: false,
+    };
+    document.querySelectorAll("[data-fres]").forEach(i => item.cost[i.dataset.fres] = parseAmount(i.value));
+    return item;
+  }
+  function clearForm() {
+    ["fName", "fD", "fH", "fM", "fNotes"].forEach(id => $(id).value = "");
+    document.querySelectorAll("[data-fres]").forEach(i => i.value = "");
+    editingId = null; $("btnAdd").textContent = "+ Add upgrade"; $("btnCancel").hidden = true;
+  }
+  $("btnAdd").addEventListener("click", () => {
+    const item = readForm();
+    if (editingId) {
+      const i = state.plan.findIndex(p => p.id === editingId);
+      if (i >= 0) { item.done = state.plan[i].done; state.plan[i] = item; }
+      toast("Upgrade updated");
+    } else { state.plan.push(item); toast("Upgrade added"); }
+    clearForm(); save(); renderPlan(); $("fName").focus();
+  });
+  $("btnCancel").addEventListener("click", clearForm);
+  $("fNotes").addEventListener("keydown", e => { if (e.key === "Enter") $("btnAdd").click(); });
+
+  function renderPlan() {
+    $("planHead").innerHTML = `<tr><th>✓</th><th>Upgrade</th><th>Type</th>${RESOURCES.map(r => `<th class="num">${r.label}</th>`).join("")}<th class="num">Real time</th><th></th><th class="no-print"></th></tr>`;
+    if (!state.plan.length) {
+      $("planBody").innerHTML = `<tr><td colspan="${RESOURCES.length + 6}" class="empty">No upgrades yet. Add your first one above.</td></tr>`;
+      return;
+    }
+    $("planBody").innerHTML = state.plan.map((p, idx) => {
+      const affordable = RESOURCES.every(r => (p.cost[r.key] || 0) <= state.inventory[r.key]);
+      return `<tr class="${p.done ? "done" : ""}" data-id="${p.id}">
+        <td><input type="checkbox" data-act="done" ${p.done ? "checked" : ""} style="width:auto"></td>
+        <td><b>${esc(p.name)}</b>${p.notes ? `<div style="color:var(--muted);font-size:12px">${esc(p.notes)}</div>` : ""}</td>
+        <td><span class="pill">${esc(p.type)}</span></td>
+        ${RESOURCES.map(r => {
+          const c = p.cost[r.key] || 0;
+          return `<td class="num ${c && c > state.inventory[r.key] ? "short" : ""}">${c ? fmtAmount(c) : "—"}</td>`;
+        }).join("")}
+        <td class="num">${fmtTime(adjusted(p.time, p.type))}</td>
+        <td>${p.done ? "" : affordable ? '<span class="pill ok">affordable</span>' : '<span class="pill short">short</span>'}</td>
+        <td class="no-print" style="white-space:nowrap">
+          <button class="btn" data-act="up" title="Move up" ${idx === 0 ? "disabled" : ""}>↑</button>
+          <button class="btn" data-act="edit">Edit</button>
+          <button class="btn danger" data-act="del">✕</button>
+        </td></tr>`;
+    }).join("");
+  }
+  $("planBody").addEventListener("click", e => {
+    const el = e.target.closest("[data-act]"); if (!el) return;
+    const id = el.closest("tr").dataset.id;
+    const i = state.plan.findIndex(p => p.id === id); if (i < 0) return;
+    const p = state.plan[i];
+    switch (el.dataset.act) {
+      case "done": p.done = el.checked; break;
+      case "up": if (i > 0) [state.plan[i - 1], state.plan[i]] = [state.plan[i], state.plan[i - 1]]; break;
+      case "del": if (!confirm(`Delete "${p.name}"?`)) return; state.plan.splice(i, 1); break;
+      case "edit": {
+        editingId = p.id;
+        $("fName").value = p.name; $("fType").value = p.type; $("fNotes").value = p.notes || "";
+        const t = minToDhm(p.time); $("fD").value = t.d || ""; $("fH").value = t.h || ""; $("fM").value = t.m || "";
+        document.querySelectorAll("[data-fres]").forEach(inp => inp.value = fmtInput(p.cost[inp.dataset.fres]));
+        $("btnAdd").textContent = "Save changes"; $("btnCancel").hidden = false;
+        $("fName").focus(); window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+    }
+    save(); renderPlan();
+  });
+
+  // ---------- summary ----------
+  function renderSummary() {
+    const pending = state.plan.filter(p => !p.done);
+    $("resStats").innerHTML = RESOURCES.map(r => {
+      const need = pending.reduce((s, p) => s + (p.cost[r.key] || 0), 0);
+      const have = state.inventory[r.key] || 0;
+      const pct = need ? Math.min(100, have / need * 100) : 100;
+      const diff = have - need;
+      return `<div class="stat"><div class="k">${r.label}</div>
+        <div class="v">${fmtAmount(need)}</div>
+        <div class="s">have ${fmtAmount(have)} · ${diff >= 0 ? `<span class="ok">enough</span>` : `<span class="short">short ${fmtAmount(-diff)}</span>`}</div>
+        <div class="bar"><div class="${pct < 100 ? "partial" : ""}" style="width:${pct}%"></div></div></div>`;
+    }).join("");
+
+    // time: type-specific pools first, then general covers the rest
+    let leftover = 0, html = "";
+    for (const t of BONUS_TYPES) {
+      const need = pending.filter(p => p.type === t).reduce((s, p) => s + adjusted(p.time, t), 0);
+      const pool = state.speedups[t] || 0;
+      const rest = Math.max(0, need - pool);
+      leftover += rest;
+      html += `<div class="stat"><div class="k">${t}</div><div class="v">${fmtTime(need)}</div>
+        <div class="s">${pool ? `${fmtTime(Math.min(pool, need))} from ${t} speedups` : `no ${t} speedups`}</div>
+        <div class="s">${rest ? `<span class="short">${fmtTime(rest)} still to cover</span>` : `<span class="ok">covered</span>`}</div></div>`;
+    }
+    const general = state.speedups.general || 0;
+    const final = Math.max(0, leftover - general);
+    html += `<div class="stat"><div class="k">General speedups</div><div class="v">${fmtTime(Math.min(general, leftover))}</div>
+      <div class="s">used of ${fmtTime(general)}</div>
+      <div class="s">${fmtTime(Math.max(0, general - leftover))} left over</div></div>`;
+    html += `<div class="stat"><div class="k">Overall</div><div class="v ${final ? "short" : "ok"}">${final ? "short " + fmtTime(final) : "all covered"}</div>
+      <div class="s">${pending.length} upgrade${pending.length === 1 ? "" : "s"} pending</div></div>`;
+    $("timeStats").innerHTML = html;
+    const other = pending.filter(p => p.type === "other").reduce((s, p) => s + p.time, 0);
+    $("timeNote").textContent = other ? `Plus ${fmtTime(other)} of "Other" time that speedups don't apply to.` : "Type-specific speedups are used first; General speedups cover whatever is left.";
+  }
+
+  // ---------- speedup counter ----------
+  $("scType").innerHTML = SPEEDUPS.map(s => `<option value="${s.key}">${s.label}</option>`).join("");
+  function renderCounter() {
+    const type = $("scType").value;
+    const counts = state.counter[type] || {};
+    $("scItems").innerHTML = ITEM_SIZES.map(sz =>
+      `<div><label>${fmtSize(sz)} items</label><input data-sz="${sz}" value="${counts[sz] || ""}" placeholder="0"></div>`).join("");
+    updateCounterTotal();
+  }
+  function counterTotal() {
+    const counts = state.counter[$("scType").value] || {};
+    return ITEM_SIZES.reduce((s, sz) => s + sz * (counts[sz] || 0), 0);
+  }
+  function updateCounterTotal() { $("scTotal").textContent = fmtTime(counterTotal()); }
+  $("scType").addEventListener("change", renderCounter);
+  $("scItems").addEventListener("input", e => {
+    const sz = e.target.dataset.sz; if (!sz) return;
+    const type = $("scType").value;
+    (state.counter[type] ||= {})[sz] = Math.floor(num(e.target.value));
+    save(); updateCounterTotal();
+  });
+  $("scSet").addEventListener("click", () => {
+    const t = $("scType").value; state.speedups[t] = counterTotal();
+    save(); renderInventory(); toast(`${t} speedups set to ${fmtTime(state.speedups[t])}`);
+  });
+  $("scAdd").addEventListener("click", () => {
+    const t = $("scType").value; state.speedups[t] += counterTotal();
+    save(); renderInventory(); toast(`${t} speedups now ${fmtTime(state.speedups[t])}`);
+  });
+  $("scClear").addEventListener("click", () => { state.counter[$("scType").value] = {}; save(); renderCounter(); });
+
+  // ---------- time calculator ----------
+  function calcTime() {
+    const base = dhmToMin($("tcD").value, $("tcH").value, $("tcM").value);
+    if (!base) { ["tcOut", "tcOut2", "tcSaved"].forEach(id => $(id).textContent = "—"); return; }
+    const withBonus = base / (1 + num($("tcB").value) / 100);
+    const afterHelp = Math.max(0, withBonus - num($("tcHelp").value) * num($("tcHelpMin").value));
+    $("tcOut").textContent = fmtTime(withBonus);
+    $("tcOut2").textContent = fmtTime(afterHelp);
+    $("tcSaved").textContent = fmtTime(base - afterHelp);
+  }
+  ["tcD", "tcH", "tcM", "tcB", "tcHelp", "tcHelpMin"].forEach(id => $(id).addEventListener("input", calcTime));
+
+  // ---------- save / load / reset ----------
+  $("btnSave").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `kingshot-plan-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click(); URL.revokeObjectURL(a.href);
+  });
+  $("btnLoad").addEventListener("click", () => $("fileInput").click());
+  $("fileInput").addEventListener("change", async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { state = mergeState(JSON.parse(await f.text())); save(); renderAll(); toast("Plan loaded"); }
+    catch { alert("That file couldn't be read as a saved plan."); }
+    e.target.value = "";
+  });
+  $("btnReset").addEventListener("click", () => {
+    if (!confirm("Clear your whole plan, inventory and settings? Save a file first if you want a backup.")) return;
+    state = defaultState(); save(); clearForm(); renderAll(); toast("Everything cleared");
+  });
+
+  function renderAll() { renderInventory(); renderPlan(); renderCounter(); renderSummary(); }
+  renderAll();
+})();
+</script>
+</body>
+</html>

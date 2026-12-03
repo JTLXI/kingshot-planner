@@ -4,158 +4,310 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KvK Sign-ups · Kingshot Plan Board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
-  :root {
-    --bg: #11151c; --panel: #1a202b; --panel2: #222a37; --line: #2f3a4b;
-    --text: #e8ecf2; --muted: #93a0b4; --accent: #e0a842; --accent2: #4fa3e0;
-    --good: #4cc38a; --bad: #e5645b; --radius: 10px;
-  }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
-  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 14px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
-  header h1 { margin: 0; font-size: 20px; }
-  header h1 span { color: var(--accent); }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #0b1220; color: #f3ecd9; }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 14px 20px; }
+  header h1 { margin: 0; }
   a { color: var(--accent2); }
-  main { max-width: 1150px; margin: 0 auto; padding: 20px; }
-  h2 { font-size: 18px; margin: 0 0 4px; }
-  h3 { margin: 0 0 10px; font-size: 15px; }
-  p.hint { color: var(--muted); margin: 0 0 16px; font-size: 14px; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
-  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+  nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 20px 0; position: sticky; top: 0; z-index: 5; backdrop-filter: blur(6px); }
+  nav button { background: none; border: none; color: var(--muted); padding: 10px 14px; font-size: 15px; cursor: pointer; border-bottom: 3px solid transparent; }
+  main { max-width: 1250px; margin: 0 auto; padding: 20px; }
+  section.tab { display: none; } section.tab.active { display: block; }
+  h2 { font-size: 22px; margin: 0 0 4px; }
+  h3 { margin: 0 0 10px; font-size: 16px; }
+  p.hint { color: var(--muted); margin: 0 0 14px; font-size: 14px; }
+  .card { border-radius: var(--radius); padding: 18px; margin-bottom: 16px; }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
   label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
-  input, select { width: 100%; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; font: inherit; }
+  input, select, textarea { width: 100%; color: var(--text); border: 1px solid; border-radius: 8px; padding: 9px 11px; font: inherit; }
   input:focus, select:focus { outline: 2px solid var(--accent2); }
-  button.btn { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 7px; padding: 8px 14px; font: inherit; cursor: pointer; text-decoration: none; }
+  input[type=checkbox] { width: auto; }
+  button.btn, a.btn { display: inline-block; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 9px 15px; font: inherit; cursor: pointer; text-decoration: none; }
   button.btn:hover, a.btn:hover { border-color: var(--accent2); }
-  a.btn { display: inline-block; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 7px; padding: 8px 14px; text-decoration: none; }
-  button.primary { background: var(--accent); color: #1b1407; border-color: var(--accent); font-weight: 600; }
   button.danger:hover { border-color: var(--bad); color: var(--bad); }
+  button.small { padding: 4px 9px; font-size: 13px; }
   button:disabled { opacity: .5; cursor: not-allowed; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-  th { color: var(--muted); font-weight: 500; font-size: 13px; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle; white-space: nowrap; }
+  th { font-weight: 600; font-size: 12.5px; }
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-  td select, td input { padding: 4px 6px; min-width: 90px; }
+  td select { padding: 4px 6px; min-width: 120px; }
   .scroll { overflow-x: auto; }
-  .pill { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 12px; background: var(--panel2); border: 1px solid var(--line); }
-  .pill.open, .pill.confirmed { color: var(--good); border-color: var(--good); }
+  .pill { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 12px; border: 1px solid var(--line); }
+  .pill.open, .pill.confirmed, .pill.verified { color: var(--good); border-color: var(--good); }
   .pill.closed, .pill.declined { color: var(--bad); border-color: var(--bad); }
   .pill.reserve { color: var(--accent); border-color: var(--accent); }
-  .msg { margin-top: 10px; font-size: 14px; }
+  .msg { margin-top: 10px; font-size: 14px; min-height: 1em; }
   .msg.ok { color: var(--good); } .msg.err { color: var(--bad); }
-  .empty { color: var(--muted); text-align: center; padding: 24px; }
-  .stats { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+  .empty { color: var(--muted); text-align: center; padding: 24px; white-space: normal; }
+  .stats { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
   .stats span { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
-  .admin-only { display: none; }
-  body.is-admin .admin-only { display: revert; }
-  body.is-admin .card.admin-only { display: block; }
+  .step { display: flex; gap: 10px; align-items: baseline; }
+  .step b { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--gold); color: #2b1b05; font-size: 13px; flex: none; }
+  .checks { display: flex; flex-wrap: wrap; gap: 8px; }
+  .checks label { display: flex; align-items: center; gap: 8px; margin: 0; padding: 9px 14px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); cursor: pointer; background: var(--panel2); }
+  .checks label:has(input:checked) { border-color: var(--accent); background: rgba(232,184,74,.12); }
+  .slots { display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); }
+  .slot { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 4px; text-align: center; cursor: pointer; color: var(--text); font: inherit; line-height: 1.15; }
+  .slot b { display: block; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .slot small { color: var(--muted); font-size: 11px; }
+  .slot.on { background: var(--gold); border-color: #fbe39a; color: #2b1b05; }
+  .slot.on small { color: #4a3510; }
+  .proofs { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+  .drop { border: 2px dashed var(--line); border-radius: 10px; padding: 12px; text-align: center; background: var(--panel2); }
+  .drop img { max-width: 100%; max-height: 140px; border-radius: 6px; display: block; margin: 8px auto 0; }
+  .drop input { border: none; background: none; padding: 6px 0 0; color: var(--muted); font-size: 13px; }
+  .drop input::file-selector-button { background: var(--gold); color: #2b1b05; border: 1px solid #fbe39a; border-radius: 7px; padding: 7px 12px; margin-right: 8px; font-weight: 700; cursor: pointer; }
+  .admin-only { display: none !important; }
+  body.is-admin .admin-only { display: revert !important; }
+  body.is-admin nav .admin-only { display: inline-block !important; }
+  body.is-admin .card.admin-only { display: block !important; }
+  tr.mine td { background: rgba(232,184,74,.15); }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.8); display: none; align-items: flex-start; justify-content: center; padding: 30px 14px; overflow: auto; z-index: 50; }
+  .modal.show { display: flex; }
+  .modal .card { max-width: 1000px; width: 100%; }
+  .modal img { max-width: 100%; border-radius: 8px; border: 1px solid var(--line); display: block; margin-bottom: 14px; }
+  .dayrow { display: grid; grid-template-columns: 1fr 180px auto; gap: 8px; margin-bottom: 8px; }
+  .tz { font-size: 13px; color: var(--muted); }
   footer { color: var(--muted); font-size: 13px; text-align: center; padding: 24px; }
-  .setup { border-color: var(--accent); }
 </style>
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
 <header>
-  <h1>🛡️ KvK <span>Sign-ups</span></h1>
-  <a class="btn" href="./">← Back to Planner</a>
+  <h1>⚔️ KvK <span>Sign-ups</span></h1>
+  <a class="btn" href="./">🏰 Back to Planner</a>
 </header>
 
-<main>
-  <div class="card setup" id="setupNotice" hidden>
-    <h3>Sign-ups aren't connected yet</h3>
-    <p class="hint" style="margin:0">The site owner still needs to add the Firebase settings to <code>firebase-config.js</code>.</p>
-  </div>
+<div class="card" id="setupNotice" hidden style="max-width:700px;margin:20px auto">
+  <h3>Sign-ups aren't connected yet</h3>
+  <p class="hint" style="margin:0">The site owner still needs to add the Firebase settings to <code>firebase-config.js</code>.</p>
+</div>
 
-  <div id="app" hidden>
+<div id="app" hidden>
+  <nav id="tabs">
+    <button data-tab="signup" class="active">📝 Sign Up</button>
+    <button data-tab="schedule">🕒 Schedule</button>
+    <button data-tab="roster">📜 Roster</button>
+    <button data-tab="admin" class="admin-only">👑 Admin</button>
+  </nav>
+  <main>
     <div class="card">
       <h2 id="evTitle">KvK</h2>
       <p class="hint" id="evInfo" style="margin:4px 0 0"></p>
+      <p class="tz" style="margin:6px 0 0">All times are <b>UTC (game time)</b>. Your local time is shown in small text. Right now it's <b id="nowUtc"></b> UTC.</p>
     </div>
 
-    <!-- Player sign-up form -->
-    <div class="card" id="signupCard">
-      <h3>Sign up</h3>
-      <p class="hint">One sign-up per player ID. Need to change something? Ask an admin.</p>
-      <form id="signupForm" autocomplete="off">
-        <div class="grid">
-          <div><label>In-game name *</label><input name="name" maxlength="30" required></div>
-          <div><label>Player ID (numbers) *</label><input name="playerId" inputmode="numeric" pattern="[0-9]{3,15}" maxlength="15" required></div>
-          <div><label>Alliance tag</label><input name="alliance" maxlength="10"></div>
-          <div><label>Power (e.g. 45.2m) *</label><input name="power" required></div>
-          <div><label>Main troop type</label>
-            <select name="troop"><option>Infantry</option><option>Cavalry</option><option>Archers</option><option>Mixed</option></select></div>
-          <div><label>Availability</label>
-            <select name="availability"><option>All days</option><option>Battle day only</option><option>Prep days only</option><option>Unsure</option></select></div>
-          <div style="grid-column:1/-1"><label>Notes (optional)</label><input name="notes" maxlength="200"></div>
+    <!-- ================= SIGN UP ================= -->
+    <section class="tab active" id="tab-signup">
+      <div class="card" id="closedCard" hidden>
+        <h3>Sign-ups are closed</h3>
+        <p class="hint" style="margin:0">Check the <b>Schedule</b> tab for your assigned time, or ask an admin.</p>
+      </div>
+      <form id="signupForm" autocomplete="off" hidden>
+        <div class="card">
+          <div class="step"><b>1</b><h3>Your governor</h3></div>
+          <div class="grid">
+            <div><label>In-game name *</label><input name="name" maxlength="30" required></div>
+            <div><label>Player ID (numbers only) *</label><input name="playerId" inputmode="numeric" pattern="[0-9]{3,15}" maxlength="15" required></div>
+            <div><label>Alliance tag</label><input name="alliance" maxlength="10"></div>
+            <div><label>Power (e.g. 45.2m) *</label><input name="power" required></div>
+          </div>
         </div>
-        <div class="row"><button class="btn primary" type="submit" id="btnSignup">Sign me up</button></div>
-        <div class="msg" id="signupMsg"></div>
+
+        <div class="card">
+          <div class="step"><b>2</b><h3>Speedups &amp; items you'll use</h3></div>
+          <p class="hint">Type speedups as days and hours, like <b>45d 6h</b>, or just a number of days, like <b>45.25</b>. Item amounts accept <b>12k</b> or <b>1.5m</b>.</p>
+          <div class="grid">
+            <div><label>⏩ General speedups</label><input data-dur="general" placeholder="0d 0h"></div>
+            <div><label>⚔️ Troop training speedups</label><input data-dur="troop" placeholder="0d 0h"></div>
+            <div><label>🏗️ Construction speedups</label><input data-dur="construction" placeholder="0d 0h"></div>
+            <div><label>🔬 Research speedups</label><input data-dur="research" placeholder="0d 0h"></div>
+            <div><label>🎓 Master speedups</label><input data-dur="master" placeholder="0d 0h"></div>
+            <div><label>✨ True Gold</label><input name="truegold" placeholder="0"></div>
+            <div><label>💠 True Gold Dust</label><input name="dust" placeholder="0"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="step"><b>3</b><h3>Which days are you signing up for? *</h3></div>
+          <div class="checks" id="dayChecks"></div>
+        </div>
+
+        <div class="card">
+          <div class="step"><b>4</b><h3>Times you can be online (UTC) *</h3></div>
+          <p class="hint">Pick every 30-minute slot that works for you. Admins will give you one specific slot. More choices = better chance of a good slot.</p>
+          <div class="row" style="margin:0 0 10px">
+            <button type="button" class="btn small" data-slots="all">Select all</button>
+            <button type="button" class="btn small" data-slots="none">Clear</button>
+            <span class="tz" id="slotCount">0 selected</span>
+          </div>
+          <div class="slots" id="slotGrid"></div>
+        </div>
+
+        <div class="card">
+          <div class="step"><b>5</b><h3>Proof screenshots</h3></div>
+          <p class="hint">Upload screenshots so admins can check your numbers. Only admins can see them. Images are shrunk automatically before upload.</p>
+          <div class="proofs" id="proofInputs"></div>
+        </div>
+
+        <div class="card">
+          <div class="grid"><div style="grid-column:1/-1"><label>Notes for admins (optional)</label><input name="notes" maxlength="200"></div></div>
+          <div class="row"><button class="btn primary" type="submit" id="btnSignup">⚔️ Submit sign-up</button></div>
+          <div class="msg" id="signupMsg"></div>
+          <p class="hint" style="margin:8px 0 0">One sign-up per player ID. To change something after submitting, ask an admin.</p>
+        </div>
       </form>
-    </div>
+    </section>
 
-    <!-- Admin settings -->
-    <div class="card admin-only">
-      <h3>Admin controls</h3>
-      <div class="grid">
-        <div><label>Event title</label><input id="admTitle" maxlength="60"></div>
-        <div><label>Event date / info</label><input id="admDate" maxlength="120"></div>
-        <div><label>Sign-ups</label>
-          <select id="admOpen"><option value="true">Open</option><option value="false">Closed</option></select></div>
+    <!-- ================= SCHEDULE ================= -->
+    <section class="tab" id="tab-schedule">
+      <div class="card">
+        <h3>Time-slot schedule</h3>
+        <div class="row" style="margin:0 0 12px" id="schedDays"></div>
+        <div class="row admin-only" style="margin:0 0 12px">
+          <button class="btn primary small" id="btnAuto">⚡ Auto-assign this day</button>
+          <button class="btn danger small" id="btnClearDay">Clear this day</button>
+          <span class="tz">Auto-assign gives the best slots to players with the most relevant speedups, using only times they picked. ★ = player picked this time.</span>
+        </div>
+        <div class="row" style="margin:0 0 12px">
+          <input id="findMe" placeholder="Find my slot: type your name or ID" style="max-width:320px">
+        </div>
+        <div class="scroll"><table>
+          <thead><tr><th>UTC</th><th>Your time</th><th>Player</th><th class="admin-only">Assign</th></tr></thead>
+          <tbody id="schedBody"></tbody>
+        </table></div>
+        <p class="hint admin-only" id="unassigned" style="margin:12px 0 0"></p>
       </div>
-      <div class="row">
-        <button class="btn primary" id="admSave">Save settings</button>
-        <button class="btn" id="admCsv">⬇ Download CSV</button>
-        <button class="btn" id="admLogout">Sign out</button>
-      </div>
-      <div class="msg" id="admMsg"></div>
-    </div>
+    </section>
 
-    <!-- Roster -->
-    <div class="card">
-      <h3>Roster</h3>
-      <div class="stats" id="rosterStats"></div>
-      <div class="scroll">
-        <table>
-          <thead><tr>
-            <th>#</th><th>Name</th><th>Alliance</th><th class="num">Power</th><th>Troops</th><th>Availability</th><th>Status</th><th>Team</th>
-            <th class="admin-only">Player ID</th><th class="admin-only">Notes</th><th class="admin-only"></th>
-          </tr></thead>
-          <tbody id="roster"><tr><td colspan="11" class="empty">Loading…</td></tr></tbody>
-        </table>
+    <!-- ================= ROSTER ================= -->
+    <section class="tab" id="tab-roster">
+      <div class="card">
+        <h3>Roster</h3>
+        <div class="stats" id="rosterStats"></div>
+        <div class="row admin-only" style="margin:0 0 12px">
+          <label style="margin:0">Sort by</label>
+          <select id="sortBy" style="width:auto">
+            <option value="power">Power</option><option value="general">General speedups</option>
+            <option value="construction">Construction</option><option value="research">Research</option>
+            <option value="troop">Troop training</option><option value="master">Master</option>
+            <option value="truegold">True Gold</option><option value="dust">True Gold Dust</option><option value="createdAt">Sign-up time</option>
+          </select>
+          <button class="btn small" id="admCsv">⬇ Download CSV</button>
+        </div>
+        <div class="scroll"><table>
+          <thead id="rosterHead"></thead>
+          <tbody id="roster"><tr><td class="empty">Loading…</td></tr></tbody>
+        </table></div>
       </div>
-    </div>
+    </section>
 
-    <!-- Admin login -->
+    <!-- ================= ADMIN ================= -->
+    <section class="tab" id="tab-admin">
+      <div class="card admin-only">
+        <h3>Event settings</h3>
+        <div class="grid">
+          <div><label>Event title</label><input id="admTitle" maxlength="60"></div>
+          <div><label>Event date / info</label><input id="admDate" maxlength="120"></div>
+          <div><label>Sign-ups</label><select id="admOpen"><option value="true">Open</option><option value="false">Closed</option></select></div>
+        </div>
+        <h3 style="margin-top:18px">Sign-up days</h3>
+        <p class="hint">Each day gets its own 48-slot schedule. "Rank by" decides who gets priority when you auto-assign (that speedup type + General speedups).</p>
+        <div id="dayEditor"></div>
+        <button class="btn small" id="addDay">+ Add day</button>
+        <div class="row">
+          <button class="btn primary" id="admSave">Save settings</button>
+          <button class="btn" id="admLogout">Sign out</button>
+        </div>
+        <div class="msg" id="admMsg"></div>
+      </div>
+    </section>
+
     <div class="card" id="loginCard">
-      <h3>Admin</h3>
+      <h3>👑 Admin</h3>
       <form class="row" id="loginForm" style="margin:0">
         <input type="password" id="adminKey" placeholder="Admin key" style="max-width:260px" autocomplete="current-password">
         <button class="btn" type="submit">Unlock admin</button>
         <span class="msg" id="loginMsg" style="margin:0"></span>
       </form>
     </div>
+  </main>
+</div>
+
+<div class="modal" id="proofModal">
+  <div class="card">
+    <div class="row" style="margin:0 0 12px;justify-content:space-between">
+      <h3 style="margin:0" id="proofTitle">Proof</h3>
+      <button class="btn" id="proofClose">Close ✕</button>
+    </div>
+    <div id="proofDetails" class="stats"></div>
+    <div id="proofImgs"></div>
   </div>
-</main>
+</div>
 
 <footer>Fan-made tool. Not affiliated with or endorsed by Century Games.</footer>
 
 <script type="module">
 import { firebaseConfig, ADMIN_EMAIL } from "./firebase-config.js";
 
+// ---------- helpers ----------
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 function parseAmount(v) {
-  const m = String(v || "").trim().toLowerCase().replace(/,/g, "").match(/^(\d*\.?\d+)\s*([kmb])?$/);
-  if (!m) return NaN;
-  return Math.round(parseFloat(m[1]) * ({ k: 1e3, m: 1e6, b: 1e9 }[m[2]] || 1));
+  const s = String(v || "").trim().toLowerCase().replace(/,/g, "");
+  if (!s) return 0;
+  const m = s.match(/^(\d*\.?\d+)\s*([kmb])?$/);
+  return m ? Math.round(parseFloat(m[1]) * ({ k: 1e3, m: 1e6, b: 1e9 }[m[2]] || 1)) : NaN;
 }
 function fmtAmount(n) {
+  n = n || 0;
   if (n >= 1e9) return (n / 1e9).toFixed(2).replace(/\.?0+$/, "") + "B";
   if (n >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
   if (n >= 1e3) return (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K";
   return String(n);
 }
-const STATUSES = ["pending", "confirmed", "reserve", "declined"];
+// "45d 6h 30m" | "45.25" (days) -> minutes
+function parseDur(v) {
+  const s = String(v || "").trim().toLowerCase().replace(/,/g, "");
+  if (!s) return 0;
+  if (/^\d*\.?\d+$/.test(s)) return Math.round(parseFloat(s) * 1440);
+  let total = 0;
+  const rest = s.replace(/(\d*\.?\d+)\s*(d|days?|h|hrs?|hours?|m|mins?|minutes?)\b/g, (_, n, u) => {
+    total += parseFloat(n) * (u[0] === "d" ? 1440 : u[0] === "h" ? 60 : 1); return "";
+  });
+  return rest.trim() ? NaN : Math.round(total);
+}
+function fmtDur(min) {
+  min = Math.round(min || 0);
+  if (!min) return "0";
+  const d = Math.floor(min / 1440), h = Math.floor((min % 1440) / 60), m = min % 60;
+  return d ? `${d.toLocaleString()}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`;
+}
+const pad = n => String(n).padStart(2, "0");
+const slotUtc = i => `${pad(Math.floor(i / 2))}:${i % 2 ? "30" : "00"}`;
+function slotLocal(i) {
+  const d = new Date(); d.setUTCHours(Math.floor(i / 2), i % 2 ? 30 : 0, 0, 0);
+  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+function flash(id, text, ok) { const el = $(id); el.className = "msg " + (ok ? "ok" : "err"); el.textContent = text; }
+const SPEED_TYPES = [
+  { key: "general", label: "General" }, { key: "construction", label: "Construction" },
+  { key: "research", label: "Research" }, { key: "troop", label: "Troop" }, { key: "master", label: "Master" },
+];
+const STATUSES = ["pending", "verified", "confirmed", "reserve", "declined"];
+const PROOF_SLOTS = ["Speedups screenshot *", "Items / True Gold screenshot", "Profile screenshot (name & picture)"];
+const DEFAULT_DAYS = [
+  { name: "Construction Day", metric: "construction" },
+  { name: "Research Day", metric: "research" },
+  { name: "Troop Training Day", metric: "troop" },
+];
+const docId = name => name.replace(/[\/.#$\[\]]/g, "-").slice(0, 100) || "day";
 
 if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
   $("setupNotice").hidden = false;
@@ -165,7 +317,7 @@ if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
 const V = "10.12.2";
 const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
 const { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
-const { getFirestore, collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, serverTimestamp } =
+const { getFirestore, collection, doc, onSnapshot, setDoc, getDoc, deleteDoc, writeBatch, serverTimestamp, deleteField } =
   await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
 
 const app = initializeApp(firebaseConfig);
@@ -173,146 +325,423 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 $("app").hidden = false;
 
+// ---------- state ----------
 let isAdmin = false;
-let settings = { title: "KvK", date: "", open: false };
-let signups = [];
+let settings = { title: "KvK", date: "", open: false, days: [], metrics: {} };
+let signups = {};   // pid -> public doc
+let details = {};   // pid -> private doc (admin only)
+let schedules = {}; // day name -> { s0: pid, ... }
+let currentDay = null;
+let draftDays = null;
+let unsubDetails = null;
+const pickedSlots = new Set();
+const proofFiles = [null, null, null];
+
+const days = () => (settings.days?.length ? settings.days.map(n => ({ name: n, metric: settings.metrics?.[n] || "general" })) : []);
+const score = (pid, metric) => {
+  const sp = details[pid]?.speedups || {};
+  return metric === "general" ? (sp.general || 0) : (sp[metric] || 0) + (sp.general || 0);
+};
+
+// ---------- clock ----------
+const tick = () => { const n = new Date(); $("nowUtc").textContent = `${pad(n.getUTCHours())}:${pad(n.getUTCMinutes())}`; };
+tick(); setInterval(tick, 15000);
+
+// ---------- tabs ----------
+$("tabs").addEventListener("click", e => {
+  const b = e.target.closest("button[data-tab]"); if (!b) return;
+  document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("active", x === b));
+  document.querySelectorAll("section.tab").forEach(s => s.classList.toggle("active", s.id === "tab-" + b.dataset.tab));
+});
 
 // ---------- auth ----------
 onAuthStateChanged(auth, user => {
   isAdmin = !!user && user.email === ADMIN_EMAIL;
   document.body.classList.toggle("is-admin", isAdmin);
   $("loginCard").hidden = isAdmin;
-  renderSettings(); renderRoster();
+  if (isAdmin && !unsubDetails) {
+    unsubDetails = onSnapshot(collection(db, "details"), snap => {
+      details = Object.fromEntries(snap.docs.map(d => [d.id, d.data()]));
+      renderRoster(); renderSchedule();
+    });
+  } else if (!isAdmin && unsubDetails) { unsubDetails(); unsubDetails = null; details = {}; }
+  if (!isAdmin && document.querySelector("#tabs .active")?.dataset.tab === "admin") document.querySelector('#tabs [data-tab="signup"]').click();
+  draftDays = null;
+  renderSettings(); renderRoster(); renderSchedule();
 });
 $("loginForm").addEventListener("submit", async e => {
-  e.preventDefault();
-  $("loginMsg").textContent = "";
-  try {
-    await signInWithEmailAndPassword(auth, ADMIN_EMAIL, $("adminKey").value);
-    $("adminKey").value = "";
-  } catch {
-    $("loginMsg").className = "msg err"; $("loginMsg").textContent = "Wrong admin key.";
-  }
+  e.preventDefault(); $("loginMsg").textContent = "";
+  try { await signInWithEmailAndPassword(auth, ADMIN_EMAIL, $("adminKey").value); $("adminKey").value = ""; }
+  catch { flash("loginMsg", "Wrong admin key.", false); }
 });
 $("admLogout").addEventListener("click", () => signOut(auth));
 
 // ---------- settings ----------
 onSnapshot(doc(db, "settings", "kvk"), snap => {
-  settings = { title: "KvK", date: "", open: false, ...(snap.data() || {}) };
-  renderSettings();
+  settings = { title: "KvK", date: "", open: false, days: [], metrics: {}, ...(snap.data() || {}) };
+  if (!currentDay || !settings.days.includes(currentDay)) currentDay = settings.days[0] || null;
+  renderSettings(); renderDayChecks(); renderSchedule(); renderRoster();
 });
 function renderSettings() {
   $("evTitle").innerHTML = `${esc(settings.title || "KvK")} <span class="pill ${settings.open ? "open" : "closed"}">${settings.open ? "sign-ups open" : "sign-ups closed"}</span>`;
   $("evInfo").textContent = settings.date || "";
-  $("signupCard").hidden = !settings.open;
-  if (isAdmin && document.activeElement?.closest?.(".admin-only") == null) {
+  const canSignUp = settings.open && days().length > 0;
+  $("signupForm").hidden = !canSignUp;
+  $("closedCard").hidden = canSignUp;
+  $("closedCard").querySelector("h3").textContent = settings.open ? "Sign-ups open soon" : "Sign-ups are closed";
+  $("closedCard").querySelector("p").innerHTML = settings.open
+    ? "Admins are still setting up the event days. Check back shortly."
+    : "Check the <b>Schedule</b> tab for your assigned time, or ask an admin.";
+  if (isAdmin && !document.activeElement?.closest?.("#tab-admin")) {
     $("admTitle").value = settings.title || "";
     $("admDate").value = settings.date || "";
     $("admOpen").value = String(!!settings.open);
+    if (!draftDays) draftDays = days().length ? days() : DEFAULT_DAYS.map(d => ({ ...d }));
+    renderDayEditor();
+    if (!settings.days?.length) flash("admMsg", "Set up your sign-up days below and click Save settings. Players can't sign up until you do.", false);
   }
 }
+function renderDayEditor() {
+  $("dayEditor").innerHTML = draftDays.map((d, i) => `<div class="dayrow" data-i="${i}">
+    <input data-k="name" value="${esc(d.name)}" maxlength="40" placeholder="Day name">
+    <select data-k="metric">${SPEED_TYPES.map(t => `<option value="${t.key}" ${t.key === d.metric ? "selected" : ""}>Rank by: ${t.label}</option>`).join("")}</select>
+    <button class="btn danger small" data-rm>✕</button></div>`).join("");
+}
+$("dayEditor").addEventListener("input", e => {
+  const row = e.target.closest(".dayrow"); if (!row) return;
+  draftDays[row.dataset.i][e.target.dataset.k] = e.target.value;
+});
+$("dayEditor").addEventListener("click", e => {
+  if (!e.target.matches("[data-rm]")) return;
+  draftDays.splice(e.target.closest(".dayrow").dataset.i, 1); renderDayEditor();
+});
+$("addDay").addEventListener("click", () => { draftDays.push({ name: "", metric: "general" }); renderDayEditor(); });
 $("admSave").addEventListener("click", async () => {
+  const list = draftDays.map(d => ({ name: d.name.trim(), metric: d.metric })).filter(d => d.name);
+  if (!list.length) return flash("admMsg", "Add at least one day.", false);
+  if (new Set(list.map(d => d.name)).size !== list.length) return flash("admMsg", "Day names must be different.", false);
   try {
     await setDoc(doc(db, "settings", "kvk"), {
       title: $("admTitle").value.trim() || "KvK",
       date: $("admDate").value.trim(),
       open: $("admOpen").value === "true",
+      days: list.map(d => d.name),
+      metrics: Object.fromEntries(list.map(d => [d.name, d.metric])),
     });
+    draftDays = null;
     flash("admMsg", "Settings saved.", true);
   } catch (err) { flash("admMsg", "Couldn't save: " + err.message, false); }
 });
 
-// ---------- sign-up ----------
+// ---------- sign-up form ----------
+function renderDayChecks() {
+  const checked = new Set([...document.querySelectorAll("#dayChecks input:checked")].map(i => i.value));
+  $("dayChecks").innerHTML = days().map(d =>
+    `<label><input type="checkbox" value="${esc(d.name)}" ${checked.has(d.name) ? "checked" : ""}> ${esc(d.name)}</label>`).join("");
+}
+$("slotGrid").innerHTML = Array.from({ length: 48 }, (_, i) =>
+  `<button type="button" class="slot" data-slot="${i}"><b>${slotUtc(i)}</b><small>${slotLocal(i)}</small></button>`).join("");
+function syncSlots() {
+  document.querySelectorAll(".slot").forEach(b => b.classList.toggle("on", pickedSlots.has(+b.dataset.slot)));
+  $("slotCount").textContent = `${pickedSlots.size} selected`;
+}
+$("slotGrid").addEventListener("click", e => {
+  const b = e.target.closest(".slot"); if (!b) return;
+  const i = +b.dataset.slot; pickedSlots.has(i) ? pickedSlots.delete(i) : pickedSlots.add(i); syncSlots();
+});
+document.querySelectorAll("[data-slots]").forEach(b => b.addEventListener("click", () => {
+  pickedSlots.clear(); if (b.dataset.slots === "all") for (let i = 0; i < 48; i++) pickedSlots.add(i); syncSlots();
+}));
+
+$("proofInputs").innerHTML = PROOF_SLOTS.map((label, i) => `<div class="drop">
+  <label style="color:var(--text)">${esc(label)}</label>
+  <input type="file" accept="image/*" data-proof="${i}">
+  <img id="prev${i}" hidden alt=""></div>`).join("");
+$("proofInputs").addEventListener("change", e => {
+  const i = e.target.dataset.proof; if (i == null) return;
+  const f = e.target.files[0] || null;
+  proofFiles[i] = f;
+  const img = $("prev" + i);
+  if (f) { img.src = URL.createObjectURL(f); img.hidden = false; } else img.hidden = true;
+});
+
+// shrink an image to a JPEG data URL small enough for one database record
+function loadImage(file) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => res(img);
+    img.onerror = () => rej(new Error("unreadable image"));
+    img.src = URL.createObjectURL(file);
+  });
+}
+async function compressImage(file) {
+  const img = await loadImage(file);
+  let max = 1600;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * scale); c.height = Math.round(img.naturalHeight * scale);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    for (const q of [0.82, 0.7, 0.58]) {
+      const url = c.toDataURL("image/jpeg", q);
+      if (url.length < 900000) return url;
+    }
+    max = Math.round(max * 0.8);
+  }
+  throw new Error("image too large");
+}
+
 $("signupForm").addEventListener("submit", async e => {
   e.preventDefault();
   const f = new FormData(e.target);
-  const power = parseAmount(f.get("power"));
   const playerId = String(f.get("playerId")).trim();
-  if (!Number.isFinite(power)) return flash("signupMsg", "Power should be a number like 45200000 or 45.2m.", false);
+  const power = parseAmount(f.get("power"));
+  const truegold = parseAmount(f.get("truegold"));
+  const dust = parseAmount(f.get("dust"));
+  const speedups = {};
+  for (const inp of document.querySelectorAll("[data-dur]")) {
+    const v = parseDur(inp.value);
+    if (!Number.isFinite(v)) { inp.focus(); return flash("signupMsg", `Couldn't read "${inp.value}". Use something like 45d 6h, or 45.25 for days.`, false); }
+    speedups[inp.dataset.dur] = v;
+  }
+  const chosenDays = [...document.querySelectorAll("#dayChecks input:checked")].map(i => i.value);
   if (!/^[0-9]{3,15}$/.test(playerId)) return flash("signupMsg", "Player ID should be 3–15 digits.", false);
-  if (signups.some(s => s.playerId === playerId)) return flash("signupMsg", "That player ID is already signed up. Ask an admin to change it.", false);
+  if (!Number.isFinite(power) || !power) return flash("signupMsg", "Enter your power, like 45200000 or 45.2m.", false);
+  if (!Number.isFinite(truegold) || !Number.isFinite(dust)) return flash("signupMsg", "True Gold amounts should be numbers, like 1200 or 12k.", false);
+  if (!chosenDays.length) return flash("signupMsg", "Pick at least one day (step 3).", false);
+  if (!pickedSlots.size) return flash("signupMsg", "Pick at least one time slot (step 4).", false);
+  if (!proofFiles[0]) return flash("signupMsg", "Please add a speedups screenshot (step 5).", false);
+  if (signups[playerId]) return flash("signupMsg", "That player ID is already signed up. Ask an admin to change it.", false);
+
   $("btnSignup").disabled = true;
   try {
-    await setDoc(doc(db, "signups", playerId), {
-      name: String(f.get("name")).trim().slice(0, 30),
-      playerId,
-      alliance: String(f.get("alliance")).trim().slice(0, 10),
-      power,
-      troop: f.get("troop"),
-      availability: f.get("availability"),
-      notes: String(f.get("notes")).trim().slice(0, 200),
-      status: "pending",
-      team: "",
-      createdAt: serverTimestamp(),
+    flash("signupMsg", "Preparing screenshots…", true);
+    const images = [];
+    for (let i = 0; i < 3; i++) if (proofFiles[i]) images.push({ i, label: PROOF_SLOTS[i].replace(" *", ""), data: await compressImage(proofFiles[i]) });
+
+    flash("signupMsg", "Submitting…", true);
+    const batch = writeBatch(db);
+    batch.set(doc(db, "signups", playerId), {
+      name: String(f.get("name")).trim().slice(0, 30), playerId,
+      alliance: String(f.get("alliance")).trim().slice(0, 10), power,
+      days: chosenDays, status: "pending", proofs: images.length, createdAt: serverTimestamp(),
     });
-    e.target.reset();
-    flash("signupMsg", "You're signed up! You'll appear in the roster below.", true);
-  } catch {
-    flash("signupMsg", "Sign-up failed. That ID may already be registered, or sign-ups just closed.", false);
+    batch.set(doc(db, "details", playerId), {
+      speedups, truegold, dust, slots: [...pickedSlots].sort((a, b) => a - b),
+      notes: String(f.get("notes")).trim().slice(0, 200), createdAt: serverTimestamp(),
+    });
+    await batch.commit();
+
+    let failed = 0;
+    for (const im of images) {
+      flash("signupMsg", `Uploading screenshot ${im.i + 1}…`, true);
+      try { await setDoc(doc(db, "proofs", `${playerId}_${im.i}`), { data: im.data, label: im.label, createdAt: serverTimestamp() }); }
+      catch { failed++; }
+    }
+    e.target.reset(); pickedSlots.clear(); syncSlots();
+    proofFiles.fill(null); document.querySelectorAll(".drop img").forEach(i => i.hidden = true);
+    flash("signupMsg", failed
+      ? `You're signed up, but ${failed} screenshot(s) didn't upload. Send them to an admin.`
+      : "⚔️ You're signed up! Check the Schedule tab later for your time.", !failed);
+  } catch (err) {
+    flash("signupMsg", err.message === "image too large" || err.message === "unreadable image"
+      ? "One of the screenshots couldn't be read. Try a PNG or JPG."
+      : "Sign-up failed. That ID may already be registered, or sign-ups just closed.", false);
   } finally { $("btnSignup").disabled = false; }
 });
 
 // ---------- roster ----------
 onSnapshot(collection(db, "signups"), snap => {
-  signups = snap.docs.map(d => d.data());
-  renderRoster();
-}, err => {
-  $("roster").innerHTML = `<tr><td colspan="11" class="empty">Couldn't load roster: ${esc(err.message)}</td></tr>`;
-});
+  signups = Object.fromEntries(snap.docs.map(d => [d.id, d.data()]));
+  renderRoster(); renderSchedule();
+}, err => { $("roster").innerHTML = `<tr><td class="empty">Couldn't load roster: ${esc(err.message)}</td></tr>`; });
+
+function sortedPids() {
+  const by = isAdmin ? $("sortBy").value : "power";
+  const val = pid => {
+    const s = signups[pid], d = details[pid] || {};
+    if (by === "power") return s.power || 0;
+    if (by === "createdAt") return -(s.createdAt?.toMillis?.() || 0);
+    if (by === "truegold" || by === "dust") return d[by] || 0;
+    return d.speedups?.[by] || 0;
+  };
+  return Object.keys(signups).sort((a, b) => val(b) - val(a));
+}
+$("sortBy").addEventListener("change", () => renderRoster());
 
 function renderRoster() {
-  const list = [...signups].sort((a, b) => (b.power || 0) - (a.power || 0));
+  const pids = sortedPids();
+  const list = pids.map(p => signups[p]);
   const count = st => list.filter(s => s.status === st).length;
-  const total = list.reduce((s, x) => s + (x.power || 0), 0);
+  const sumSp = k => pids.reduce((t, p) => t + (details[p]?.speedups?.[k] || 0), 0);
   $("rosterStats").innerHTML = `<span>${list.length} signed up</span><span>${count("confirmed")} confirmed</span>
-    <span>${count("reserve")} reserve</span><span>${count("pending")} pending</span><span>Total power ${fmtAmount(total)}</span>`;
-  if (!list.length) { $("roster").innerHTML = `<tr><td colspan="11" class="empty">No sign-ups yet.</td></tr>`; return; }
-  $("roster").innerHTML = list.map((s, i) => `<tr data-id="${esc(s.playerId)}">
-    <td>${i + 1}</td>
-    <td><b>${esc(s.name)}</b></td>
-    <td>${esc(s.alliance) || "—"}</td>
-    <td class="num">${fmtAmount(s.power || 0)}</td>
-    <td>${esc(s.troop)}</td>
-    <td>${esc(s.availability)}</td>
-    <td>${isAdmin
-      ? `<select data-field="status">${STATUSES.map(x => `<option ${x === s.status ? "selected" : ""}>${x}</option>`).join("")}</select>`
-      : `<span class="pill ${esc(s.status)}">${esc(s.status)}</span>`}</td>
-    <td>${isAdmin ? `<input data-field="team" value="${esc(s.team)}" maxlength="20" placeholder="—">` : esc(s.team) || "—"}</td>
-    <td class="admin-only">${esc(s.playerId)}</td>
-    <td class="admin-only">${esc(s.notes)}</td>
-    <td class="admin-only"><button class="btn danger" data-del>✕</button></td>
-  </tr>`).join("");
-}
+    <span>${count("verified")} verified</span><span>${count("pending")} pending</span>
+    <span>Total power ${fmtAmount(list.reduce((s, x) => s + (x.power || 0), 0))}</span>` +
+    (isAdmin ? SPEED_TYPES.map(t => `<span>${t.label} ${fmtDur(sumSp(t.key))}</span>`).join("") : "");
 
+  $("rosterHead").innerHTML = `<tr><th>#</th><th>Name</th>${isAdmin ? "<th>ID</th>" : ""}<th>Alliance</th><th class="num">Power</th><th>Days</th>
+    ${isAdmin ? SPEED_TYPES.map(t => `<th class="num">${t.label}</th>`).join("") + `<th class="num">True Gold</th><th class="num">TG Dust</th><th>Times</th><th>Proof</th>` : ""}
+    <th>Status</th>${isAdmin ? "<th></th>" : ""}</tr>`;
+  if (!pids.length) { $("roster").innerHTML = `<tr><td colspan="20" class="empty">No sign-ups yet.</td></tr>`; return; }
+  $("roster").innerHTML = pids.map((pid, i) => {
+    const s = signups[pid], d = details[pid] || {};
+    return `<tr data-id="${esc(pid)}">
+      <td>${i + 1}</td><td><b>${esc(s.name)}</b></td>${isAdmin ? `<td>${esc(pid)}</td>` : ""}
+      <td>${esc(s.alliance) || "—"}</td><td class="num">${fmtAmount(s.power)}</td>
+      <td style="white-space:normal">${(s.days || []).map(x => `<span class="pill">${esc(x)}</span>`).join(" ")}</td>
+      ${isAdmin ? SPEED_TYPES.map(t => `<td class="num">${fmtDur(d.speedups?.[t.key])}</td>`).join("") +
+        `<td class="num">${fmtAmount(d.truegold)}</td><td class="num">${fmtAmount(d.dust)}</td>
+         <td>${(d.slots || []).length} slots</td>
+         <td><button class="btn small" data-proof>${s.proofs ? `🖼️ ${s.proofs}` : "view"}</button></td>` : ""}
+      <td>${isAdmin
+        ? `<select data-status>${STATUSES.map(x => `<option ${x === s.status ? "selected" : ""}>${x}</option>`).join("")}</select>`
+        : `<span class="pill ${esc(s.status)}">${esc(s.status)}</span>`}</td>
+      ${isAdmin ? `<td><button class="btn danger small" data-del>✕</button></td>` : ""}
+    </tr>`;
+  }).join("");
+}
 $("roster").addEventListener("change", async e => {
-  const field = e.target.dataset.field; if (!field || !isAdmin) return;
-  const id = e.target.closest("tr").dataset.id;
-  try { await updateDoc(doc(db, "signups", id), { [field]: e.target.value.trim() }); }
+  if (!e.target.matches("[data-status]") || !isAdmin) return;
+  const pid = e.target.closest("tr").dataset.id;
+  try { await setDoc(doc(db, "signups", pid), { status: e.target.value }, { merge: true }); }
   catch (err) { alert("Couldn't update: " + err.message); }
 });
 $("roster").addEventListener("click", async e => {
-  if (!e.target.matches("[data-del]") || !isAdmin) return;
-  const id = e.target.closest("tr").dataset.id;
-  const s = signups.find(x => x.playerId === id);
-  if (!confirm(`Remove ${s?.name || id} from the roster?`)) return;
-  try { await deleteDoc(doc(db, "signups", id)); }
-  catch (err) { alert("Couldn't delete: " + err.message); }
+  const tr = e.target.closest("tr"); if (!tr || !isAdmin) return;
+  const pid = tr.dataset.id;
+  if (e.target.matches("[data-proof]")) return openProof(pid);
+  if (!e.target.matches("[data-del]")) return;
+  if (!confirm(`Remove ${signups[pid]?.name || pid} and their screenshots?`)) return;
+  try {
+    const b = writeBatch(db);
+    b.delete(doc(db, "signups", pid)); b.delete(doc(db, "details", pid));
+    for (let i = 0; i < 3; i++) b.delete(doc(db, "proofs", `${pid}_${i}`));
+    for (const [day, slots] of Object.entries(schedules))
+      for (const [k, v] of Object.entries(slots)) if (v === pid) b.set(doc(db, "schedule", docId(day)), { day, slots: { [k]: deleteField() } }, { merge: true });
+    await b.commit();
+  } catch (err) { alert("Couldn't delete: " + err.message); }
+});
+
+async function openProof(pid) {
+  const s = signups[pid], d = details[pid] || {};
+  $("proofTitle").textContent = `${s.name} · ID ${pid}`;
+  $("proofDetails").innerHTML = SPEED_TYPES.map(t => `<span>${t.label}: <b>${fmtDur(d.speedups?.[t.key])}</b></span>`).join("") +
+    `<span>True Gold: <b>${fmtAmount(d.truegold)}</b></span><span>TG Dust: <b>${fmtAmount(d.dust)}</b></span>
+     <span>Times: ${(d.slots || []).map(slotUtc).join(", ") || "—"}</span>${d.notes ? `<span>Notes: ${esc(d.notes)}</span>` : ""}`;
+  $("proofImgs").innerHTML = `<p class="hint">Loading screenshots…</p>`;
+  $("proofModal").classList.add("show");
+  const shots = await Promise.all([0, 1, 2].map(i => getDoc(doc(db, "proofs", `${pid}_${i}`)).catch(() => null)));
+  const html = shots.filter(x => x?.exists()).map(x => {
+    const p = x.data();
+    return String(p.data).startsWith("data:image/")
+      ? `<h3>${esc(p.label)}</h3><a href="${p.data}" target="_blank" rel="noopener"><img src="${p.data}" alt="${esc(p.label)}"></a>` : "";
+  }).join("");
+  $("proofImgs").innerHTML = html || `<p class="hint">No screenshots uploaded.</p>`;
+}
+$("proofClose").addEventListener("click", () => $("proofModal").classList.remove("show"));
+$("proofModal").addEventListener("click", e => { if (e.target.id === "proofModal") $("proofModal").classList.remove("show"); });
+
+// ---------- schedule ----------
+onSnapshot(collection(db, "schedule"), snap => {
+  schedules = {};
+  snap.docs.forEach(d => { const x = d.data(); if (x.day) schedules[x.day] = x.slots || {}; });
+  renderSchedule();
+});
+$("schedDays").addEventListener("click", e => {
+  const b = e.target.closest("[data-day]"); if (!b) return;
+  currentDay = b.dataset.day; renderSchedule();
+});
+$("findMe").addEventListener("input", () => renderSchedule());
+
+function renderSchedule() {
+  const ds = days();
+  $("schedDays").innerHTML = ds.length
+    ? ds.map(d => `<button class="btn ${d.name === currentDay ? "primary" : ""}" data-day="${esc(d.name)}">${esc(d.name)}</button>`).join("")
+    : `<span class="hint" style="margin:0">No days set up yet.</span>`;
+  if (!currentDay) { $("schedBody").innerHTML = ""; $("unassigned").textContent = ""; return; }
+  const metric = settings.metrics?.[currentDay] || "general";
+  const slots = schedules[currentDay] || {};
+  const q = $("findMe").value.trim().toLowerCase();
+  const assignedAt = {}; for (const [k, v] of Object.entries(slots)) assignedAt[v] = +k.slice(1);
+  const eligible = Object.keys(signups).filter(p => signups[p].days?.includes(currentDay) && signups[p].status !== "declined")
+    .sort((a, b) => score(b, metric) - score(a, metric));
+
+  const rows = [];
+  for (let i = 0; i < 48; i++) {
+    const pid = slots["s" + i];
+    const s = pid ? signups[pid] : null;
+    const name = pid ? (s ? s.name : "(removed)") : "";
+    const mine = q && pid && (name.toLowerCase().includes(q) || pid === q);
+    if (!isAdmin && !pid) continue;
+    let assign = "";
+    if (isAdmin) {
+      const opts = eligible.map(p => {
+        const pref = details[p]?.slots?.includes(i);
+        const elsewhere = assignedAt[p] != null && assignedAt[p] !== i ? ` (at ${slotUtc(assignedAt[p])})` : "";
+        return { p, pref, text: `${pref ? "★ " : ""}${signups[p].name} · ${fmtDur(score(p, metric))}${elsewhere}` };
+      }).sort((a, b) => b.pref - a.pref);
+      assign = `<td><select data-assign="${i}"><option value="">— empty —</option>${pid && !eligible.includes(pid) ? `<option value="${esc(pid)}" selected>${esc(name)}</option>` : ""}
+        ${opts.map(o => `<option value="${esc(o.p)}" ${o.p === pid ? "selected" : ""}>${esc(o.text)}</option>`).join("")}</select></td>`;
+    }
+    rows.push(`<tr class="${mine ? "mine" : ""}"><td><b>${slotUtc(i)}</b></td><td class="tz">${slotLocal(i)}</td>
+      <td>${pid ? `<b>${esc(name)}</b>${s?.alliance ? ` <span class="pill">${esc(s.alliance)}</span>` : ""}` : `<span class="tz">—</span>`}</td>${assign}</tr>`);
+  }
+  $("schedBody").innerHTML = rows.join("") || `<tr><td colspan="4" class="empty">No times assigned for ${esc(currentDay)} yet. Check back later.</td></tr>`;
+  if (isAdmin) {
+    const left = eligible.filter(p => assignedAt[p] == null).map(p => signups[p].name);
+    $("unassigned").textContent = left.length ? `Not assigned yet (${left.length}): ${left.join(", ")}` : "Everyone signed up for this day has a slot.";
+  }
+  const hit = document.querySelector("tr.mine"); if (hit && q) hit.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+
+$("schedBody").addEventListener("change", async e => {
+  const i = e.target.dataset.assign; if (i == null || !isAdmin) return;
+  const pid = e.target.value;
+  const update = { ["s" + i]: pid || deleteField() };
+  if (pid) for (const [k, v] of Object.entries(schedules[currentDay] || {})) if (v === pid && k !== "s" + i) update[k] = deleteField();
+  try { await setDoc(doc(db, "schedule", docId(currentDay)), { day: currentDay, slots: update }, { merge: true }); }
+  catch (err) { alert("Couldn't save: " + err.message); }
+});
+$("btnAuto").addEventListener("click", async () => {
+  if (!currentDay) return;
+  if (Object.keys(schedules[currentDay] || {}).length && !confirm(`Replace the current ${currentDay} schedule with an automatic one?`)) return;
+  const metric = settings.metrics?.[currentDay] || "general";
+  const order = Object.keys(signups)
+    .filter(p => signups[p].days?.includes(currentDay) && signups[p].status !== "declined")
+    .sort((a, b) => score(b, metric) - score(a, metric));
+  const taken = {}; let missed = 0;
+  for (const p of order) {
+    const free = (details[p]?.slots || []).find(i => !taken["s" + i]);
+    if (free == null) { missed++; continue; }
+    taken["s" + free] = p;
+  }
+  try {
+    await setDoc(doc(db, "schedule", docId(currentDay)), { day: currentDay, slots: taken });
+    alert(`Assigned ${Object.keys(taken).length} players.${missed ? ` ${missed} couldn't get any of their picked times; assign them by hand.` : ""}`);
+  } catch (err) { alert("Couldn't save: " + err.message); }
+});
+$("btnClearDay").addEventListener("click", async () => {
+  if (!currentDay || !confirm(`Clear every slot for ${currentDay}?`)) return;
+  try { await setDoc(doc(db, "schedule", docId(currentDay)), { day: currentDay, slots: {} }); }
+  catch (err) { alert("Couldn't clear: " + err.message); }
 });
 
 // ---------- CSV ----------
 $("admCsv").addEventListener("click", () => {
-  const cols = ["name", "playerId", "alliance", "power", "troop", "availability", "status", "team", "notes"];
   const cell = v => { let s = String(v ?? ""); if (/^[=+\-@]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
-  const csv = [cols.join(","), ...[...signups].sort((a, b) => b.power - a.power).map(s => cols.map(c => cell(s[c])).join(","))].join("\r\n");
+  const head = ["Name", "Player ID", "Alliance", "Power", "Days", ...SPEED_TYPES.map(t => t.label + " (days)"), "True Gold", "TG Dust", "Times (UTC)", "Status", ...days().map(d => d.name + " slot"), "Notes"];
+  const rows = sortedPids().map(pid => {
+    const s = signups[pid], d = details[pid] || {};
+    const assigned = days().map(dd => { const e = Object.entries(schedules[dd.name] || {}).find(([, v]) => v === pid); return e ? slotUtc(+e[0].slice(1)) : ""; });
+    return [s.name, pid, s.alliance, s.power, (s.days || []).join(" / "), ...SPEED_TYPES.map(t => ((d.speedups?.[t.key] || 0) / 1440).toFixed(2)),
+      d.truegold || 0, d.dust || 0, (d.slots || []).map(slotUtc).join(" "), s.status, ...assigned, d.notes || ""];
+  });
+  const csv = [head, ...rows].map(r => r.map(cell).join(",")).join("\r\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
   a.download = `kvk-signups-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click(); URL.revokeObjectURL(a.href);
 });
-
-function flash(id, text, ok) {
-  const el = $(id); el.className = "msg " + (ok ? "ok" : "err"); el.textContent = text;
-}
 </script>
 </body>
 </html>

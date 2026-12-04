@@ -58,6 +58,10 @@
   .slot small { color: var(--muted); font-size: 11px; }
   .slot.on { background: var(--gold); border-color: #fbe39a; color: #2b1b05; }
   .slot.on small { color: #4a3510; }
+  .slot.flex { background: rgba(90,160,255,.18); border: 1px dashed #7fb2ff; }
+  .slot.flex small { color: #b9d4ff; }
+  .modebtn.active { background: var(--gold); color: #2b1b05; border-color: #fbe39a; }
+  .modebtn.flexmode.active { background: #7fb2ff; color: #0b1b33; border-color: #b9d4ff; }
   .proofs { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
   .drop { border: 2px dashed var(--line); border-radius: 10px; padding: 12px; text-align: center; background: var(--panel2); }
   .drop img { max-width: 100%; max-height: 140px; border-radius: 6px; display: block; margin: 8px auto 0; }
@@ -394,7 +398,9 @@ let currentDay = null;
 let draftDays = null;
 let unsubDetails = null;
 let apprDay = null;
-const pickedSlots = new Map(); // day name -> Set of slot numbers picked on the sign-up form
+const pickedSlots = new Map(); // day name -> Set of main slot numbers (up to 3) picked on the sign-up form
+const flexSlots = new Map();   // day name -> Set of extra "flexible" slot numbers (any number)
+const pickMode = new Map();    // day name -> "main" or "flex": which kind of time a tap picks
 const proofFiles = [null, null, null];
 
 const DEFAULT_WEIGHTS = { speed: 70, tg: 15, dust: 15 }; // % of the rank score from speedups / True Gold / Dust
@@ -409,6 +415,11 @@ const slotsFor = (pid, day) => {
   if (byDay && Object.prototype.hasOwnProperty.call(byDay, day)) return cleanSlots(byDay[day]);
   return cleanSlots(details[pid]?.slots);
 };
+// extra times a player said they're flexible with on one day
+const flexFor = (pid, day) => cleanSlots(signups[pid]?.flexByDay?.[day]).filter(i => !slotsFor(pid, day).includes(i));
+// main times first, then flexible ones
+const allTimesFor = (pid, day) => [...slotsFor(pid, day), ...flexFor(pid, day)];
+const timesText = (pid, day, sep = ", ") => (slotsFor(pid, day).map(slotUtc).join(sep) || "—") + (flexFor(pid, day).length ? ` (flexible: ${flexFor(pid, day).map(slotUtc).join(sep)})` : "");
 const score = (pid, metric) => {
   const sp = details[pid]?.speedups || {};
   return metric === "general" ? (sp.general || 0) : (sp[metric] || 0) + (sp.general || 0);
@@ -544,14 +555,16 @@ const checkedDays = () => [...document.querySelectorAll("#dayTimes .daypick > la
 const dayOf = el => days()[+el.closest(".daypick")?.dataset.di]?.name;
 function renderDayChecks() {
   const ds = days(), open = new Set(checkedDays());
-  for (const k of [...pickedSlots.keys()]) if (!ds.some(d => d.name === k)) pickedSlots.delete(k);
+  for (const m of [pickedSlots, flexSlots, pickMode]) for (const k of [...m.keys()]) if (!ds.some(d => d.name === k)) m.delete(k);
   $("dayTimes").innerHTML = ds.map((d, di) => `<div class="daypick" data-di="${di}">
     <label><input type="checkbox" value="${esc(d.name)}" ${open.has(d.name) ? "checked" : ""}> <b>${esc(d.name)}</b> <span class="tz" data-count></span></label>
     <div class="daybody" ${open.has(d.name) ? "" : "hidden"}>
-      <p class="hint" style="margin-top:0">Pick up to ${MAX_TIMES} times you can be online for <b>${esc(d.name)}</b> (UTC; small text is your local time).</p>
+      <p class="hint" style="margin-top:0">First pick your <b>${MAX_TIMES} main times</b> for <b>${esc(d.name)}</b> (gold). Then, if you can do other times too, switch to <b>Flexible extras</b> and tap as many as you like (blue). Times are UTC; small text is your local time.</p>
       <div class="row" style="margin:0 0 10px">
+        <button type="button" class="btn small modebtn" data-mode="main">⭐ Main times (up to ${MAX_TIMES})</button>
+        <button type="button" class="btn small modebtn flexmode" data-mode="flex">🔄 Flexible extras (optional)</button>
         <button type="button" class="btn small" data-slots="none">Clear</button>
-        <span class="tz" data-full hidden>That's ${MAX_TIMES}. Tap a picked time to remove it before choosing another.</span>
+        <span class="tz" data-full hidden>That's ${MAX_TIMES} main times. Tap one to remove it, or switch to Flexible extras to add more.</span>
       </div>
       <div class="slots">${SLOT_BUTTONS}</div>
     </div></div>`).join("") || `<p class="hint">No days set up yet.</p>`;
@@ -559,26 +572,39 @@ function renderDayChecks() {
 }
 function syncSlots() {
   document.querySelectorAll("#dayTimes .daypick").forEach(box => {
-    const set = pickedSlots.get(dayOf(box)) || new Set();
-    box.querySelectorAll(".slot").forEach(b => b.classList.toggle("on", set.has(+b.dataset.slot)));
+    const day = dayOf(box), set = pickedSlots.get(day) || new Set(), flex = flexSlots.get(day) || new Set();
+    const mode = pickMode.get(day) || "main";
+    box.querySelectorAll(".slot").forEach(b => {
+      b.classList.toggle("on", set.has(+b.dataset.slot));
+      b.classList.toggle("flex", flex.has(+b.dataset.slot));
+    });
+    box.querySelectorAll(".modebtn").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
     const on = box.querySelector("label input").checked;
     box.querySelector(".daybody").hidden = !on;
-    box.querySelector("[data-count]").textContent = !on ? "tap to pick times" : `${set.size} of ${MAX_TIMES} times picked`;
-    box.querySelector("[data-full]").hidden = set.size < MAX_TIMES;
+    box.querySelector("[data-count]").textContent = !on ? "tap to pick times"
+      : `${set.size} of ${MAX_TIMES} main times${flex.size ? ` · ${flex.size} flexible` : ""}`;
+    box.querySelector("[data-full]").hidden = mode !== "main" || set.size < MAX_TIMES;
   });
 }
 $("dayTimes").addEventListener("change", e => { if (e.target.matches(".daypick > label input")) syncSlots(); });
 $("dayTimes").addEventListener("click", e => {
   const day = dayOf(e.target); if (day == null) return;
   if (!pickedSlots.has(day)) pickedSlots.set(day, new Set());
-  const set = pickedSlots.get(day);
-  const slot = e.target.closest(".slot"), bulk = e.target.closest("[data-slots]");
-  if (slot) {
+  if (!flexSlots.has(day)) flexSlots.set(day, new Set());
+  const set = pickedSlots.get(day), flex = flexSlots.get(day);
+  const slot = e.target.closest(".slot"), bulk = e.target.closest("[data-slots]"), modeBtn = e.target.closest("[data-mode]");
+  if (modeBtn) pickMode.set(day, modeBtn.dataset.mode);
+  else if (slot) {
     const i = +slot.dataset.slot;
-    if (set.has(i)) set.delete(i);
-    else if (set.size < MAX_TIMES) set.add(i);
+    if ((pickMode.get(day) || "main") === "main") {
+      if (set.has(i)) set.delete(i);
+      else if (set.size < MAX_TIMES) { set.add(i); flex.delete(i); }
+    } else {
+      if (flex.has(i)) flex.delete(i);
+      else if (!set.has(i)) flex.add(i);
+    }
   }
-  else if (bulk) set.clear();
+  else if (bulk) { set.clear(); flex.clear(); }
   else return;
   syncSlots();
 });
@@ -765,6 +791,8 @@ $("signupForm").addEventListener("submit", async e => {
   const discord = String(f.get("discord") || "").trim().replace(/^@/, "").slice(0, 40);
   const slotsByDay = Object.fromEntries(chosenDays.map(d => [d, [...pickedSlots.get(d)].sort((a, b) => a - b)]));
   const allSlots = [...new Set(Object.values(slotsByDay).flat())].sort((a, b) => a - b);
+  const flexByDay = Object.fromEntries(chosenDays.filter(d => flexSlots.get(d)?.size)
+    .map(d => [d, [...flexSlots.get(d)].filter(i => !pickedSlots.get(d).has(i)).sort((a, b) => a - b)]));
   const missingProof = proofFiles.findIndex(p => !p);
   if (missingProof >= 0) return flash("signupMsg", `All 3 screenshots are required (step 1). Missing: ${PROOF_SLOTS[missingProof].replace(" *", "")}.`, false);
   if (signups[playerId]) return flash("signupMsg", "That player ID is already signed up. Ask an admin to change it.", false);
@@ -776,13 +804,14 @@ $("signupForm").addEventListener("submit", async e => {
     for (let i = 0; i < 3; i++) if (proofFiles[i]) images.push({ i, label: PROOF_SLOTS[i].replace(" *", ""), data: await compressImage(proofFiles[i]) });
 
     flash("signupMsg", "Submitting…", true);
-    const save = async (perDay, withDiscord) => {
+    const save = async (perDay, withDiscord, withFlex) => {
       const batch = writeBatch(db);
       batch.set(doc(db, "signups", playerId), {
         name: String(f.get("name")).trim().slice(0, 30), playerId,
         alliance: String(f.get("alliance")).trim().slice(0, 10), power,
         days: chosenDays, status: "pending", proofs: images.length, createdAt: serverTimestamp(),
         ...(perDay ? { slotsByDay } : {}),
+        ...(withFlex && Object.keys(flexByDay).length ? { flexByDay } : {}),
       });
       batch.set(doc(db, "details", playerId), {
         speedups, truegold, dust, slots: allSlots,
@@ -792,7 +821,7 @@ $("signupForm").addEventListener("submit", async e => {
       await batch.commit();
     };
     // try the newest format first, then older ones, so a sign-up never fails just because rules are behind
-    const attempts = [[true, true], [true, false], [false, false]];
+    const attempts = [[true, true, true], [true, true, false], [true, false, false], [false, false, false]];
     for (let a = 0; ; a++) {
       try { await save(...attempts[a]); break; }
       catch (err) { if (err?.code !== "permission-denied" || a === attempts.length - 1) throw err; }
@@ -804,7 +833,7 @@ $("signupForm").addEventListener("submit", async e => {
       try { await setDoc(doc(db, "proofs", `${playerId}_${im.i}`), { data: im.data, label: im.label, createdAt: serverTimestamp() }); }
       catch { failed++; }
     }
-    e.target.reset(); pickedSlots.clear(); renderDayChecks();
+    e.target.reset(); pickedSlots.clear(); flexSlots.clear(); pickMode.clear(); renderDayChecks();
     proofFiles.fill(null); document.querySelectorAll(".drop img").forEach(i => i.hidden = true); resetAi();
     flash("signupMsg", failed
       ? `You're signed up, but ${failed} screenshot(s) didn't upload. Send them to an admin.`
@@ -855,14 +884,15 @@ function renderApproved() {
   const rank = p => isAdmin ? (rk.get(p) ?? 0) : (signups[p].power || 0);
   const rows = [];
   for (let i = 0; i < 48; i++) {
-    const who = onDay.filter(p => slotsFor(p, apprDay).includes(i)).sort((a, b) => rank(b) - rank(a));
+    const who = onDay.filter(p => allTimesFor(p, apprDay).includes(i)).sort((a, b) => rank(b) - rank(a));
     if (!who.length) continue;
     rows.push(`<tr><td><b>${slotUtc(i)}</b></td><td class="tz">${slotLocal(i)}</td><td style="white-space:normal">${who.map(p => {
       const s = signups[p], got = given["s" + i] === p;
-      return `<span class="pill${got ? " confirmed" : ""}" style="margin:2px">${got ? "✅ " : ""}${esc(s.name)}${s.alliance ? ` [${esc(s.alliance)}]` : ""}${isAdmin ? ` · score ${rk.get(p) ?? 0}` : ""}</span>`;
+      const fx = !got && flexFor(p, apprDay).includes(i);
+      return `<span class="pill${got ? " confirmed" : ""}" style="margin:2px${fx ? ";border:1px dashed #7fb2ff;opacity:.85" : ""}"${fx ? ` title="flexible time"` : ""}>${got ? "✅ " : ""}${fx ? "🔄 " : ""}${esc(s.name)}${s.alliance ? ` [${esc(s.alliance)}]` : ""}${isAdmin ? ` · score ${rk.get(p) ?? 0}` : ""}</span>`;
     }).join("")}</td></tr>`);
   }
-  const noTimes = onDay.filter(p => !slotsFor(p, apprDay).length).map(p => esc(signups[p].name));
+  const noTimes = onDay.filter(p => !allTimesFor(p, apprDay).length).map(p => esc(signups[p].name));
   if (noTimes.length) rows.push(`<tr><td colspan="3" class="tz" style="white-space:normal">Times not shown for: ${noTimes.join(", ")}</td></tr>`);
   $("apprBody").innerHTML = rows.join("") || `<tr><td colspan="3" class="empty">No approved players for ${esc(apprDay)} yet.</td></tr>`;
 }
@@ -900,11 +930,11 @@ function renderAdminDays() {
     const rows = [];
     for (let i = 0; i < 48; i++) {
       const pid = slots["s" + i];
-      const asked = requesters.filter(p => slotsFor(p, d.name).includes(i)).sort(byRank(rk));
+      const asked = requesters.filter(p => allTimesFor(p, d.name).includes(i)).sort(byRank(rk));
       if (!asked.length && !pid) continue;
       const opts = asked.map((p, n) => {
         const elsewhere = assignedAt[p] != null && assignedAt[p] !== i ? ` (now at ${slotUtc(assignedAt[p])})` : "";
-        return `<option value="${esc(p)}" ${p === pid ? "selected" : ""}>#${n + 1} ${esc(signups[p].name)} · ${rankLabel(rk, p)}${isApproved(p) ? "" : " · waiting"}${elsewhere}</option>`;
+        return `<option value="${esc(p)}" ${p === pid ? "selected" : ""}>#${n + 1} ${esc(signups[p].name)} · ${rankLabel(rk, p)}${flexFor(p, d.name).includes(i) ? " · flexible" : ""}${isApproved(p) ? "" : " · waiting"}${elsewhere}</option>`;
       });
       if (pid && !asked.includes(pid)) opts.unshift(`<option value="${esc(pid)}" selected>${esc(signups[pid]?.name || "(removed player)")} · didn't request this time</option>`);
       rows.push(`<tr><td><b>${slotUtc(i)}</b></td><td class="tz">${slotLocal(i)}</td><td class="num">${asked.length}</td>
@@ -973,7 +1003,7 @@ function renderRoster() {
       <td>${i + 1}</td><td><b>${esc(s.name)}</b></td><td>${esc(pid)}</td>
       <td>${d.discord ? esc(d.discord) : `<span class="tz">—</span>`}</td>
       <td>${esc(s.alliance) || "—"}</td><td class="num">${fmtAmount(s.power)}</td>
-      <td style="white-space:normal">${(s.days || []).map(x => `<span class="pill">${esc(x)}: ${slotsFor(pid, x).map(slotUtc).join(", ") || "—"}</span>`).join(" ")}</td>
+      <td style="white-space:normal">${(s.days || []).map(x => `<span class="pill">${esc(x)}: ${timesText(pid, x)}</span>`).join(" ")}</td>
       ${SPEED_TYPES.map(t => `<td class="num">${fmtDur(d.speedups?.[t.key])}</td>`).join("")}
       <td class="num">${fmtAmount(d.truegold)}</td><td class="num">${fmtAmount(d.dust)}</td>
       <td><button class="btn small" data-proof>${s.proofs ? `🖼️ ${s.proofs}` : "view"}</button></td>
@@ -998,7 +1028,7 @@ $("roster").addEventListener("click", async e => {
         const taken = schedules[day] || {};
         const already = Object.entries(taken).find(([, v]) => v === pid);
         if (already) { notes.push(`${day}: already at ${slotUtc(+already[0].slice(1))}`); continue; }
-        const free = slotsFor(pid, day).find(i => !taken["s" + i]);
+        const free = allTimesFor(pid, day).find(i => !taken["s" + i]);
         if (free == null) { notes.push(`${day}: ⚠️ all their picked times are taken, so assign them by hand on the Schedule tab`); continue; }
         b.set(doc(db, "schedule", docId(day)), { day, slots: { ["s" + free]: pid } }, { merge: true });
         notes.push(`${day}: ${slotUtc(free)} UTC`);
@@ -1037,7 +1067,7 @@ async function openProof(pid) {
   $("proofTitle").textContent = `${s.name} · ID ${pid}`;
   $("proofDetails").innerHTML = SPEED_TYPES.map(t => `<span>${t.label}: <b>${fmtDur(d.speedups?.[t.key])}</b></span>`).join("") +
     `<span>True Gold: <b>${fmtAmount(d.truegold)}</b></span><span>TG Dust: <b>${fmtAmount(d.dust)}</b></span>
-     ${d.discord ? `<span>Discord: <b>${esc(d.discord)}</b></span>` : ""}${(s.days || []).map(day => `<span>${esc(day)}: ${slotsFor(pid, day).map(slotUtc).join(", ") || "—"}</span>`).join("")}${d.notes ? `<span>Notes: ${esc(d.notes)}</span>` : ""}`;
+     ${d.discord ? `<span>Discord: <b>${esc(d.discord)}</b></span>` : ""}${(s.days || []).map(day => `<span>${esc(day)}: ${timesText(pid, day)}</span>`).join("")}${d.notes ? `<span>Notes: ${esc(d.notes)}</span>` : ""}`;
   $("proofImgs").innerHTML = `<p class="hint">Loading screenshots…</p>`;
   $("proofModal").classList.add("show");
   const shots = await Promise.all([0, 1, 2].map(i => getDoc(doc(db, "proofs", `${pid}_${i}`)).catch(() => null)));
@@ -1115,9 +1145,9 @@ function renderSchedule() {
     let assign = "";
     if (isAdmin) {
       const opts = eligible.map(p => {
-        const pref = slotsFor(p, currentDay).includes(i);
+        const pref = slotsFor(p, currentDay).includes(i) ? 2 : flexFor(p, currentDay).includes(i) ? 1 : 0;
         const elsewhere = assignedAt[p] != null && assignedAt[p] !== i ? ` (at ${slotUtc(assignedAt[p])})` : "";
-        return { p, pref, text: `${pref ? "★ " : ""}${signups[p].name} · ${rankLabel(rk, p)}${elsewhere}` };
+        return { p, pref, text: `${pref === 2 ? "★ " : pref ? "🔄 " : ""}${signups[p].name} · ${rankLabel(rk, p)}${elsewhere}` };
       }).sort((a, b) => b.pref - a.pref);
       assign = `<td><select data-assign="${i}"><option value="">— empty —</option>${pid && !eligible.includes(pid) ? `<option value="${esc(pid)}" selected>${esc(name)}</option>` : ""}
         ${opts.map(o => `<option value="${esc(o.p)}" ${o.p === pid ? "selected" : ""}>${esc(o.text)}</option>`).join("")}</select></td>`;
@@ -1148,12 +1178,15 @@ $("btnAuto").addEventListener("click", async () => {
   const order = Object.keys(signups)
     .filter(p => signups[p].days?.includes(currentDay) && isApproved(p))
     .sort(byRank(dayRanking(currentDay)));
-  const taken = {}; let missed = 0;
-  for (const p of order) {
-    const free = slotsFor(p, currentDay).find(i => !taken["s" + i]);
-    if (free == null) { missed++; continue; }
-    taken["s" + free] = p;
+  // Pass 1: everyone (best first) tries their main times. Pass 2: whoever is left tries their flexible times,
+  // so one player's flexible time never takes another player's main time.
+  const taken = {}, placed = new Set();
+  for (const pick of [slotsFor, flexFor]) for (const p of order) {
+    if (placed.has(p)) continue;
+    const free = pick(p, currentDay).find(i => !taken["s" + i]);
+    if (free != null) { taken["s" + free] = p; placed.add(p); }
   }
+  const missed = order.length - placed.size;
   try {
     await setDoc(doc(db, "schedule", docId(currentDay)), { day: currentDay, slots: taken });
     alert(`Assigned ${Object.keys(taken).length} players.${missed ? ` ${missed} couldn't get any of their picked times; assign them by hand.` : ""}`);
@@ -1173,7 +1206,7 @@ $("admCsv").addEventListener("click", () => {
     const s = signups[pid], d = details[pid] || {};
     const assigned = days().map(dd => { const e = Object.entries(schedules[dd.name] || {}).find(([, v]) => v === pid); return e ? slotUtc(+e[0].slice(1)) : ""; });
     return [s.name, pid, d.discord || "", s.alliance, s.power, (s.days || []).join(" / "), ...SPEED_TYPES.map(t => ((d.speedups?.[t.key] || 0) / 1440).toFixed(2)),
-      d.truegold || 0, d.dust || 0, (s.days || []).map(day => `${day}: ${slotsFor(pid, day).map(slotUtc).join(" ")}`).join(" | "), s.status, ...assigned, d.notes || ""];
+      d.truegold || 0, d.dust || 0, (s.days || []).map(day => `${day}: ${timesText(pid, day, " ")}`).join(" | "), s.status, ...assigned, d.notes || ""];
   });
   const csv = [head, ...rows].map(r => r.map(cell).join(",")).join("\r\n");
   const a = document.createElement("a");

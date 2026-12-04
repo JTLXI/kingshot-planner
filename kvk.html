@@ -154,16 +154,28 @@
       </div>
       <form id="signupForm" autocomplete="off" hidden>
         <div class="card">
-          <div class="step"><b>1</b><h3>📸 Upload your 3 screenshots *</h3></div>
-          <p class="hint">Start here. Our AI reads your screenshots and fills in your name, ID, power, speedups and True Gold for you. Just check the numbers before you submit. Screenshots are read by Google's Gemini AI and only admins can view them.</p>
-          <div class="msg ok" style="display:block;margin:0 0 12px;padding:12px 14px">🎭 <b>Prove it's your account:</b> in Kingshot, set your <b>mood</b> to <b id="signupMood" style="font-size:1.1em"></b><br><span class="row" style="margin:8px 0;display:flex"><input id="moodPid" placeholder="Your player ID" inputmode="numeric" maxlength="15" style="max-width:200px"></span><span class="tz">In-game: tap your mood on your profile, pick this <b>emoji</b> on the left wheel and this <b>title</b> on the right wheel, then Save. Then take your <b>profile screenshot</b> with that mood showing. Only you can change your mood, so this shows the account is yours.</span></div>
-          <div class="proofs" id="proofInputs"></div>
-          <div class="msg" id="aiMsg"></div>
+          <div class="step"><b>1</b><h3>🎭 Verify your account *</h3></div>
+          <p class="hint">Start here. This shows the account is yours, and our AI fills in your governor details (step 3) from the screenshot.</p>
+          <ol class="hint" style="margin:0 0 10px;padding-left:20px;line-height:1.7">
+            <li>Type your player ID: <input id="moodPid" placeholder="Your player ID" inputmode="numeric" maxlength="15" style="max-width:200px;display:inline-block"></li>
+            <li>In Kingshot, tap your mood on your profile and set it to <b id="signupMood" style="font-size:1.1em"></b><br>
+              <span class="tz">This <b>emoji</b> on the left wheel and this <b>title</b> on the right wheel, then Save. Only you can change your mood.</span></li>
+            <li>Take a screenshot of your <b>profile</b> with that mood showing, and upload it here:</li>
+          </ol>
+          <div class="proofs" id="profileInput"></div>
           <div class="msg" id="moodMsg"></div>
         </div>
 
         <div class="card">
-          <div class="step"><b>2</b><h3>Your governor</h3></div>
+          <div class="step"><b>2</b><h3>📸 Upload your 2 screenshots *</h3></div>
+          <p class="hint">Our AI reads your screenshots and fills in your speedups and True Gold for you. Just check the numbers before you submit. Screenshots are read by Google's Gemini AI and only admins can view them.</p>
+          <div class="proofs" id="proofInputs"></div>
+          <div class="msg" id="aiMsg"></div>
+        </div>
+
+        <div class="card">
+          <div class="step"><b>3</b><h3>Your governor</h3></div>
+          <p class="hint" style="margin-top:0">Filled in automatically from your profile screenshot in step 1. Check it, and add your Discord if you like.</p>
           <div class="grid">
             <div><label>In-game name *</label><input name="name" maxlength="30" required></div>
             <div><label>Player ID (numbers only) *</label><input name="playerId" inputmode="numeric" pattern="[0-9]{3,15}" maxlength="15" required></div>
@@ -174,7 +186,7 @@
         </div>
 
         <div class="card">
-          <div class="step"><b>3</b><h3>Speedups &amp; items you'll use</h3></div>
+          <div class="step"><b>4</b><h3>Speedups &amp; items you'll use</h3></div>
           <p class="hint">These fill in automatically from your screenshots (highlighted boxes). Fix anything that looks wrong. Speedups are days and hours like <b>45d 6h</b>, or a number of days like <b>45.25</b>. Item amounts accept <b>12k</b> or <b>1.5m</b>.</p>
           <div class="grid">
             <div><label>⏩ General speedups</label><input data-dur="general" placeholder="0d 0h"></div>
@@ -188,7 +200,7 @@
         </div>
 
         <div class="card">
-          <div class="step"><b>4</b><h3>Pick your days, then up to 3 times for each day *</h3></div>
+          <div class="step"><b>5</b><h3>Pick your days, then up to 3 times for each day *</h3></div>
           <p class="hint">Tap a day to open its times, then pick up to 3 half-hour slots you can be online that day. Admins will give you one of them.</p>
           <div id="dayTimes"></div>
         </div>
@@ -749,11 +761,15 @@ $("editOptOut").addEventListener("click", async () => {
   } catch (err) { flash("editMsg", "Couldn't opt out: " + (err.code === "permission-denied" ? "the site's database rules need updating; tell an admin." : err.message), false); }
 });
 
-$("proofInputs").innerHTML = PROOF_SLOTS.map((label, i) => `<div class="drop">
-  <label style="color:var(--text)">${esc(label)}</label>
+// Speedups + Items screenshots go in step 2; the profile screenshot (slot 2) is the step 1 account check.
+const dropHtml = i => `<div class="drop">
+  <label style="color:var(--text)">${esc(i === 2 ? "Profile screenshot with your mood *" : PROOF_SLOTS[i])}</label>
   <input type="file" accept="image/*" data-proof="${i}">
-  <img id="prev${i}" hidden alt=""></div>`).join("");
-$("proofInputs").addEventListener("change", e => {
+  <img id="prev${i}" hidden alt=""></div>`;
+$("proofInputs").innerHTML = [0, 1].map(dropHtml).join("");
+$("profileInput").innerHTML = dropHtml(2);
+let profileReading = false; // the AI is checking the profile screenshot
+function onProofChange(e) {
   const i = e.target.dataset.proof; if (i == null) return;
   const f = e.target.files[0] || null;
   proofFiles[i] = f;
@@ -761,7 +777,9 @@ $("proofInputs").addEventListener("change", e => {
   if (f) { img.src = URL.createObjectURL(f); img.hidden = false; } else img.hidden = true;
   aiResults[i] = null;
   if (f) readProof(+i, f); else applyAi();
-});
+}
+$("proofInputs").addEventListener("change", onProofChange);
+$("profileInput").addEventListener("change", onProofChange);
 
 // ---------- AI auto-fill from screenshots ----------
 const AI_PROMPT = `You read screenshots from the mobile strategy game Kingshot to fill in a KvK event sign-up form.
@@ -844,12 +862,16 @@ function showSignupMood() {
   if ($("moodPid") !== document.activeElement) $("moodPid").value = pid;
   $("signupMood").innerHTML = moodLabel(pid);
   const r = aiResults[2];
-  if (!r || !proofFiles[2] || !validPid(pid)) { $("moodMsg").textContent = ""; return; }
+  if (!proofFiles[2]) { $("moodMsg").textContent = ""; return; }
+  if (profileReading) return flash("moodMsg", "🤖 Checking your profile screenshot…", true);
+  if (!aiModel) return flash("moodMsg", "The screenshot checker isn't available right now. Reload the page and try again.", false);
+  if (!r) return flash("moodMsg", "Couldn't read your profile screenshot. Try uploading it again.", false);
+  if (!validPid(pid)) return flash("moodMsg", "Type your player ID in box 1 above.", false);
   const problem = moodProblem(r, pid, "");
-  if (!problem) flash("moodMsg", "✅ Mood and player ID found on your profile screenshot.", true);
+  if (!problem) flash("moodMsg", "✅ Verified! Your governor details are filled in below (step 3).", true);
   else flash("moodMsg", problem + " Then upload the new profile screenshot.", false);
 }
-// the player ID box in step 1 and the one in step 2 stay in sync
+// the player ID box in step 1 and the one in step 3 stay in sync
 $("moodPid").addEventListener("input", () => {
   const el = document.querySelector('#signupForm [name="playerId"]'); el.value = $("moodPid").value.trim(); showSignupMood();
 });
@@ -860,7 +882,7 @@ showSignupMood();
 async function readProof(i, file) {
   if (!aiModel) return;
   const run = ++aiRuns[i];
-  aiPending++; showAiStatus();
+  aiPending++; if (i === 2) profileReading = true; showAiStatus(); showSignupMood();
   try {
     const out = await readImage(file, PROOF_SLOTS[i].replace(" *", ""), () => run !== aiRuns[i]);
     if (run === aiRuns[i]) aiResults[i] = out;
@@ -868,7 +890,7 @@ async function readProof(i, file) {
     console.warn("Screenshot read failed:", err);
     if (run === aiRuns[i]) aiFailed++;
   } finally {
-    aiPending--;
+    aiPending--; if (i === 2 && run === aiRuns[i]) profileReading = false;
     applyAi();
   }
 }
@@ -989,18 +1011,18 @@ $("signupForm").addEventListener("submit", async e => {
   if (!/^[0-9]{3,15}$/.test(playerId)) return flash("signupMsg", "Player ID should be 3–15 digits.", false);
   if (!Number.isFinite(power) || !power) return flash("signupMsg", "Enter your power, like 45200000 or 45.2m.", false);
   if (!Number.isFinite(truegold) || !Number.isFinite(dust)) return flash("signupMsg", "True Gold amounts should be numbers, like 1200 or 12k.", false);
-  if (!chosenDays.length) return flash("signupMsg", "Pick at least one day (step 4).", false);
+  if (!chosenDays.length) return flash("signupMsg", "Pick at least one day (step 5).", false);
   const dayWithoutTimes = chosenDays.find(d => !pickedSlots.get(d)?.size);
-  if (dayWithoutTimes) return flash("signupMsg", `Pick at least one time for ${dayWithoutTimes} (step 4).`, false);
+  if (dayWithoutTimes) return flash("signupMsg", `Pick at least one time for ${dayWithoutTimes} (step 5).`, false);
   const dayTooMany = chosenDays.find(d => pickedSlots.get(d).size > MAX_TIMES);
-  if (dayTooMany) return flash("signupMsg", `Pick at most ${MAX_TIMES} times for ${dayTooMany} (step 4).`, false);
+  if (dayTooMany) return flash("signupMsg", `Pick at most ${MAX_TIMES} times for ${dayTooMany} (step 5).`, false);
   const discord = String(f.get("discord") || "").trim().replace(/^@/, "").slice(0, 40);
   const slotsByDay = Object.fromEntries(chosenDays.map(d => [d, [...pickedSlots.get(d)].sort((a, b) => a - b)]));
   const allSlots = [...new Set(Object.values(slotsByDay).flat())].sort((a, b) => a - b);
   const flexByDay = Object.fromEntries(chosenDays.filter(d => flexSlots.get(d)?.size)
     .map(d => [d, [...flexSlots.get(d)].filter(i => !pickedSlots.get(d).has(i)).sort((a, b) => a - b)]));
   const missingProof = proofFiles.findIndex(p => !p);
-  if (missingProof >= 0) return flash("signupMsg", `All 3 screenshots are required (step 1). Missing: ${PROOF_SLOTS[missingProof].replace(" *", "")}.`, false);
+  if (missingProof >= 0) return flash("signupMsg", missingProof === 2 ? "Upload your profile screenshot with your mood showing (step 1)." : `Both screenshots are required (step 2). Missing: ${PROOF_SLOTS[missingProof].replace(" *", "")}.`, false);
   if (signups[playerId]) return flash("signupMsg", "That player ID is already signed up. To change your times, use \"Change my times or opt out\" at the top of this page.", false);
   // account check: the profile screenshot must show this player ID and the mood the site asked for
   if (!aiModel) return flash("signupMsg", "The screenshot checker isn't available right now, so we can't confirm it's your account. Reload the page and try again.", false);

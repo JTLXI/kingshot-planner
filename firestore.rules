@@ -42,11 +42,13 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
-    // PRIVATE part (admin-only to read): speedups, True Gold, preferred times, notes.
+    // PRIVATE part (admin-only to read): speedups, True Gold, preferred times, notes, Discord username.
     match /details/{pid} {
       allow read, update, delete: if isAdmin();
       allow create: if !exists(signupPath(pid)) && existsAfter(signupPath(pid))
-        && request.resource.data.keys().hasOnly(['speedups', 'truegold', 'dust', 'slots', 'notes', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['speedups', 'truegold', 'dust', 'slots', 'notes', 'createdAt', 'discord'])
+        && (!('discord' in request.resource.data)
+            || (request.resource.data.discord is string && request.resource.data.discord.size() <= 40))
         && request.resource.data.keys().hasAll(['speedups', 'truegold', 'dust', 'slots', 'notes', 'createdAt'])
         && request.resource.data.speedups.keys().hasOnly(['general', 'troop', 'construction', 'master', 'research'])
         && request.resource.data.speedups.keys().hasAll(['general', 'troop', 'construction', 'master', 'research'])

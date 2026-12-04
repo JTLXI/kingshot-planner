@@ -19,13 +19,16 @@ service cloud.firestore {
       return v is int && v >= 0 && v < 1000000000000;
     }
 
-    // PUBLIC part of a sign-up: name, alliance, power, days, status.
+    // PUBLIC part of a sign-up: name, alliance, power, days, the times picked for each day, status.
     match /signups/{pid} {
       allow read: if true;
       allow create: if settings().open == true
         && pid.matches('^[0-9]{3,15}$')
         && existsAfter(detailsPath(pid))
-        && request.resource.data.keys().hasOnly(['name', 'playerId', 'alliance', 'power', 'days', 'status', 'proofs', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['name', 'playerId', 'alliance', 'power', 'days', 'status', 'proofs', 'createdAt', 'slotsByDay'])
+        && (!('slotsByDay' in request.resource.data)
+            || (request.resource.data.slotsByDay is map
+                && request.resource.data.slotsByDay.keys().hasOnly(request.resource.data.days)))
         && request.resource.data.keys().hasAll(['name', 'playerId', 'alliance', 'power', 'days', 'status', 'proofs', 'createdAt'])
         && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 30
         && request.resource.data.playerId == pid

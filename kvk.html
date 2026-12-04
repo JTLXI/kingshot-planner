@@ -63,6 +63,11 @@
   .drop img { max-width: 100%; max-height: 140px; border-radius: 6px; display: block; margin: 8px auto 0; }
   .drop input { border: none; background: none; padding: 6px 0 0; color: var(--muted); font-size: 13px; }
   .drop input::file-selector-button { background: var(--gold); color: #2b1b05; border: 1px solid #fbe39a; border-radius: 7px; padding: 7px 12px; margin-right: 8px; font-weight: 700; cursor: pointer; }
+  .daypick { border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); margin-bottom: 10px; }
+  .daypick:has(> label input:checked) { border-color: var(--accent); }
+  .daypick > label { display: flex; align-items: center; gap: 10px; margin: 0; padding: 12px 14px; cursor: pointer; color: var(--text); }
+  .daypick > label .tz { margin-left: auto; }
+  .daybody { padding: 0 14px 14px; }
   input.ai-filled { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(232,184,74,.25); }
   .admin-only { display: none !important; }
   body.is-admin .admin-only { display: revert !important; }
@@ -94,7 +99,7 @@
   <nav id="tabs">
     <button data-tab="signup" class="active">📝 Sign Up</button>
     <button data-tab="schedule">🕒 Schedule</button>
-    <button data-tab="roster">📜 Roster</button>
+    <button data-tab="roster">✅ Approved</button>
     <button data-tab="admin" class="admin-only">👑 Admin</button>
   </nav>
   <main>
@@ -143,19 +148,9 @@
         </div>
 
         <div class="card">
-          <div class="step"><b>4</b><h3>Which days are you signing up for? *</h3></div>
-          <div class="checks" id="dayChecks"></div>
-        </div>
-
-        <div class="card">
-          <div class="step"><b>5</b><h3>Times you can be online (UTC) *</h3></div>
-          <p class="hint">Pick every 30-minute slot that works for you. Admins will give you one specific slot. More choices = better chance of a good slot.</p>
-          <div class="row" style="margin:0 0 10px">
-            <button type="button" class="btn small" data-slots="all">Select all</button>
-            <button type="button" class="btn small" data-slots="none">Clear</button>
-            <span class="tz" id="slotCount">0 selected</span>
-          </div>
-          <div class="slots" id="slotGrid"></div>
+          <div class="step"><b>4</b><h3>Pick your days, then your times for each day *</h3></div>
+          <p class="hint">Tap a day to open its times. Pick every 30-minute slot you can be online that day. Admins will give you one specific slot per day, and more choices means a better chance of a good slot.</p>
+          <div id="dayTimes"></div>
         </div>
 
         <div class="card">
@@ -175,7 +170,7 @@
         <div class="row admin-only" style="margin:0 0 12px">
           <button class="btn primary small" id="btnAuto">⚡ Auto-assign this day</button>
           <button class="btn danger small" id="btnClearDay">Clear this day</button>
-          <span class="tz">Auto-assign gives the best slots to players with the most relevant speedups, using only times they picked. ★ = player picked this time.</span>
+          <span class="tz">Only approved players can be scheduled. Auto-assign gives the best slots to players with the most relevant speedups, using only the times they picked for this day. ★ = player picked this time.</span>
         </div>
         <div class="row" style="margin:0 0 12px">
           <input id="findMe" placeholder="Find my slot: type your name or ID" style="max-width:320px">
@@ -191,14 +186,33 @@
     <!-- ================= ROSTER ================= -->
     <section class="tab" id="tab-roster">
       <div class="card">
-        <h3>Roster</h3>
+        <h3>Approved sign-ups</h3>
+        <p class="hint">Approved players for each day and the times they applied for. ✅ = the time an admin has given them.</p>
+        <div class="stats" id="apprStats"></div>
+        <div class="row" style="margin:0 0 12px" id="apprDays"></div>
+        <div class="scroll"><table>
+          <thead><tr><th>UTC</th><th>Your time</th><th>Applied for this time</th></tr></thead>
+          <tbody id="apprBody"><tr><td class="empty">Loading…</td></tr></tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <!-- ================= ADMIN ================= -->
+    <section class="tab" id="tab-admin">
+      <div class="card admin-only">
+        <h3>Manage sign-ups</h3>
+        <p class="hint">Check each player's screenshots, then approve them or delete the sign-up. Only approved players show on the Approved tab and can be scheduled.</p>
         <div class="stats" id="rosterStats"></div>
-        <div class="row admin-only" style="margin:0 0 12px">
+        <div class="row" style="margin:0 0 12px">
+          <label style="margin:0">Show</label>
+          <select id="rosterFilter" style="width:auto">
+            <option value="pending">Not approved yet</option><option value="approved">Approved</option><option value="all">All sign-ups</option>
+          </select>
           <label style="margin:0">Sort by</label>
           <select id="sortBy" style="width:auto">
             <option value="power">Power</option><option value="general">General speedups</option>
             <option value="construction">Construction</option><option value="research">Research</option>
-            <option value="troop">Troop training</option><option value="master">Master</option>
+            <option value="troop">Soldier training</option><option value="master">Learning</option>
             <option value="truegold">True Gold</option><option value="dust">True Gold Dust</option><option value="createdAt">Sign-up time</option>
           </select>
           <button class="btn small" id="admCsv">⬇ Download CSV</button>
@@ -208,10 +222,6 @@
           <tbody id="roster"><tr><td class="empty">Loading…</td></tr></tbody>
         </table></div>
       </div>
-    </section>
-
-    <!-- ================= ADMIN ================= -->
-    <section class="tab" id="tab-admin">
       <div class="card admin-only">
         <h3>Event settings</h3>
         <div class="grid">
@@ -302,7 +312,8 @@ const SPEED_TYPES = [
   { key: "general", label: "General" }, { key: "construction", label: "Construction" },
   { key: "research", label: "Research" }, { key: "troop", label: "Troop" }, { key: "master", label: "Learning" },
 ];
-const STATUSES = ["pending", "verified", "confirmed", "reserve", "declined"];
+const STATUSES = ["pending", "approved", "reserve", "declined"];
+const APPROVED = new Set(["approved", "verified", "confirmed"]); // older sign-ups used verified/confirmed
 const PROOF_SLOTS = ["Speedups screenshot *", "Items / True Gold screenshot *", "Profile screenshot (name & picture) *"];
 const DEFAULT_DAYS = [
   { name: "Construction Day", metric: "construction" },
@@ -365,10 +376,19 @@ let schedules = {}; // day name -> { s0: pid, ... }
 let currentDay = null;
 let draftDays = null;
 let unsubDetails = null;
-const pickedSlots = new Set();
+let apprDay = null;
+const pickedSlots = new Map(); // day name -> Set of slot numbers picked on the sign-up form
 const proofFiles = [null, null, null];
 
 const days = () => (settings.days?.length ? settings.days.map(n => ({ name: n, metric: settings.metrics?.[n] || "general" })) : []);
+const isApproved = pid => APPROVED.has(signups[pid]?.status);
+const cleanSlots = a => Array.isArray(a) ? a.filter(n => Number.isInteger(n) && n >= 0 && n < 48) : [];
+// times a player applied for on one day (older sign-ups only have one list of times for every day)
+const slotsFor = (pid, day) => {
+  const byDay = signups[pid]?.slotsByDay;
+  if (byDay && Object.prototype.hasOwnProperty.call(byDay, day)) return cleanSlots(byDay[day]);
+  return cleanSlots(details[pid]?.slots);
+};
 const score = (pid, metric) => {
   const sp = details[pid]?.speedups || {};
   return metric === "general" ? (sp.general || 0) : (sp[metric] || 0) + (sp.general || 0);
@@ -465,24 +485,46 @@ $("admSave").addEventListener("click", async () => {
 });
 
 // ---------- sign-up form ----------
-function renderDayChecks() {
-  const checked = new Set([...document.querySelectorAll("#dayChecks input:checked")].map(i => i.value));
-  $("dayChecks").innerHTML = days().map(d =>
-    `<label><input type="checkbox" value="${esc(d.name)}" ${checked.has(d.name) ? "checked" : ""}> ${esc(d.name)}</label>`).join("");
-}
-$("slotGrid").innerHTML = Array.from({ length: 48 }, (_, i) =>
+// Each day is its own box: tick the day and its own 48-slot time grid opens underneath.
+const SLOT_BUTTONS = Array.from({ length: 48 }, (_, i) =>
   `<button type="button" class="slot" data-slot="${i}"><b>${slotUtc(i)}</b><small>${slotLocal(i)}</small></button>`).join("");
-function syncSlots() {
-  document.querySelectorAll(".slot").forEach(b => b.classList.toggle("on", pickedSlots.has(+b.dataset.slot)));
-  $("slotCount").textContent = `${pickedSlots.size} selected`;
+const checkedDays = () => [...document.querySelectorAll("#dayTimes .daypick > label input:checked")].map(i => i.value);
+const dayOf = el => days()[+el.closest(".daypick")?.dataset.di]?.name;
+function renderDayChecks() {
+  const ds = days(), open = new Set(checkedDays());
+  for (const k of [...pickedSlots.keys()]) if (!ds.some(d => d.name === k)) pickedSlots.delete(k);
+  $("dayTimes").innerHTML = ds.map((d, di) => `<div class="daypick" data-di="${di}">
+    <label><input type="checkbox" value="${esc(d.name)}" ${open.has(d.name) ? "checked" : ""}> <b>${esc(d.name)}</b> <span class="tz" data-count></span></label>
+    <div class="daybody" ${open.has(d.name) ? "" : "hidden"}>
+      <p class="hint" style="margin-top:0">Times you can be online for <b>${esc(d.name)}</b> (UTC; small text is your local time).</p>
+      <div class="row" style="margin:0 0 10px">
+        <button type="button" class="btn small" data-slots="all">Select all</button>
+        <button type="button" class="btn small" data-slots="none">Clear</button>
+      </div>
+      <div class="slots">${SLOT_BUTTONS}</div>
+    </div></div>`).join("") || `<p class="hint">No days set up yet.</p>`;
+  syncSlots();
 }
-$("slotGrid").addEventListener("click", e => {
-  const b = e.target.closest(".slot"); if (!b) return;
-  const i = +b.dataset.slot; pickedSlots.has(i) ? pickedSlots.delete(i) : pickedSlots.add(i); syncSlots();
+function syncSlots() {
+  document.querySelectorAll("#dayTimes .daypick").forEach(box => {
+    const set = pickedSlots.get(dayOf(box)) || new Set();
+    box.querySelectorAll(".slot").forEach(b => b.classList.toggle("on", set.has(+b.dataset.slot)));
+    const on = box.querySelector("label input").checked;
+    box.querySelector(".daybody").hidden = !on;
+    box.querySelector("[data-count]").textContent = !on ? "tap to pick times" : `${set.size} time${set.size === 1 ? "" : "s"} picked`;
+  });
+}
+$("dayTimes").addEventListener("change", e => { if (e.target.matches(".daypick > label input")) syncSlots(); });
+$("dayTimes").addEventListener("click", e => {
+  const day = dayOf(e.target); if (day == null) return;
+  if (!pickedSlots.has(day)) pickedSlots.set(day, new Set());
+  const set = pickedSlots.get(day);
+  const slot = e.target.closest(".slot"), bulk = e.target.closest("[data-slots]");
+  if (slot) { const i = +slot.dataset.slot; set.has(i) ? set.delete(i) : set.add(i); }
+  else if (bulk) { set.clear(); if (bulk.dataset.slots === "all") for (let i = 0; i < 48; i++) set.add(i); }
+  else return;
+  syncSlots();
 });
-document.querySelectorAll("[data-slots]").forEach(b => b.addEventListener("click", () => {
-  pickedSlots.clear(); if (b.dataset.slots === "all") for (let i = 0; i < 48; i++) pickedSlots.add(i); syncSlots();
-}));
 
 $("proofInputs").innerHTML = PROOF_SLOTS.map((label, i) => `<div class="drop">
   <label style="color:var(--text)">${esc(label)}</label>
@@ -654,12 +696,15 @@ $("signupForm").addEventListener("submit", async e => {
     if (!Number.isFinite(v)) { inp.focus(); return flash("signupMsg", `Couldn't read "${inp.value}". Use something like 45d 6h, or 45.25 for days.`, false); }
     speedups[inp.dataset.dur] = v;
   }
-  const chosenDays = [...document.querySelectorAll("#dayChecks input:checked")].map(i => i.value);
+  const chosenDays = checkedDays();
   if (!/^[0-9]{3,15}$/.test(playerId)) return flash("signupMsg", "Player ID should be 3–15 digits.", false);
   if (!Number.isFinite(power) || !power) return flash("signupMsg", "Enter your power, like 45200000 or 45.2m.", false);
   if (!Number.isFinite(truegold) || !Number.isFinite(dust)) return flash("signupMsg", "True Gold amounts should be numbers, like 1200 or 12k.", false);
   if (!chosenDays.length) return flash("signupMsg", "Pick at least one day (step 4).", false);
-  if (!pickedSlots.size) return flash("signupMsg", "Pick at least one time slot (step 5).", false);
+  const dayWithoutTimes = chosenDays.find(d => !pickedSlots.get(d)?.size);
+  if (dayWithoutTimes) return flash("signupMsg", `Pick at least one time for ${dayWithoutTimes} (step 4).`, false);
+  const slotsByDay = Object.fromEntries(chosenDays.map(d => [d, [...pickedSlots.get(d)].sort((a, b) => a - b)]));
+  const allSlots = [...new Set(Object.values(slotsByDay).flat())].sort((a, b) => a - b);
   const missingProof = proofFiles.findIndex(p => !p);
   if (missingProof >= 0) return flash("signupMsg", `All 3 screenshots are required (step 1). Missing: ${PROOF_SLOTS[missingProof].replace(" *", "")}.`, false);
   if (signups[playerId]) return flash("signupMsg", "That player ID is already signed up. Ask an admin to change it.", false);
@@ -671,17 +716,23 @@ $("signupForm").addEventListener("submit", async e => {
     for (let i = 0; i < 3; i++) if (proofFiles[i]) images.push({ i, label: PROOF_SLOTS[i].replace(" *", ""), data: await compressImage(proofFiles[i]) });
 
     flash("signupMsg", "Submitting…", true);
-    const batch = writeBatch(db);
-    batch.set(doc(db, "signups", playerId), {
-      name: String(f.get("name")).trim().slice(0, 30), playerId,
-      alliance: String(f.get("alliance")).trim().slice(0, 10), power,
-      days: chosenDays, status: "pending", proofs: images.length, createdAt: serverTimestamp(),
-    });
-    batch.set(doc(db, "details", playerId), {
-      speedups, truegold, dust, slots: [...pickedSlots].sort((a, b) => a - b),
-      notes: String(f.get("notes")).trim().slice(0, 200), createdAt: serverTimestamp(),
-    });
-    await batch.commit();
+    const save = async perDay => {
+      const batch = writeBatch(db);
+      batch.set(doc(db, "signups", playerId), {
+        name: String(f.get("name")).trim().slice(0, 30), playerId,
+        alliance: String(f.get("alliance")).trim().slice(0, 10), power,
+        days: chosenDays, status: "pending", proofs: images.length, createdAt: serverTimestamp(),
+        ...(perDay ? { slotsByDay } : {}),
+      });
+      batch.set(doc(db, "details", playerId), {
+        speedups, truegold, dust, slots: allSlots,
+        notes: String(f.get("notes")).trim().slice(0, 200), createdAt: serverTimestamp(),
+      });
+      await batch.commit();
+    };
+    // If the updated database rules haven't been published yet, save without the per-day times rather than fail.
+    try { await save(true); }
+    catch (err) { if (err?.code !== "permission-denied") throw err; await save(false); }
 
     let failed = 0;
     for (const im of images) {
@@ -689,7 +740,7 @@ $("signupForm").addEventListener("submit", async e => {
       try { await setDoc(doc(db, "proofs", `${playerId}_${im.i}`), { data: im.data, label: im.label, createdAt: serverTimestamp() }); }
       catch { failed++; }
     }
-    e.target.reset(); pickedSlots.clear(); syncSlots();
+    e.target.reset(); pickedSlots.clear(); renderDayChecks();
     proofFiles.fill(null); document.querySelectorAll(".drop img").forEach(i => i.hidden = true); resetAi();
     flash("signupMsg", failed
       ? `You're signed up, but ${failed} screenshot(s) didn't upload. Send them to an admin.`
@@ -719,35 +770,73 @@ function sortedPids() {
   return Object.keys(signups).sort((a, b) => val(b) - val(a));
 }
 $("sortBy").addEventListener("change", () => renderRoster());
+$("rosterFilter").addEventListener("change", () => renderRoster());
 
+// Public "Approved" tab: for one day, every time slot and the approved players who applied for it.
+function renderApproved() {
+  const ds = days();
+  if (!apprDay || !ds.some(d => d.name === apprDay)) apprDay = ds[0]?.name || null;
+  const approved = Object.keys(signups).filter(isApproved);
+  $("apprDays").innerHTML = ds.length
+    ? ds.map(d => `<button class="btn ${d.name === apprDay ? "primary" : ""}" data-day="${esc(d.name)}">${esc(d.name)}</button>`).join("")
+    : `<span class="hint" style="margin:0">No days set up yet.</span>`;
+  $("apprStats").innerHTML = `<span>${approved.length} approved</span>` +
+    ds.map(d => `<span>${esc(d.name)}: ${approved.filter(p => signups[p].days?.includes(d.name)).length}</span>`).join("");
+  if (!apprDay) { $("apprBody").innerHTML = ""; return; }
+  const metric = settings.metrics?.[apprDay] || "general";
+  const onDay = approved.filter(p => signups[p].days?.includes(apprDay));
+  const given = schedules[apprDay] || {};
+  const rank = p => isAdmin ? score(p, metric) : (signups[p].power || 0);
+  const rows = [];
+  for (let i = 0; i < 48; i++) {
+    const who = onDay.filter(p => slotsFor(p, apprDay).includes(i)).sort((a, b) => rank(b) - rank(a));
+    if (!who.length) continue;
+    rows.push(`<tr><td><b>${slotUtc(i)}</b></td><td class="tz">${slotLocal(i)}</td><td style="white-space:normal">${who.map(p => {
+      const s = signups[p], got = given["s" + i] === p;
+      return `<span class="pill${got ? " confirmed" : ""}" style="margin:2px">${got ? "✅ " : ""}${esc(s.name)}${s.alliance ? ` [${esc(s.alliance)}]` : ""}${isAdmin ? ` · ${fmtDur(score(p, metric))}` : ""}</span>`;
+    }).join("")}</td></tr>`);
+  }
+  const noTimes = onDay.filter(p => !slotsFor(p, apprDay).length).map(p => esc(signups[p].name));
+  if (noTimes.length) rows.push(`<tr><td colspan="3" class="tz" style="white-space:normal">Times not shown for: ${noTimes.join(", ")}</td></tr>`);
+  $("apprBody").innerHTML = rows.join("") || `<tr><td colspan="3" class="empty">No approved players for ${esc(apprDay)} yet.</td></tr>`;
+}
+$("apprDays").addEventListener("click", e => {
+  const b = e.target.closest("[data-day]"); if (!b) return;
+  apprDay = b.dataset.day; renderApproved();
+});
+
+// Admin "Manage sign-ups": review, approve or delete.
 function renderRoster() {
-  const pids = sortedPids();
-  const list = pids.map(p => signups[p]);
-  const count = st => list.filter(s => s.status === st).length;
+  renderApproved();
+  if (!isAdmin) return;
+  const everyone = Object.keys(signups);
+  const nApproved = everyone.filter(isApproved).length;
+  const filter = $("rosterFilter").value;
+  const pids = sortedPids().filter(p => filter === "all" || (filter === "approved") === isApproved(p));
   const sumSp = k => pids.reduce((t, p) => t + (details[p]?.speedups?.[k] || 0), 0);
-  $("rosterStats").innerHTML = `<span>${list.length} signed up</span><span>${count("confirmed")} confirmed</span>
-    <span>${count("verified")} verified</span><span>${count("pending")} pending</span>
-    <span>Total power ${fmtAmount(list.reduce((s, x) => s + (x.power || 0), 0))}</span>` +
-    (isAdmin ? SPEED_TYPES.map(t => `<span>${t.label} ${fmtDur(sumSp(t.key))}</span>`).join("") : "");
+  $("rosterStats").innerHTML = `<span>${everyone.length} signed up</span><span>${nApproved} approved</span><span>${everyone.length - nApproved} not approved yet</span>
+    <span>Showing ${pids.length}</span><span>Power ${fmtAmount(pids.reduce((s, p) => s + (signups[p].power || 0), 0))}</span>` +
+    SPEED_TYPES.map(t => `<span>${t.label} ${fmtDur(sumSp(t.key))}</span>`).join("");
 
-  $("rosterHead").innerHTML = `<tr><th>#</th><th>Name</th>${isAdmin ? "<th>ID</th>" : ""}<th>Alliance</th><th class="num">Power</th><th>Days</th>
-    ${isAdmin ? SPEED_TYPES.map(t => `<th class="num">${t.label}</th>`).join("") + `<th class="num">True Gold</th><th class="num">TG Dust</th><th>Times</th><th>Proof</th>` : ""}
-    <th>Status</th>${isAdmin ? "<th></th>" : ""}</tr>`;
-  if (!pids.length) { $("roster").innerHTML = `<tr><td colspan="20" class="empty">No sign-ups yet.</td></tr>`; return; }
+  $("rosterHead").innerHTML = `<tr><th>#</th><th>Name</th><th>ID</th><th>Alliance</th><th class="num">Power</th><th>Days &amp; times</th>
+    ${SPEED_TYPES.map(t => `<th class="num">${t.label}</th>`).join("")}<th class="num">True Gold</th><th class="num">TG Dust</th><th>Proof</th>
+    <th>Status</th><th></th></tr>`;
+  if (!pids.length) {
+    $("roster").innerHTML = `<tr><td colspan="20" class="empty">${filter === "pending" ? "Nobody is waiting for review." : "No sign-ups here."}</td></tr>`;
+    return;
+  }
   $("roster").innerHTML = pids.map((pid, i) => {
     const s = signups[pid], d = details[pid] || {};
+    const statuses = STATUSES.includes(s.status) ? STATUSES : [s.status, ...STATUSES];
     return `<tr data-id="${esc(pid)}">
-      <td>${i + 1}</td><td><b>${esc(s.name)}</b></td>${isAdmin ? `<td>${esc(pid)}</td>` : ""}
+      <td>${i + 1}</td><td><b>${esc(s.name)}</b></td><td>${esc(pid)}</td>
       <td>${esc(s.alliance) || "—"}</td><td class="num">${fmtAmount(s.power)}</td>
-      <td style="white-space:normal">${(s.days || []).map(x => `<span class="pill">${esc(x)}</span>`).join(" ")}</td>
-      ${isAdmin ? SPEED_TYPES.map(t => `<td class="num">${fmtDur(d.speedups?.[t.key])}</td>`).join("") +
-        `<td class="num">${fmtAmount(d.truegold)}</td><td class="num">${fmtAmount(d.dust)}</td>
-         <td>${(d.slots || []).length} slots</td>
-         <td><button class="btn small" data-proof>${s.proofs ? `🖼️ ${s.proofs}` : "view"}</button></td>` : ""}
-      <td>${isAdmin
-        ? `<select data-status>${STATUSES.map(x => `<option ${x === s.status ? "selected" : ""}>${x}</option>`).join("")}</select>`
-        : `<span class="pill ${esc(s.status)}">${esc(s.status)}</span>`}</td>
-      ${isAdmin ? `<td><button class="btn danger small" data-del>✕</button></td>` : ""}
+      <td style="white-space:normal">${(s.days || []).map(x => `<span class="pill">${esc(x)}: ${slotsFor(pid, x).length} times</span>`).join(" ")}</td>
+      ${SPEED_TYPES.map(t => `<td class="num">${fmtDur(d.speedups?.[t.key])}</td>`).join("")}
+      <td class="num">${fmtAmount(d.truegold)}</td><td class="num">${fmtAmount(d.dust)}</td>
+      <td><button class="btn small" data-proof>${s.proofs ? `🖼️ ${s.proofs}` : "view"}</button></td>
+      <td><select data-status>${statuses.map(x => `<option ${x === s.status ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></td>
+      <td style="white-space:nowrap">${isApproved(pid) ? "" : `<button class="btn primary small" data-approve>✓ Approve</button> `}<button class="btn danger small" data-del>✕ Delete</button></td>
     </tr>`;
   }).join("");
 }
@@ -761,6 +850,11 @@ $("roster").addEventListener("click", async e => {
   const tr = e.target.closest("tr"); if (!tr || !isAdmin) return;
   const pid = tr.dataset.id;
   if (e.target.matches("[data-proof]")) return openProof(pid);
+  if (e.target.matches("[data-approve]")) {
+    try { await setDoc(doc(db, "signups", pid), { status: "approved" }, { merge: true }); }
+    catch (err) { alert("Couldn't approve: " + err.message); }
+    return;
+  }
   if (!e.target.matches("[data-del]")) return;
   if (!confirm(`Remove ${signups[pid]?.name || pid} and their screenshots?`)) return;
   try {
@@ -778,7 +872,7 @@ async function openProof(pid) {
   $("proofTitle").textContent = `${s.name} · ID ${pid}`;
   $("proofDetails").innerHTML = SPEED_TYPES.map(t => `<span>${t.label}: <b>${fmtDur(d.speedups?.[t.key])}</b></span>`).join("") +
     `<span>True Gold: <b>${fmtAmount(d.truegold)}</b></span><span>TG Dust: <b>${fmtAmount(d.dust)}</b></span>
-     <span>Times: ${(d.slots || []).map(slotUtc).join(", ") || "—"}</span>${d.notes ? `<span>Notes: ${esc(d.notes)}</span>` : ""}`;
+     ${(s.days || []).map(day => `<span>${esc(day)}: ${slotsFor(pid, day).map(slotUtc).join(", ") || "—"}</span>`).join("")}${d.notes ? `<span>Notes: ${esc(d.notes)}</span>` : ""}`;
   $("proofImgs").innerHTML = `<p class="hint">Loading screenshots…</p>`;
   $("proofModal").classList.add("show");
   const shots = await Promise.all([0, 1, 2].map(i => getDoc(doc(db, "proofs", `${pid}_${i}`)).catch(() => null)));
@@ -796,7 +890,7 @@ $("proofModal").addEventListener("click", e => { if (e.target.id === "proofModal
 onSnapshot(collection(db, "schedule"), snap => {
   schedules = {};
   snap.docs.forEach(d => { const x = d.data(); if (x.day) schedules[x.day] = x.slots || {}; });
-  renderSchedule();
+  renderSchedule(); renderApproved();
 });
 $("schedDays").addEventListener("click", e => {
   const b = e.target.closest("[data-day]"); if (!b) return;
@@ -814,7 +908,7 @@ function renderSchedule() {
   const slots = schedules[currentDay] || {};
   const q = $("findMe").value.trim().toLowerCase();
   const assignedAt = {}; for (const [k, v] of Object.entries(slots)) assignedAt[v] = +k.slice(1);
-  const eligible = Object.keys(signups).filter(p => signups[p].days?.includes(currentDay) && signups[p].status !== "declined")
+  const eligible = Object.keys(signups).filter(p => signups[p].days?.includes(currentDay) && isApproved(p))
     .sort((a, b) => score(b, metric) - score(a, metric));
 
   const rows = [];
@@ -827,7 +921,7 @@ function renderSchedule() {
     let assign = "";
     if (isAdmin) {
       const opts = eligible.map(p => {
-        const pref = details[p]?.slots?.includes(i);
+        const pref = slotsFor(p, currentDay).includes(i);
         const elsewhere = assignedAt[p] != null && assignedAt[p] !== i ? ` (at ${slotUtc(assignedAt[p])})` : "";
         return { p, pref, text: `${pref ? "★ " : ""}${signups[p].name} · ${fmtDur(score(p, metric))}${elsewhere}` };
       }).sort((a, b) => b.pref - a.pref);
@@ -858,11 +952,11 @@ $("btnAuto").addEventListener("click", async () => {
   if (Object.keys(schedules[currentDay] || {}).length && !confirm(`Replace the current ${currentDay} schedule with an automatic one?`)) return;
   const metric = settings.metrics?.[currentDay] || "general";
   const order = Object.keys(signups)
-    .filter(p => signups[p].days?.includes(currentDay) && signups[p].status !== "declined")
+    .filter(p => signups[p].days?.includes(currentDay) && isApproved(p))
     .sort((a, b) => score(b, metric) - score(a, metric));
   const taken = {}; let missed = 0;
   for (const p of order) {
-    const free = (details[p]?.slots || []).find(i => !taken["s" + i]);
+    const free = slotsFor(p, currentDay).find(i => !taken["s" + i]);
     if (free == null) { missed++; continue; }
     taken["s" + free] = p;
   }
@@ -885,7 +979,7 @@ $("admCsv").addEventListener("click", () => {
     const s = signups[pid], d = details[pid] || {};
     const assigned = days().map(dd => { const e = Object.entries(schedules[dd.name] || {}).find(([, v]) => v === pid); return e ? slotUtc(+e[0].slice(1)) : ""; });
     return [s.name, pid, s.alliance, s.power, (s.days || []).join(" / "), ...SPEED_TYPES.map(t => ((d.speedups?.[t.key] || 0) / 1440).toFixed(2)),
-      d.truegold || 0, d.dust || 0, (d.slots || []).map(slotUtc).join(" "), s.status, ...assigned, d.notes || ""];
+      d.truegold || 0, d.dust || 0, (s.days || []).map(day => `${day}: ${slotsFor(pid, day).map(slotUtc).join(" ")}`).join(" | "), s.status, ...assigned, d.notes || ""];
   });
   const csv = [head, ...rows].map(r => r.map(cell).join(",")).join("\r\n");
   const a = document.createElement("a");

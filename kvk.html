@@ -121,8 +121,8 @@
         </div>
 
         <div class="card">
-          <div class="step"><b>2</b><h3>Speedups &amp; items you'll use</h3></div>
-          <p class="hint">Type speedups as days and hours, like <b>45d 6h</b>, or just a number of days, like <b>45.25</b>. Item amounts accept <b>12k</b> or <b>1.5m</b>.</p>
+          <div class="step"><b>2</b><h3>Speedups &amp; items you'll use <span class="tz">(optional)</span></h3></div>
+          <p class="hint">You can skip this step: your screenshots in step 5 are enough. If you want to type them in anyway, use days and hours like <b>45d 6h</b>, or a number of days like <b>45.25</b>. Item amounts accept <b>12k</b> or <b>1.5m</b>.</p>
           <div class="grid">
             <div><label>⏩ General speedups</label><input data-dur="general" placeholder="0d 0h"></div>
             <div><label>⚔️ Troop training speedups</label><input data-dur="troop" placeholder="0d 0h"></div>
@@ -151,8 +151,8 @@
         </div>
 
         <div class="card">
-          <div class="step"><b>5</b><h3>Proof screenshots</h3></div>
-          <p class="hint">Upload screenshots so admins can check your numbers. Only admins can see them. Images are shrunk automatically before upload.</p>
+          <div class="step"><b>5</b><h3>Proof screenshots *</h3></div>
+          <p class="hint">All 3 screenshots are required to sign up. Admins read your speedups and items from them. Only admins can see them. Images are shrunk automatically before upload.</p>
           <div class="proofs" id="proofInputs"></div>
         </div>
 
@@ -301,7 +301,7 @@ const SPEED_TYPES = [
   { key: "research", label: "Research" }, { key: "troop", label: "Troop" }, { key: "master", label: "Master" },
 ];
 const STATUSES = ["pending", "verified", "confirmed", "reserve", "declined"];
-const PROOF_SLOTS = ["Speedups screenshot *", "Items / True Gold screenshot", "Profile screenshot (name & picture)"];
+const PROOF_SLOTS = ["Speedups screenshot *", "Items / True Gold screenshot *", "Profile screenshot (name & picture) *"];
 const DEFAULT_DAYS = [
   { name: "Construction Day", metric: "construction" },
   { name: "Research Day", metric: "research" },
@@ -510,7 +510,8 @@ $("signupForm").addEventListener("submit", async e => {
   if (!Number.isFinite(truegold) || !Number.isFinite(dust)) return flash("signupMsg", "True Gold amounts should be numbers, like 1200 or 12k.", false);
   if (!chosenDays.length) return flash("signupMsg", "Pick at least one day (step 3).", false);
   if (!pickedSlots.size) return flash("signupMsg", "Pick at least one time slot (step 4).", false);
-  if (!proofFiles[0]) return flash("signupMsg", "Please add a speedups screenshot (step 5).", false);
+  const missingProof = proofFiles.findIndex(p => !p);
+  if (missingProof >= 0) return flash("signupMsg", `All 3 screenshots are required (step 5). Missing: ${PROOF_SLOTS[missingProof].replace(" *", "")}.`, false);
   if (signups[playerId]) return flash("signupMsg", "That player ID is already signed up. Ask an admin to change it.", false);
 
   $("btnSignup").disabled = true;

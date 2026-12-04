@@ -34,7 +34,7 @@ service cloud.firestore {
         && request.resource.data.days is list && request.resource.data.days.size() >= 1 && request.resource.data.days.size() <= 10
         && request.resource.data.days.hasOnly(settings().days)
         && request.resource.data.status == 'pending'
-        && request.resource.data.proofs is int && request.resource.data.proofs >= 0 && request.resource.data.proofs <= 3
+        && request.resource.data.proofs == 3
         && request.resource.data.createdAt == request.time;
       allow update, delete: if isAdmin();
     }

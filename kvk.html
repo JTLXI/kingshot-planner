@@ -164,6 +164,7 @@
           </ol>
           <div class="proofs" id="profileInput"></div>
           <div class="msg" id="moodMsg"></div>
+          <button type="button" class="btn small" id="moodRecheck" hidden>🔄 Check again (same screenshot)</button>
         </div>
 
         <div class="card">
@@ -415,6 +416,7 @@ const AI_MODEL = "gemini-flash-lite-latest"; // fast and accurate at reading the
 
 const app = initializeApp(firebaseConfig);
 let aiModel = null; // stays null if AI can't load; the form still works by typing
+let moodModel = null; // focused reader for the mood check
 try {
   const { initializeAppCheck, ReCaptchaEnterpriseProvider } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app-check.js`);
   initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true });
@@ -434,6 +436,18 @@ try {
           moodIcon: Schema.enumString({ enum: [...Object.keys(MOOD_ICONS), "other"] }),
         },
         optionalProperties: ["governorName", "playerId", "allianceTag", "power", "speedupItems", "speedupRows", "trueGold", "trueGoldDust", "mood", "moodIcon"],
+      }),
+    },
+  });
+  // A second, focused reader used for the mood check (and "Check again"): only player ID + mood, more thinking.
+  moodModel = getGenerativeModel(getAI(app, { backend: new GoogleAIBackend() }), {
+    model: AI_MODEL,
+    generationConfig: {
+      responseMimeType: "application/json",
+      thinkingConfig: { thinkingLevel: ThinkingLevel?.MEDIUM ?? "MEDIUM" },
+      responseSchema: Schema.object({
+        properties: { playerId: Schema.string(), mood: Schema.string(), moodIcon: Schema.enumString({ enum: [...Object.keys(MOOD_ICONS), "other"] }) },
+        optionalProperties: ["playerId", "mood", "moodIcon"],
       }),
     },
   });
@@ -722,6 +736,7 @@ function renderEdit(full = true) {
   } else if (full) editPicker.render();
 }
 $("editId").addEventListener("input", showEditMood);
+$("editShot").addEventListener("change", () => { $("editVerify").textContent = "Check my mood"; });
 $("editLogin").addEventListener("submit", async e => {
   e.preventDefault(); $("editLoginMsg").textContent = "";
   const pid = $("editId").value.trim(), file = $("editShot").files[0];
@@ -732,9 +747,11 @@ $("editLogin").addEventListener("submit", async e => {
   $("editVerify").disabled = true;
   flash("editLoginMsg", "🤖 Checking your screenshot…", true);
   try {
-    const problem = moodProblem(await readImage(file, "Profile screenshot (name & picture)"), pid, "");
-    if (problem) return flash("editLoginMsg", problem, false);
+    const problem = moodProblem(await readMood(file), pid, "");
+    if (problem) $("editVerify").textContent = "🔄 Check again";
+    if (problem) return flash("editLoginMsg", problem + " If your mood really is set correctly, tap \"Check again\" to have the AI look at the same screenshot again.", false);
     editPid = pid; $("editShot").value = ""; $("editLoginMsg").textContent = ""; $("editMsg").textContent = "";
+    $("editVerify").textContent = "Check my mood";
     renderEdit();
   } catch (err) {
     console.warn("Mood check failed:", err);
@@ -802,18 +819,25 @@ function showAiStatus() {
 }
 
 // Ask the AI to read one screenshot; returns what it found. stale() lets a caller stop retrying.
-async function readImage(file, label, stale = () => false) {
+async function readImage(file, label, stale = () => false, model = aiModel, prompt = AI_PROMPT) {
   const data = (await compressImage(file)).split(",")[1];
   const request = [
-    { text: `${AI_PROMPT}\nThe player uploaded this image as their "${label}".` },
+    { text: `${prompt}\nThe player uploaded this image as their "${label}".` },
     { inlineData: { mimeType: "image/jpeg", data } },
   ];
   // Google's AI is sometimes briefly busy (503): try up to 3 times before giving up
   for (let attempt = 1; ; attempt++) {
-    try { return JSON.parse((await aiModel.generateContent(request)).response.text()); }
+    try { return JSON.parse((await model.generateContent(request)).response.text()); }
     catch (err) { if (attempt >= 3 || stale()) throw err; await new Promise(r => setTimeout(r, 1500 * attempt)); }
   }
 }
+// Focused read of a profile screenshot: just the player ID and the mood (emoji + title).
+const MOOD_PROMPT = () => `This is a screenshot of a player's profile in the mobile game Kingshot. Look carefully and report only:
+- playerId: the governor/player ID number shown on the profile (digits only).
+- mood: the player's mood status title, copied exactly. The mood is shown as a small emoji picture next to one or two words. Possible titles: ${MOODS.join(", ")}.
+- moodIcon: which emoji picture is shown next to the mood title. Compare carefully; several look similar (e.g. "rose" stands upright, "wilted-rose" droops; "hearts" is a smiling face with hearts, "bandage-heart" is a red heart). Options: ${Object.entries(MOOD_ICONS).map(([k, v]) => `${k} = ${v}`).join("; ")}. Use "other" if it is none of them.
+Leave a field out if you cannot see it. Do not guess.`;
+const readMood = file => readImage(file, "Profile screenshot (mood check)", () => false, moodModel || aiModel, moodModel ? MOOD_PROMPT() : AI_PROMPT);
 
 // ---------- account check: in-game mood ----------
 // Only the account owner can change their mood, so a profile screenshot showing a mood the site
@@ -824,7 +848,8 @@ const ICON_KEYS = Object.keys(MOOD_ICONS);
 const moodHtml = m => `<img src="moods/${m.icon}.png" alt="${esc(MOOD_ICONS[m.icon])}" title="${esc(MOOD_ICONS[m.icon])}" style="width:34px;height:34px;vertical-align:middle;border-radius:8px;background:#e9dcc3"> + <b>"${esc(m.title)}"</b>`;
 const moodText = m => `${MOOD_ICONS[m.icon]} + "${m.title}"`;
 const moodKey = s => String(s || "").toLowerCase().replace(/[^a-z]/g, "");
-const titleMatches = (seen, wanted) => !!seen && moodKey(seen) === moodKey(wanted.title);
+// forgiving: "Mood: Relaxed" or "Relaxed ✓" still counts as "Relaxed"
+const titleMatches = (seen, wanted) => !!seen && moodKey(seen).includes(moodKey(wanted.title));
 const iconMatches = (seen, wanted) => seen === wanted.icon;
 const moodMatches = (read, wanted) => titleMatches(read?.mood, wanted) && iconMatches(read?.moodIcon, wanted);
 const digits = s => String(s || "").replace(/\D/g, "");
@@ -862,15 +887,28 @@ function showSignupMood() {
   if ($("moodPid") !== document.activeElement) $("moodPid").value = pid;
   $("signupMood").innerHTML = moodLabel(pid);
   const r = aiResults[2];
+  $("moodRecheck").hidden = true;
   if (!proofFiles[2]) { $("moodMsg").textContent = ""; return; }
   if (profileReading) return flash("moodMsg", "🤖 Checking your profile screenshot…", true);
   if (!aiModel) return flash("moodMsg", "The screenshot checker isn't available right now. Reload the page and try again.", false);
-  if (!r) return flash("moodMsg", "Couldn't read your profile screenshot. Try uploading it again.", false);
   if (!validPid(pid)) return flash("moodMsg", "Type your player ID in box 1 above.", false);
-  const problem = moodProblem(r, pid, "");
-  if (!problem) flash("moodMsg", "✅ Verified! Your governor details are filled in below (step 3).", true);
-  else flash("moodMsg", problem + " Then upload the new profile screenshot.", false);
+  const problem = r ? moodProblem(r, pid, "") : "Couldn't read your profile screenshot.";
+  if (!problem) return flash("moodMsg", "✅ Verified! Your governor details are filled in below (step 3).", true);
+  // the AI can misread; let them ask it to look again before taking a new screenshot
+  $("moodRecheck").hidden = false;
+  flash("moodMsg", `${problem} If your mood really is set correctly, tap "Check again" to have the AI look more carefully at the same screenshot.`, false);
 }
+// Re-read the same profile screenshot with the focused mood reader.
+$("moodRecheck").addEventListener("click", async () => {
+  const file = proofFiles[2]; if (!file || profileReading) return;
+  const run = ++aiRuns[2];
+  profileReading = true; showSignupMood();
+  try {
+    const out = await readMood(file);
+    if (run === aiRuns[2]) aiResults[2] = { ...(aiResults[2] || {}), ...out };
+  } catch (err) { console.warn("Mood re-check failed:", err); }
+  finally { if (run === aiRuns[2]) profileReading = false; applyAi(); }
+});
 // the player ID box in step 1 and the one in step 3 stay in sync
 $("moodPid").addEventListener("input", () => {
   const el = document.querySelector('#signupForm [name="playerId"]'); el.value = $("moodPid").value.trim(); showSignupMood();
@@ -884,7 +922,12 @@ async function readProof(i, file) {
   const run = ++aiRuns[i];
   aiPending++; if (i === 2) profileReading = true; showAiStatus(); showSignupMood();
   try {
-    const out = await readImage(file, PROOF_SLOTS[i].replace(" *", ""), () => run !== aiRuns[i]);
+    // the profile screenshot also gets the focused mood read; its player ID and mood readings win
+    const [out, mood] = await Promise.all([
+      readImage(file, PROOF_SLOTS[i].replace(" *", ""), () => run !== aiRuns[i]),
+      i === 2 && moodModel ? readMood(file).catch(() => null) : null,
+    ]);
+    if (mood) for (const k of ["playerId", "mood", "moodIcon"]) if (mood[k]) out[k] = mood[k];
     if (run === aiRuns[i]) aiResults[i] = out;
   } catch (err) {
     console.warn("Screenshot read failed:", err);

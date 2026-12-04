@@ -111,6 +111,14 @@
 
     <!-- ================= SIGN UP ================= -->
     <section class="tab active" id="tab-signup">
+      <div class="card">
+        <h3>🔎 Check my sign-up</h3>
+        <p class="hint">Already signed up? Type your player ID or in-game name to see if you've been approved.</p>
+        <div class="row" style="margin:0">
+          <input id="checkQuery" placeholder="Player ID or in-game name" maxlength="30" style="max-width:320px">
+        </div>
+        <div id="checkResult"></div>
+      </div>
       <div class="card" id="closedCard" hidden>
         <h3>Sign-ups are closed</h3>
         <p class="hint" style="margin:0">Check the <b>Schedule</b> tab for your assigned time, or ask an admin.</p>
@@ -789,6 +797,7 @@ $("rosterFilter").addEventListener("change", () => renderRoster());
 
 // Public "Approved" tab: for one day, every time slot and the approved players who applied for it.
 function renderApproved() {
+  renderCheck();
   const ds = days();
   if (!apprDay || !ds.some(d => d.name === apprDay)) apprDay = ds[0]?.name || null;
   const approved = Object.keys(signups).filter(isApproved);
@@ -932,6 +941,35 @@ async function openProof(pid) {
 }
 $("proofClose").addEventListener("click", () => $("proofModal").classList.remove("show"));
 $("proofModal").addEventListener("click", e => { if (e.target.id === "proofModal") $("proofModal").classList.remove("show"); });
+
+// ---------- check my sign-up (public) ----------
+function renderCheck() {
+  const q = $("checkQuery").value.trim().toLowerCase();
+  if (!q) { $("checkResult").innerHTML = ""; return; }
+  const hits = Object.keys(signups).filter(p => p === q || String(signups[p].name || "").toLowerCase() === q);
+  if (!hits.length) {
+    $("checkResult").innerHTML = `<p class="hint" style="margin:10px 0 0">No sign-up found for "<b>${esc(q)}</b>". Check the spelling, or try your player ID. If you just signed up, it can take a few seconds to appear.</p>`;
+    return;
+  }
+  $("checkResult").innerHTML = hits.map(pid => {
+    const s = signups[pid];
+    const head = `<b>${esc(s.name)}</b>${s.alliance ? ` [${esc(s.alliance)}]` : ""} · ${(s.days || []).map(esc).join(", ")}`;
+    if (isApproved(pid)) {
+      const times = (s.days || []).map(day => {
+        const e = Object.entries(schedules[day] || {}).find(([, v]) => v === pid);
+        return `<li>${esc(day)}: ${e ? `<b>${slotUtc(+e[0].slice(1))} UTC</b> <span class="tz">(${slotLocal(+e[0].slice(1))} your time)</span>` : `<span class="tz">time not assigned yet</span>`}</li>`;
+      }).join("");
+      return `<div class="msg ok" style="margin-top:12px">✅ ${head}: <b>Approved!</b></div><ul style="margin:6px 0 0">${times}</ul>`;
+    }
+    if (isDeclined(pid)) {
+      return `<div class="msg err" style="margin-top:12px">❌ ${head}: <b>Declined.</b></div>
+        <p class="hint" style="margin:6px 0 0">Other players had more speedups and resources for the day you requested. You're welcome to sign up again next time!</p>`;
+    }
+    return `<div class="msg" style="margin-top:12px">⏳ ${head}: <b>Waiting for review.</b></div>
+      <p class="hint" style="margin:6px 0 0">An admin will check your screenshots soon. Check back here later.</p>`;
+  }).join("");
+}
+$("checkQuery").addEventListener("input", () => renderCheck());
 
 // ---------- schedule ----------
 onSnapshot(collection(db, "schedule"), snap => {

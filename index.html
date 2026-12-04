@@ -3,522 +3,1650 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JT's Kingshot Planner</title>
-<meta name="description" content="A free fan-made planner for Kingshot: track resources and speedups, plan upgrades, and see what you're short.">
-<style>
-  :root {
-    --bg: #11151c; --panel: #1a202b; --panel2: #222a37; --line: #2f3a4b;
-    --text: #e8ecf2; --muted: #93a0b4; --accent: #e0a842; --accent2: #4fa3e0;
-    --good: #4cc38a; --bad: #e5645b; --radius: 10px;
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
-  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 14px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
-  header h1 { margin: 0; font-size: 20px; letter-spacing: .3px; }
-  header h1 span { color: var(--accent); }
-  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-  nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 10px 20px 0; border-bottom: 1px solid var(--line); background: var(--panel); }
-  nav button { background: none; border: none; color: var(--muted); padding: 10px 14px; font: inherit; cursor: pointer; border-bottom: 3px solid transparent; }
-  nav button.active { color: var(--text); border-bottom-color: var(--accent); }
-  main { max-width: 1150px; margin: 0 auto; padding: 20px; }
-  section.tab { display: none; }
-  section.tab.active { display: block; }
-  h2 { font-size: 18px; margin: 0 0 4px; }
-  p.hint { color: var(--muted); margin: 0 0 16px; font-size: 14px; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
-  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
-  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
-  input, select { width: 100%; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; font: inherit; }
-  input:focus, select:focus { outline: 2px solid var(--accent2); outline-offset: 0; }
-  .time { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .time input { text-align: center; }
-  a.btn { display: inline-block; border: 1px solid; border-radius: 7px; padding: 8px 14px; }
-  button.btn { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 7px; padding: 8px 14px; font: inherit; cursor: pointer; }
-  button.btn:hover { border-color: var(--accent2); }
-  button.primary { background: var(--accent); color: #1b1407; border-color: var(--accent); font-weight: 600; }
-  button.danger:hover { border-color: var(--bad); color: var(--bad); }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th, td { text-align: left; padding: 8px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-  th { color: var(--muted); font-weight: 500; font-size: 13px; }
-  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-  tr.done td { opacity: .45; text-decoration: line-through; }
-  tr.done td:first-child, tr.done td:last-child { text-decoration: none; }
-  .scroll { overflow-x: auto; }
-  .pill { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 12px; background: var(--panel2); border: 1px solid var(--line); }
-  .ok { color: var(--good); } .short { color: var(--bad); }
-  .stats { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
-  .stat { background: var(--panel2); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
-  .stat .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
-  .stat .v { font-size: 20px; font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums; }
-  .stat .s { font-size: 13px; margin-top: 2px; }
-  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-top: 12px; }
-  .empty { color: var(--muted); text-align: center; padding: 24px; }
-  .bar { height: 6px; background: var(--panel2); border-radius: 99px; overflow: hidden; margin-top: 6px; }
-  .bar > div { height: 100%; background: var(--good); }
-  .bar > div.partial { background: var(--accent); }
-  footer { color: var(--muted); font-size: 13px; text-align: center; padding: 24px; }
-  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--accent2); color: #08121b; padding: 10px 18px; border-radius: 8px; font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; }
-  .toast.show { opacity: 1; }
-  @media print {
-    header .actions, nav, footer, .no-print { display: none !important; }
-    section.tab { display: block !important; }
-    body { background: #fff; color: #000; }
-    .card, .stat { background: #fff; border-color: #ccc; }
-  }
-</style>
+<title>KvK Sign-ups · JT's Kingshot Planner</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #0b1220; color: #f3ecd9; }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 14px 20px; }
+  header h1 { margin: 0; }
+  a { color: var(--accent2); }
+  nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 20px 0; position: sticky; top: 0; z-index: 5; backdrop-filter: blur(6px); }
+  nav button { background: none; border: none; color: var(--muted); padding: 10px 14px; font-size: 15px; cursor: pointer; border-bottom: 3px solid transparent; }
+  main { max-width: 1250px; margin: 0 auto; padding: 20px; }
+  section.tab { display: none; } section.tab.active { display: block; }
+  h2 { font-size: 22px; margin: 0 0 4px; }
+  h3 { margin: 0 0 10px; font-size: 16px; }
+  p.hint { color: var(--muted); margin: 0 0 14px; font-size: 14px; }
+  .card { border-radius: var(--radius); padding: 18px; margin-bottom: 16px; }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  input, select, textarea { width: 100%; color: var(--text); border: 1px solid; border-radius: 8px; padding: 9px 11px; font: inherit; }
+  input:focus, select:focus { outline: 2px solid var(--accent2); }
+  input[type=checkbox] { width: auto; }
+  button.btn, a.btn { display: inline-block; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 9px 15px; font: inherit; cursor: pointer; text-decoration: none; }
+  button.btn:hover, a.btn:hover { border-color: var(--accent2); }
+  button.danger:hover { border-color: var(--bad); color: var(--bad); }
+  button.small { padding: 4px 9px; font-size: 13px; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle; white-space: nowrap; }
+  th { font-weight: 600; font-size: 12.5px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td select { padding: 4px 6px; min-width: 120px; }
+  .scroll { overflow-x: auto; }
+  .pill { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 12px; border: 1px solid var(--line); }
+  .pill.open, .pill.confirmed, .pill.verified { color: var(--good); border-color: var(--good); }
+  .pill.closed, .pill.declined { color: var(--bad); border-color: var(--bad); }
+  .pill.reserve { color: var(--accent); border-color: var(--accent); }
+  .msg { margin-top: 10px; font-size: 14px; min-height: 1em; }
+  .msg.ok { color: var(--good); } .msg.err { color: var(--bad); }
+  .empty { color: var(--muted); text-align: center; padding: 24px; white-space: normal; }
+  .stats { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .stats span { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+  .step { display: flex; gap: 10px; align-items: baseline; }
+  .step b { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--gold); color: #2b1b05; font-size: 13px; flex: none; }
+  .checks { display: flex; flex-wrap: wrap; gap: 8px; }
+  .checks label { display: flex; align-items: center; gap: 8px; margin: 0; padding: 9px 14px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); cursor: pointer; background: var(--panel2); }
+  .checks label:has(input:checked) { border-color: var(--accent); background: rgba(232,184,74,.12); }
+  .slots { display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); }
+  .slot { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 4px; text-align: center; cursor: pointer; color: var(--text); font: inherit; line-height: 1.15; }
+  .slot b { display: block; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .slot small { color: var(--muted); font-size: 11px; }
+  .slot.on { background: var(--gold); border-color: #fbe39a; color: #2b1b05; }
+  .slot.on small { color: #4a3510; }
+  .slot.flex { background: rgba(90,160,255,.18); border: 1px dashed #7fb2ff; }
+  .slot.flex small { color: #b9d4ff; }
+  .slot { position: relative; }
+  .slot .cnt { position: absolute; top: 2px; right: 3px; font-size: 9px; font-style: normal; color: var(--muted); }
+  .slot.taken { opacity: .6; }
+  .rivals { margin-top: 10px; } .rivals summary { cursor: pointer; color: var(--text); padding: 6px 0; }
+  .modebtn.active { background: var(--gold); color: #2b1b05; border-color: #fbe39a; }
+  .modebtn.flexmode.active { background: #7fb2ff; color: #0b1b33; border-color: #b9d4ff; }
+  .proofs { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+  .drop { border: 2px dashed var(--line); border-radius: 10px; padding: 12px; text-align: center; background: var(--panel2); }
+  .drop img { max-width: 100%; max-height: 140px; border-radius: 6px; display: block; margin: 8px auto 0; }
+  .drop input { border: none; background: none; padding: 6px 0 0; color: var(--muted); font-size: 13px; }
+  .drop input::file-selector-button { background: var(--gold); color: #2b1b05; border: 1px solid #fbe39a; border-radius: 7px; padding: 7px 12px; margin-right: 8px; font-weight: 700; cursor: pointer; }
+  .daypick { border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); margin-bottom: 10px; }
+  .daypick:has(> label input:checked) { border-color: var(--accent); }
+  .daypick > label { display: flex; align-items: center; gap: 10px; margin: 0; padding: 12px 14px; cursor: pointer; color: var(--text); }
+  .daypick > label .tz { margin-left: auto; }
+  .daybody { padding: 0 14px 14px; }
+  input.ai-filled { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(232,184,74,.25); }
+  .admin-only { display: none !important; }
+  body.is-admin .admin-only { display: revert !important; }
+  body.is-admin nav .admin-only { display: inline-block !important; }
+  body.is-admin .card.admin-only { display: block !important; }
+  tr.mine td { background: rgba(232,184,74,.15); }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.8); display: none; align-items: flex-start; justify-content: center; padding: 30px 14px; overflow: auto; z-index: 50; }
+  .modal.show { display: flex; }
+  .modal .card { max-width: 1000px; width: 100%; }
+  .modal img { max-width: 100%; border-radius: 8px; border: 1px solid var(--line); display: block; margin-bottom: 14px; }
+  .dayrow { display: grid; grid-template-columns: 1fr 180px 84px 84px 84px auto; gap: 8px; margin-bottom: 8px; align-items: center; }
+  @media (max-width: 700px) { .dayrow { grid-template-columns: 1fr 1fr 1fr; } }
+  .tz { font-size: 13px; color: var(--muted); }
+  footer { color: var(--muted); font-size: 13px; text-align: center; padding: 24px; }
+</style>
 <link rel="stylesheet" href="theme.css">
 </head>
 <body>
 <header>
-  <h1>⚔️ JT's Kingshot <span>Planner</span></h1>
-  <div class="actions">
-    <a class="btn primary" href="kvk.html" style="text-decoration:none">⚔️ KvK Sign-ups</a>
-    <button class="btn" id="btnSave">💾 Save file</button>
-    <button class="btn" id="btnLoad">📂 Load file</button>
-    <button class="btn" onclick="window.print()">🖨️ Print</button>
-    <button class="btn danger" id="btnReset">Reset</button>
-    <input type="file" id="fileInput" accept="application/json" hidden>
-  </div>
+  <h1>⚔️ KvK <span>Sign-ups</span></h1>
 </header>
 
-<nav id="tabs">
-  <button data-tab="summary" class="active">📊 Summary</button>
-  <button data-tab="plan">🏗️ Upgrade Plan</button>
-  <button data-tab="inventory">📦 Inventory</button>
-  <button data-tab="speedups">⏩ Speedup Counter</button>
-  <button data-tab="timecalc">⏱️ Time Calculator</button>
-</nav>
+<div class="card" id="setupNotice" hidden style="max-width:700px;margin:20px auto">
+  <h3>Sign-ups aren't connected yet</h3>
+  <p class="hint" style="margin:0">The site owner still needs to add the Firebase settings to <code>firebase-config.js</code>.</p>
+</div>
 
-<main>
-  <!-- SUMMARY -->
-  <section class="tab active" id="tab-summary">
-    <h2>Summary</h2>
-    <p class="hint">Everything still to do in your plan, measured against what you own. Completed upgrades are left out.</p>
+<div id="app" hidden>
+  <nav id="tabs">
+    <button data-tab="signup" class="active">📝 Sign Up</button>
+    <button data-tab="schedule">🕒 Schedule</button>
+    <button data-tab="roster">✅ Approved</button>
+    <button data-tab="admin" class="admin-only">👑 Admin</button>
+  </nav>
+  <main>
     <div class="card">
-      <h3 style="margin:0 0 10px;font-size:15px">Resources</h3>
-      <div class="stats" id="resStats"></div>
+      <h2 id="evTitle">KvK</h2>
+      <p class="hint" id="evInfo" style="margin:4px 0 0"></p>
+      <p class="tz" style="margin:6px 0 0">All times are <b>UTC (game time)</b>. Your local time is shown in small text. Right now it's <b id="nowUtc"></b> UTC.</p>
     </div>
-    <div class="card">
-      <h3 style="margin:0 0 10px;font-size:15px">Time &amp; speedups <span class="pill">speed bonuses applied</span></h3>
-      <div class="stats" id="timeStats"></div>
-      <p class="hint" style="margin:12px 0 0" id="timeNote"></p>
-    </div>
-  </section>
 
-  <!-- PLAN -->
-  <section class="tab" id="tab-plan">
-    <h2>Upgrade Plan</h2>
-    <p class="hint">Add each upgrade you're aiming for, with the cost and base time shown in-game. Amounts accept shortcuts like <b>250k</b>, <b>1.5m</b> or <b>2b</b>.</p>
-    <div class="card no-print">
-      <div class="grid">
-        <div><label>Upgrade name</label><input id="fName" placeholder="e.g. Town Center 22"></div>
-        <div><label>Type</label>
-          <select id="fType">
-            <option value="construction">Construction</option>
-            <option value="research">Research</option>
-            <option value="training">Training</option>
-            <option value="other">Other (no speedups)</option>
-          </select></div>
-        <div id="fResWrap" style="display:contents"></div>
-        <div><label>Base time (days / hours / minutes)</label>
-          <div class="time"><input id="fD" placeholder="d"><input id="fH" placeholder="h"><input id="fM" placeholder="m"></div></div>
-        <div><label>Notes (optional)</label><input id="fNotes" placeholder="e.g. needs Barracks 21"></div>
+    <!-- ================= SIGN UP ================= -->
+    <section class="tab active" id="tab-signup">
+      <div class="card">
+        <h3>🔎 Check my sign-up</h3>
+        <p class="hint">Already signed up? Type your player ID or in-game name to see if you've been approved.</p>
+        <div class="row" style="margin:0">
+          <input id="checkQuery" placeholder="Player ID or in-game name" maxlength="30" style="max-width:320px">
+        </div>
+        <div id="checkResult"></div>
+        <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+        <h3>✏️ Change my times or opt out</h3>
+        <form id="editLogin" autocomplete="off">
+          <p class="hint">To show it's your account: in Kingshot, set your <b>mood</b> to <b id="editMood" style="color:var(--gold)"></b>: that emoji on the left wheel and that title on the right wheel. Then take a screenshot of your <b>profile</b> with that mood showing and upload it here.</p>
+          <div class="row" style="margin:0;flex-wrap:wrap">
+            <input id="editId" placeholder="Player ID" inputmode="numeric" maxlength="15" style="max-width:200px">
+            <input id="editShot" type="file" accept="image/*" style="max-width:260px">
+            <button class="btn primary" type="submit" id="editVerify">Check my mood</button>
+          </div>
+          <div class="msg" id="editLoginMsg"></div>
+        </form>
+        <div id="editPanel" hidden>
+          <p id="editWho" style="margin:0 0 10px"></p>
+          <div id="editForm">
+            <p class="hint">Change your days and times below, then click <b>Save changes</b>. If you already had a time, an admin will see that you changed it.</p>
+            <div id="editTimes"></div>
+            <div class="row" style="margin:10px 0 0;flex-wrap:wrap">
+              <button class="btn primary" type="button" id="editSave">💾 Save changes</button>
+              <button class="btn danger" type="button" id="editOptOut">🚪 Opt out (withdraw my sign-up)</button>
+            </div>
+          </div>
+          <div class="row" style="margin:10px 0 0"><button class="btn small" type="button" id="editSignOut">Done</button></div>
+          <div class="msg" id="editMsg"></div>
+        </div>
       </div>
-      <div class="row">
-        <button class="btn primary" id="btnAdd">+ Add upgrade</button>
-        <button class="btn" id="btnCancel" hidden>Cancel edit</button>
+      <div class="card" id="closedCard" hidden>
+        <h3>Sign-ups are closed</h3>
+        <p class="hint" style="margin:0">Check the <b>Schedule</b> tab for your assigned time, or ask an admin.</p>
       </div>
-    </div>
-    <div class="card scroll">
-      <table>
-        <thead id="planHead"></thead>
-        <tbody id="planBody"></tbody>
-      </table>
-    </div>
-  </section>
+      <form id="signupForm" autocomplete="off" hidden>
+        <div class="card">
+          <div class="step"><b>1</b><h3>🎭 Verify your account *</h3></div>
+          <p class="hint">Start here. This shows the account is yours, and our AI fills in your governor details (step 3) from the screenshot.</p>
+          <ol class="hint" style="margin:0 0 10px;padding-left:20px;line-height:1.7">
+            <li>Type your player ID: <input id="moodPid" placeholder="Your player ID" inputmode="numeric" maxlength="15" style="max-width:200px;display:inline-block"></li>
+            <li>In Kingshot, tap your mood on your profile and set it to <b id="signupMood" style="font-size:1.1em"></b><br>
+              <span class="tz">This <b>emoji</b> on the left wheel and this <b>title</b> on the right wheel, then Save. Only you can change your mood.</span></li>
+            <li>Take a screenshot of your <b>profile</b> with that mood showing, and upload it here:</li>
+          </ol>
+          <div class="proofs" id="profileInput"></div>
+          <div class="msg" id="moodMsg"></div>
+          <button type="button" class="btn small" id="moodRecheck" hidden>🔄 Check again (same screenshot)</button>
+        </div>
 
-  <!-- INVENTORY -->
-  <section class="tab" id="tab-inventory">
-    <h2>Inventory</h2>
-    <p class="hint">What you own right now. Changes save automatically.</p>
-    <div class="card">
-      <h3 style="margin:0 0 10px;font-size:15px">Resources</h3>
-      <div class="grid" id="invRes"></div>
-    </div>
-    <div class="card">
-      <h3 style="margin:0 0 10px;font-size:15px">Speedups (total time)</h3>
-      <p class="hint">Tip: use the <b>Speedup Counter</b> tab to add these up from item counts.</p>
-      <div class="grid" id="invSpd"></div>
-    </div>
-    <div class="card">
-      <h3 style="margin:0 0 10px;font-size:15px">Speed bonuses</h3>
-      <p class="hint">Your bonus % from the game's stats screen. Real time = base time ÷ (1 + bonus).</p>
-      <div class="grid" id="invBonus"></div>
-    </div>
-  </section>
+        <div class="card">
+          <div class="step"><b>2</b><h3>📸 Upload your 2 screenshots *</h3></div>
+          <p class="hint">Our AI reads your screenshots and fills in your speedups and True Gold for you. Just check the numbers before you submit. Screenshots are read by Google's Gemini AI and only admins can view them.</p>
+          <div class="proofs" id="proofInputs"></div>
+          <div class="msg" id="aiMsg"></div>
+        </div>
 
-  <!-- SPEEDUP COUNTER -->
-  <section class="tab" id="tab-speedups">
-    <h2>Speedup Counter</h2>
-    <p class="hint">Enter how many of each speedup item you have, then send the total to your inventory.</p>
-    <div class="card">
-      <div class="grid">
-        <div><label>Speedup type</label><select id="scType"></select></div>
+        <div class="card">
+          <div class="step"><b>3</b><h3>Your governor</h3></div>
+          <p class="hint" style="margin-top:0">Filled in automatically from your profile screenshot in step 1. Check it, and add your Discord if you like.</p>
+          <div class="grid">
+            <div><label>In-game name *</label><input name="name" maxlength="30" required></div>
+            <div><label>Player ID (numbers only) *</label><input name="playerId" inputmode="numeric" pattern="[0-9]{3,15}" maxlength="15" required></div>
+            <div><label>Alliance tag</label><input name="alliance" maxlength="10"></div>
+            <div><label>Power (e.g. 45.2m) *</label><input name="power" required></div>
+            <div style="grid-column:1/-1"><label>Discord username (optional)</label><input name="discord" maxlength="40" placeholder="e.g. jt_kingshot"><span class="tz">So an admin can message you if your sign-up is declined.</span></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="step"><b>4</b><h3>Speedups &amp; items you'll use</h3></div>
+          <p class="hint">These fill in automatically from your screenshots (highlighted boxes). Fix anything that looks wrong. Speedups are days and hours like <b>45d 6h</b>, or a number of days like <b>45.25</b>. Item amounts accept <b>12k</b> or <b>1.5m</b>.</p>
+          <div class="grid">
+            <div><label>⏩ General speedups</label><input data-dur="general" placeholder="0d 0h"></div>
+            <div><label>⚔️ Soldier training speedups</label><input data-dur="troop" placeholder="0d 0h"></div>
+            <div><label>🏗️ Construction speedups</label><input data-dur="construction" placeholder="0d 0h"></div>
+            <div><label>🔬 Research speedups</label><input data-dur="research" placeholder="0d 0h"></div>
+            <div><label>🎓 Learning speedups</label><input data-dur="master" placeholder="0d 0h"></div>
+            <div><label>✨ True Gold</label><input name="truegold" placeholder="0"></div>
+            <div><label>💠 True Gold Dust</label><input name="dust" placeholder="0"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="step"><b>5</b><h3>Pick your days, then up to 3 times for each day *</h3></div>
+          <p class="hint">Tap a day to open its times, then pick up to 3 half-hour slots you can be online that day. Admins will give you one of them.</p>
+          <div id="dayTimes"></div>
+        </div>
+
+        <div class="card">
+          <div class="grid"><div style="grid-column:1/-1"><label>Notes for admins (optional)</label><input name="notes" maxlength="200"></div></div>
+          <p class="hint" style="margin:12px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2)">⚠️ <b>Sign-ups are not guaranteed.</b> Your sign-up may be declined if other players have more speedups and resources for the day you requested. Your speedup, True Gold and Dust totals are visible to other players, so everyone can see the rankings when picking times.</p>
+          <div class="row"><button class="btn primary" type="submit" id="btnSignup">⚔️ Submit sign-up</button></div>
+          <div class="msg" id="signupMsg"></div>
+          <p class="hint" style="margin:8px 0 0">One sign-up per player ID. To change something after submitting, ask an admin.</p>
+        </div>
+      </form>
+    </section>
+
+    <!-- ================= SCHEDULE ================= -->
+    <section class="tab" id="tab-schedule">
+      <div class="card">
+        <h3>Time-slot schedule</h3>
+        <div class="row" style="margin:0 0 12px" id="schedDays"></div>
+        <div class="row admin-only" style="margin:0 0 12px">
+          <button class="btn primary small" id="btnAuto">⚡ Auto-assign this day</button>
+          <button class="btn danger small" id="btnClearDay">Clear this day</button>
+          <span class="tz">Only approved players can be scheduled. Auto-assign gives the best slots to players with the most relevant speedups, using only the times they picked for this day. ★ = player picked this time.</span>
+        </div>
+        <div class="row" style="margin:0 0 12px">
+          <input id="findMe" placeholder="Find my slot: type your name or ID" style="max-width:320px">
+        </div>
+        <div class="scroll"><table>
+          <thead><tr><th>UTC</th><th>Your time</th><th>Player</th><th class="admin-only">Assign</th></tr></thead>
+          <tbody id="schedBody"></tbody>
+        </table></div>
+        <p class="hint admin-only" id="unassigned" style="margin:12px 0 0"></p>
       </div>
-      <div class="grid" id="scItems" style="margin-top:12px"></div>
-      <div class="row">
-        <div class="stat" style="min-width:220px"><div class="k">Total</div><div class="v" id="scTotal">0m</div></div>
-        <button class="btn primary" id="scSet">Set as inventory</button>
-        <button class="btn" id="scAdd">Add to inventory</button>
-        <button class="btn" id="scClear">Clear</button>
+    </section>
+
+    <!-- ================= ROSTER ================= -->
+    <section class="tab" id="tab-roster">
+      <div class="card">
+        <h3>Approved sign-ups</h3>
+        <p class="hint">Approved players for each day and the times they applied for. ✅ = the time an admin has given them.</p>
+        <div class="stats" id="apprStats"></div>
+        <div class="row" style="margin:0 0 12px" id="apprDays"></div>
+        <div class="scroll"><table>
+          <thead><tr><th>UTC</th><th>Your time</th><th>Applied for this time</th></tr></thead>
+          <tbody id="apprBody"><tr><td class="empty">Loading…</td></tr></tbody>
+        </table></div>
       </div>
+    </section>
+
+    <!-- ================= ADMIN ================= -->
+    <section class="tab" id="tab-admin">
+      <div class="card admin-only">
+        <h3>Manage sign-ups</h3>
+        <p class="hint">Check each player's screenshots, then <b>Approve</b> or <b>Decline</b> them. <b>Remove</b> deletes a sign-up completely. Only approved players show on the Approved tab and can be scheduled. Approving also puts the player on the schedule at the first of their picked times that is still free.</p>
+        <div class="stats" id="rosterStats"></div>
+        <div class="msg" id="rosterMsg" style="margin:0 0 10px"></div>
+        <div class="row" style="margin:0 0 12px">
+          <label style="margin:0">Show</label>
+          <select id="rosterFilter" style="width:auto">
+            <option value="pending">Waiting for review</option><option value="approved">Approved</option><option value="declined">Declined</option><option value="withdrawn">Withdrawn (opted out)</option><option value="all">All sign-ups</option>
+          </select>
+          <label style="margin:0">Sort by</label>
+          <select id="sortBy" style="width:auto">
+            <option value="power">Power</option><option value="general">General speedups</option>
+            <option value="construction">Construction</option><option value="research">Research</option>
+            <option value="troop">Soldier training</option><option value="master">Learning</option>
+            <option value="truegold">True Gold</option><option value="dust">True Gold Dust</option><option value="createdAt">Sign-up time</option>
+          </select>
+          <button class="btn small" id="admCsv">⬇ Download CSV</button>
+        </div>
+        <div class="scroll"><table>
+          <thead id="rosterHead"></thead>
+          <tbody id="roster"><tr><td class="empty">Loading…</td></tr></tbody>
+        </table></div>
+      </div>
+      <div class="card admin-only">
+        <h3>Times by day</h3>
+        <p class="hint">Open a day to see every time players asked for. For each time, pick who gets it from the players who requested it, best rank score first (#1 = best seated). Picking a player who is still waiting for review also approves them. Declined players are not listed.</p>
+        <div id="admDays"></div>
+      </div>
+      <div class="card admin-only">
+        <h3>Event settings</h3>
+        <div class="grid">
+          <div><label>Event title</label><input id="admTitle" maxlength="60"></div>
+          <div><label>Event date / info</label><input id="admDate" maxlength="120"></div>
+          <div><label>Sign-ups</label><select id="admOpen"><option value="true">Open</option><option value="false">Closed</option></select></div>
+        </div>
+        <h3 style="margin-top:18px">Sign-up days</h3>
+        <p class="hint">Each day gets its own 48-slot schedule. Players are ranked for each day by a <b>rank score (0-100)</b>: their speedups ("Rank by" type + General), True Gold and True Gold Dust, each compared with the best player signed up that day and mixed using the percentages below. The highest score is the best seated, and it is used for every admin list and for Auto-assign.</p>
+        <div id="dayEditor"></div>
+        <button class="btn small" id="addDay">+ Add day</button>
+        <div class="row">
+          <button class="btn primary" id="admSave">Save settings</button>
+          <button class="btn" id="admLogout">Sign out</button>
+        </div>
+        <div class="msg" id="admMsg"></div>
+      </div>
+    </section>
+
+    <div class="card" id="loginCard">
+      <h3>👑 Admin</h3>
+      <form class="row" id="loginForm" style="margin:0">
+        <input type="password" id="adminKey" placeholder="Admin key" style="max-width:260px" autocomplete="current-password">
+        <button class="btn" type="submit">Unlock admin</button>
+        <span class="msg" id="loginMsg" style="margin:0"></span>
+      </form>
     </div>
-  </section>
+  </main>
+</div>
 
-  <!-- TIME CALCULATOR -->
-  <section class="tab" id="tab-timecalc">
-    <h2>Time Calculator</h2>
-    <p class="hint">Quick check: how long a single upgrade really takes with your speed bonus.</p>
-    <div class="card">
-      <div class="grid">
-        <div><label>Base time (days / hours / minutes)</label>
-          <div class="time"><input id="tcD" placeholder="d"><input id="tcH" placeholder="h"><input id="tcM" placeholder="m"></div></div>
-        <div><label>Speed bonus %</label><input id="tcB" placeholder="e.g. 85"></div>
-        <div><label>Help from alliance (count)</label><input id="tcHelp" placeholder="optional"></div>
-        <div><label>Minutes cut per help</label><input id="tcHelpMin" placeholder="optional"></div>
-      </div>
-      <div class="stats" style="margin-top:14px">
-        <div class="stat"><div class="k">With bonus</div><div class="v" id="tcOut">—</div></div>
-        <div class="stat"><div class="k">After alliance help</div><div class="v" id="tcOut2">—</div></div>
-        <div class="stat"><div class="k">Time saved</div><div class="v" id="tcSaved">—</div></div>
-      </div>
+<div class="modal" id="flexModal"><div class="card" style="max-width:520px;margin-top:10vh">
+  <h3 style="margin-top:0">🔄 Heads up: this player is flexible</h3>
+  <div id="flexText"></div>
+  <div class="row" id="flexBtns" style="margin:14px 0 0;flex-wrap:wrap"></div>
+</div></div>
+<div class="modal" id="proofModal">
+  <div class="card">
+    <div class="row" style="margin:0 0 12px;justify-content:space-between">
+      <h3 style="margin:0" id="proofTitle">Proof</h3>
+      <button class="btn" id="proofClose">Close ✕</button>
     </div>
-  </section>
-</main>
+    <div id="proofDetails" class="stats"></div>
+    <div id="proofImgs"></div>
+  </div>
+</div>
 
-<footer>
-  Fan-made tool. Not affiliated with or endorsed by Century Games. Your data stays in your browser.
-</footer>
-<div class="toast" id="toast"></div>
+<footer>Fan-made tool. Not affiliated with or endorsed by Century Games.</footer>
 
-<script>
-(() => {
-  "use strict";
+<script type="module">
+import { firebaseConfig, ADMIN_EMAIL } from "./firebase-config.js";
 
-  // ---------- constants ----------
-  const STORAGE_KEY = "kingshot-plan-board-v1";
-  const RESOURCES = [
-    { key: "bread", label: "🍞 Bread" },
-    { key: "wood", label: "🪵 Wood" },
-    { key: "stone", label: "🪨 Stone" },
-    { key: "iron", label: "⛓️ Iron" },
-    { key: "truegold", label: "✨ True Gold" },
-  ];
-  const SPEEDUPS = [
-    { key: "general", label: "General" },
-    { key: "construction", label: "Construction" },
-    { key: "research", label: "Research" },
-    { key: "training", label: "Training" },
-    { key: "healing", label: "Healing" },
-  ];
-  const BONUS_TYPES = ["construction", "research", "training"];
-  // item denominations in minutes
-  const ITEM_SIZES = [1, 5, 10, 15, 30, 60, 180, 480, 1440, 4320];
-
-  const defaultState = () => ({
-    inventory: Object.fromEntries(RESOURCES.map(r => [r.key, 0])),
-    speedups: Object.fromEntries(SPEEDUPS.map(s => [s.key, 0])),
-    bonus: Object.fromEntries(BONUS_TYPES.map(b => [b, 0])),
-    plan: [],
-    counter: {},
+// ---------- helpers ----------
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function parseAmount(v) {
+  const s = String(v || "").trim().toLowerCase().replace(/,/g, "");
+  if (!s) return 0;
+  const m = s.match(/^(\d*\.?\d+)\s*([kmb])?$/);
+  return m ? Math.round(parseFloat(m[1]) * ({ k: 1e3, m: 1e6, b: 1e9 }[m[2]] || 1)) : NaN;
+}
+function fmtAmount(n) {
+  n = n || 0;
+  if (n >= 1e9) return (n / 1e9).toFixed(2).replace(/\.?0+$/, "") + "B";
+  if (n >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
+  if (n >= 1e3) return (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K";
+  return String(n);
+}
+// "45d 6h 30m" | "45.25" (days) -> minutes
+function parseDur(v) {
+  const s = String(v || "").trim().toLowerCase().replace(/,/g, "");
+  if (!s) return 0;
+  if (/^\d*\.?\d+$/.test(s)) return Math.round(parseFloat(s) * 1440);
+  let total = 0;
+  const rest = s.replace(/(\d*\.?\d+)\s*(d|days?|h|hrs?|hours?|m|mins?|minutes?)\b/g, (_, n, u) => {
+    total += parseFloat(n) * (u[0] === "d" ? 1440 : u[0] === "h" ? 60 : 1); return "";
   });
+  return rest.trim() ? NaN : Math.round(total);
+}
+function fmtDur(min) {
+  min = Math.round(min || 0);
+  if (!min) return "0";
+  const d = Math.floor(min / 1440), h = Math.floor((min % 1440) / 60), m = min % 60;
+  return d ? `${d.toLocaleString()}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`;
+}
+const pad = n => String(n).padStart(2, "0");
+const slotUtc = i => `${pad(Math.floor(i / 2))}:${i % 2 ? "30" : "00"}`;
+function slotLocal(i) {
+  const d = new Date(); d.setUTCHours(Math.floor(i / 2), i % 2 ? 30 : 0, 0, 0);
+  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+function flash(id, text, ok) { const el = $(id); el.className = "msg " + (ok ? "ok" : "err"); el.textContent = text; }
+const SPEED_TYPES = [
+  { key: "general", label: "General" }, { key: "construction", label: "Construction" },
+  { key: "research", label: "Research" }, { key: "troop", label: "Troop" }, { key: "master", label: "Learning" },
+];
 
-  let state = load();
-  let editingId = null;
+const APPROVED = new Set(["approved", "verified", "confirmed"]); // older sign-ups used verified/confirmed
+const PROOF_SLOTS = ["Speedups screenshot *", "Items / True Gold screenshot *", "Profile screenshot (name & picture) *"];
+// In-game mood: an emoji (left wheel) + a title (right wheel), picked separately. Icons are in moods/.
+const MOOD_ICONS = {
+  controller: "yellow game controller", popcorn: "red-striped popcorn bucket", airplane: "blue airplane",
+  laptop: "yellow face peeking over a laptop", moon: "blue crescent moon sleeping with a Z", sun: "yellow sun",
+  rain: "grey rain cloud", nerd: "face with round glasses", steam: "orange face with steam (overheated)",
+  leaves: "orange autumn leaves", "bandage-heart": "red heart with a bandage", sunglasses: "face with sunglasses",
+  "wilted-rose": "wilted drooping red rose", crying: "crying face with tears", rose: "red rose standing up",
+  cake: "slice of cake with a cherry", hearts: "smiling face with small hearts", fist: "raised yellow fist",
+  crown: "gold crown with a blue gem", fishing: "fishing rod with a blue fish", island: "palm tree on an island",
+  kettlebell: "kettlebell weight marked KG",
+};
+const DEFAULT_DAYS = [
+  { name: "Construction Day", metric: "construction" },
+  { name: "Research Day", metric: "research" },
+  { name: "Troop Training Day", metric: "troop" },
+];
+const docId = name => name.replace(/[\/.#$\[\]]/g, "-").slice(0, 100) || "day";
 
-  // ---------- helpers ----------
-  const $ = id => document.getElementById(id);
-  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
+  $("setupNotice").hidden = false;
+  throw new Error("Firebase not configured");
+}
 
-  function parseAmount(v) {
-    if (v == null) return 0;
-    const s = String(v).trim().toLowerCase().replace(/,/g, "");
-    if (!s) return 0;
-    const m = s.match(/^(-?\d*\.?\d+)\s*([kmb])?$/);
-    if (!m) return 0;
-    const mult = { k: 1e3, m: 1e6, b: 1e9 }[m[2]] || 1;
-    return Math.max(0, Math.round(parseFloat(m[1]) * mult));
-  }
-  function fmtAmount(n) {
-    n = Math.round(n);
-    const a = Math.abs(n);
-    if (a >= 1e9) return (n / 1e9).toFixed(2).replace(/\.?0+$/, "") + "B";
-    if (a >= 1e6) return (n / 1e6).toFixed(2).replace(/\.?0+$/, "") + "M";
-    if (a >= 1e4) return (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K";
-    return n.toLocaleString();
-  }
-  const fmtInput = n => n ? Math.round(n).toLocaleString("en-US") : "";
-  const num = v => { const n = parseFloat(String(v).replace(/,/g, "")); return isFinite(n) && n > 0 ? n : 0; };
-  const dhmToMin = (d, h, m) => num(d) * 1440 + num(h) * 60 + num(m);
-  function minToDhm(min) {
-    min = Math.max(0, Math.round(min));
-    return { d: Math.floor(min / 1440), h: Math.floor((min % 1440) / 60), m: min % 60 };
-  }
-  function fmtTime(min) {
-    min = Math.round(min);
-    if (min <= 0) return "0m";
-    const { d, h, m } = minToDhm(min);
-    return [d && d + "d", h && h + "h", m && m + "m"].filter(Boolean).join(" ");
-  }
-  const fmtSize = m => m >= 1440 ? m / 1440 + "d" : m >= 60 ? m / 60 + "h" : m + "m";
-  const adjusted = (base, type) => BONUS_TYPES.includes(type) ? base / (1 + (state.bonus[type] || 0) / 100) : base;
+const V = "13.4.0";
+const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
+const { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
+const { getFirestore, collection, doc, onSnapshot, setDoc, getDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp, deleteField } =
+  await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
 
-  function load() {
-    try {
-      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      return raw ? mergeState(raw) : defaultState();
-    } catch { return defaultState(); }
-  }
-  function mergeState(raw) {
-    const d = defaultState();
-    return {
-      inventory: { ...d.inventory, ...(raw.inventory || {}) },
-      speedups: { ...d.speedups, ...(raw.speedups || {}) },
-      bonus: { ...d.bonus, ...(raw.bonus || {}) },
-      plan: Array.isArray(raw.plan) ? raw.plan : [],
-      counter: raw.counter || {},
-    };
-  }
-  function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-  function toast(msg) {
-    const t = $("toast"); t.textContent = msg; t.classList.add("show");
-    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 1800);
-  }
-  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+// Screenshot auto-fill: Gemini via Firebase AI Logic, protected by App Check (reCAPTCHA Enterprise).
+// The site key is public; it only works on the domains listed for it in Google Cloud.
+const RECAPTCHA_SITE_KEY = "6LeauT4uAAAAAFkjjESQPtItPITMC2ZwW2OwL34t";
+const AI_MODEL = "gemini-flash-lite-latest"; // fast and accurate at reading these screens
 
-  // ---------- tabs ----------
-  $("tabs").addEventListener("click", e => {
-    const b = e.target.closest("button[data-tab]"); if (!b) return;
-    document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("active", x === b));
-    document.querySelectorAll("section.tab").forEach(s => s.classList.toggle("active", s.id === "tab-" + b.dataset.tab));
-    if (b.dataset.tab === "summary") renderSummary();
+const app = initializeApp(firebaseConfig);
+let aiModel = null; // stays null if AI can't load; the form still works by typing
+let moodModel = null; // focused reader for the mood check
+try {
+  const { initializeAppCheck, ReCaptchaEnterpriseProvider } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app-check.js`);
+  initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true });
+  const { getAI, getGenerativeModel, GoogleAIBackend, Schema, ThinkingLevel } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-ai.js`);
+  const category = Schema.enumString({ enum: ["general", "troop", "construction", "research", "master"] });
+  aiModel = getGenerativeModel(getAI(app, { backend: new GoogleAIBackend() }), {
+    model: AI_MODEL,
+    generationConfig: {
+      responseMimeType: "application/json",
+      thinkingConfig: { thinkingLevel: ThinkingLevel?.LOW ?? "LOW" },
+      responseSchema: Schema.object({
+        properties: {
+          governorName: Schema.string(), playerId: Schema.string(), allianceTag: Schema.string(), power: Schema.integer(),
+          speedupItems: Schema.array({ items: Schema.object({ properties: { category, minutesEach: Schema.integer(), count: Schema.integer() } }) }),
+          speedupRows: Schema.array({ items: Schema.object({ properties: { name: Schema.string(), amount: Schema.string() } }) }),
+          trueGold: Schema.integer(), trueGoldDust: Schema.integer(), mood: Schema.string(),
+          moodIcon: Schema.enumString({ enum: [...Object.keys(MOOD_ICONS), "other"] }),
+        },
+        optionalProperties: ["governorName", "playerId", "allianceTag", "power", "speedupItems", "speedupRows", "trueGold", "trueGoldDust", "mood", "moodIcon"],
+      }),
+    },
   });
-
-  // ---------- inventory ----------
-  function timeField(id, label, minutes) {
-    const { d, h, m } = minToDhm(minutes);
-    return `<div><label>${esc(label)}</label><div class="time" data-time="${id}">
-      <input value="${d || ""}" placeholder="d"><input value="${h || ""}" placeholder="h"><input value="${m || ""}" placeholder="m"></div></div>`;
-  }
-  function renderInventory() {
-    $("invRes").innerHTML = RESOURCES.map(r =>
-      `<div><label>${r.label}</label><input data-res="${r.key}" value="${fmtInput(state.inventory[r.key])}" placeholder="0"></div>`).join("");
-    $("invSpd").innerHTML = SPEEDUPS.map(s => timeField(s.key, s.label, state.speedups[s.key])).join("");
-    $("invBonus").innerHTML = BONUS_TYPES.map(b =>
-      `<div><label>${b[0].toUpperCase() + b.slice(1)} speed %</label><input data-bonus="${b}" value="${state.bonus[b] || ""}" placeholder="0"></div>`).join("");
-  }
-  $("tab-inventory").addEventListener("input", e => {
-    const el = e.target;
-    if (el.dataset.res) state.inventory[el.dataset.res] = parseAmount(el.value);
-    else if (el.dataset.bonus) state.bonus[el.dataset.bonus] = num(el.value);
-    else {
-      const wrap = el.closest("[data-time]"); if (!wrap) return;
-      const [d, h, m] = wrap.querySelectorAll("input");
-      state.speedups[wrap.dataset.time] = dhmToMin(d.value, h.value, m.value);
-    }
-    save(); renderPlan();
+  // A second, focused reader used for the mood check (and "Check again"): only player ID + mood, more thinking.
+  moodModel = getGenerativeModel(getAI(app, { backend: new GoogleAIBackend() }), {
+    model: AI_MODEL,
+    generationConfig: {
+      responseMimeType: "application/json",
+      thinkingConfig: { thinkingLevel: ThinkingLevel?.MEDIUM ?? "MEDIUM" },
+      responseSchema: Schema.object({
+        properties: { playerId: Schema.string(), mood: Schema.string(), moodIcon: Schema.enumString({ enum: [...Object.keys(MOOD_ICONS), "other"] }) },
+        optionalProperties: ["playerId", "mood", "moodIcon"],
+      }),
+    },
   });
-  $("tab-inventory").addEventListener("change", e => {
-    if (e.target.dataset.res) e.target.value = fmtInput(state.inventory[e.target.dataset.res]);
-  });
+} catch (err) { console.warn("Screenshot auto-fill unavailable:", err); }
 
-  // ---------- plan ----------
-  $("fResWrap").innerHTML = RESOURCES.map(r =>
-    `<div><label>${r.label} cost</label><input data-fres="${r.key}" placeholder="0"></div>`).join("");
+const auth = getAuth(app);
+const db = getFirestore(app);
+$("app").hidden = false;
 
-  function readForm() {
-    const item = {
-      id: editingId || uid(),
-      name: $("fName").value.trim() || "Untitled upgrade",
-      type: $("fType").value,
-      cost: {},
-      time: dhmToMin($("fD").value, $("fH").value, $("fM").value),
-      notes: $("fNotes").value.trim(),
-      done: false,
-    };
-    document.querySelectorAll("[data-fres]").forEach(i => item.cost[i.dataset.fres] = parseAmount(i.value));
-    return item;
+// ---------- state ----------
+let isAdmin = false;
+let signupsReady = false; // true once the sign-up list has come from the server (not just the local cache)
+let settings = { title: "KvK", date: "", open: false, days: [], metrics: {} };
+let signups = {};   // pid -> public doc
+let details = {};   // pid -> private doc (admin only)
+let schedules = {}; // day name -> { s0: pid, ... }
+let currentDay = null;
+let draftDays = null;
+let unsubDetails = null;
+let apprDay = null;
+const pickedSlots = new Map(); // day name -> Set of main slot numbers (up to 3) picked on the sign-up form
+const flexSlots = new Map();   // day name -> Set of extra "flexible" slot numbers (any number)
+const pickMode = new Map();    // day name -> "main" or "flex": which kind of time a tap picks
+let signupPicker = null, editPicker = null; // the sign-up form's and "Edit my sign-up"'s day pickers
+const editPicked = new Map(), editFlex = new Map(), editMode = new Map(); // "Edit my sign-up" picks
+const proofFiles = [null, null, null];
+
+const DEFAULT_WEIGHTS = { speed: 70, tg: 15, dust: 15 }; // % of the rank score from speedups / True Gold / Dust
+const days = () => (settings.days?.length ? settings.days.map(n => ({
+  name: n, metric: settings.metrics?.[n] || "general", weights: { ...DEFAULT_WEIGHTS, ...(settings.weights?.[n] || {}) },
+})) : []);
+const isApproved = pid => APPROVED.has(signups[pid]?.status);
+const cleanSlots = a => Array.isArray(a) ? a.filter(n => Number.isInteger(n) && n >= 0 && n < 48) : [];
+// times a player applied for on one day (older sign-ups only have one list of times for every day)
+const slotsFor = (pid, day) => {
+  const byDay = signups[pid]?.slotsByDay;
+  if (byDay && Object.prototype.hasOwnProperty.call(byDay, day)) return cleanSlots(byDay[day]);
+  return cleanSlots(details[pid]?.slots);
+};
+// extra times a player said they're flexible with on one day
+const flexFor = (pid, day) => cleanSlots(signups[pid]?.flexByDay?.[day]).filter(i => !slotsFor(pid, day).includes(i));
+// main times first, then flexible ones
+const allTimesFor = (pid, day) => [...slotsFor(pid, day), ...flexFor(pid, day)];
+const timesText = (pid, day, sep = ", ") => (slotsFor(pid, day).map(slotUtc).join(sep) || "—") + (flexFor(pid, day).length ? ` (flexible: ${flexFor(pid, day).map(slotUtc).join(sep)})` : "");
+// A player's totals: admins read the private copy; everyone else the public copy saved with the sign-up.
+const statsOf = pid => details[pid] || signups[pid]?.stats || null;
+const speedScore = (sp, metric) => { sp = sp || {}; return metric === "general" ? (sp.general || 0) : (sp[metric] || 0) + (sp.general || 0); };
+const score = (pid, metric) => speedScore(statsOf(pid)?.speedups, metric);
+const hasStats = pid => !!statsOf(pid);
+// Rank score 0-100 for every player on a day: speedups, True Gold and Dust, each compared with the best
+// player signed up for that day, mixed using that day's weights. Higher = better seated.
+// me (optional): totals for the person picking times, added as "__me"; skip: a player ID to leave out.
+function dayRanking(dayName, me = null, skip = null) {
+  const d = days().find(x => x.name === dayName) || { metric: "general", weights: DEFAULT_WEIGHTS };
+  const w = d.weights, total = (+w.speed || 0) + (+w.tg || 0) + (+w.dust || 0) || 1;
+  const pool = Object.keys(signups).filter(p => p !== skip && signups[p].days?.includes(dayName) && !["declined", "withdrawn"].includes(signups[p].status));
+  if (me) pool.push("__me");
+  const val = p => {
+    const st = p === "__me" ? me : statsOf(p);
+    return { s: speedScore(st?.speedups, d.metric), t: st?.truegold || 0, u: st?.dust || 0 };
+  };
+  const best = { s: 0, t: 0, u: 0 };
+  for (const p of pool) { const v = val(p); best.s = Math.max(best.s, v.s); best.t = Math.max(best.t, v.t); best.u = Math.max(best.u, v.u); }
+  const share = (x, m) => (m > 0 ? x / m : 0);
+  const out = new Map();
+  for (const p of pool) {
+    const v = val(p);
+    out.set(p, Math.round(100 * ((+w.speed || 0) * share(v.s, best.s) + (+w.tg || 0) * share(v.t, best.t) + (+w.dust || 0) * share(v.u, best.u)) / total));
   }
-  function clearForm() {
-    ["fName", "fD", "fH", "fM", "fNotes"].forEach(id => $(id).value = "");
-    document.querySelectorAll("[data-fres]").forEach(i => i.value = "");
-    editingId = null; $("btnAdd").textContent = "+ Add upgrade"; $("btnCancel").hidden = true;
-  }
-  $("btnAdd").addEventListener("click", () => {
-    const item = readForm();
-    if (editingId) {
-      const i = state.plan.findIndex(p => p.id === editingId);
-      if (i >= 0) { item.done = state.plan[i].done; state.plan[i] = item; }
-      toast("Upgrade updated");
-    } else { state.plan.push(item); toast("Upgrade added"); }
-    clearForm(); save(); renderPlan(); $("fName").focus();
-  });
-  $("btnCancel").addEventListener("click", clearForm);
-  $("fNotes").addEventListener("keydown", e => { if (e.key === "Enter") $("btnAdd").click(); });
+  out.metric = d.metric;
+  return out;
+}
+const byRank = rk => (a, b) => (rk.get(b) ?? -1) - (rk.get(a) ?? -1) || (signups[b]?.power || 0) - (signups[a]?.power || 0);
+const rankLabel = (rk, p) => `score ${rk.get(p) ?? 0} · ${fmtDur(score(p, rk.metric))} · TG ${fmtAmount(statsOf(p)?.truegold)} · Dust ${fmtAmount(statsOf(p)?.dust)}`;
 
-  function renderPlan() {
-    $("planHead").innerHTML = `<tr><th>✓</th><th>Upgrade</th><th>Type</th>${RESOURCES.map(r => `<th class="num">${r.label}</th>`).join("")}<th class="num">Real time</th><th></th><th class="no-print"></th></tr>`;
-    if (!state.plan.length) {
-      $("planBody").innerHTML = `<tr><td colspan="${RESOURCES.length + 6}" class="empty">No upgrades yet. Add your first one above.</td></tr>`;
-      return;
-    }
-    $("planBody").innerHTML = state.plan.map((p, idx) => {
-      const affordable = RESOURCES.every(r => (p.cost[r.key] || 0) <= state.inventory[r.key]);
-      return `<tr class="${p.done ? "done" : ""}" data-id="${p.id}">
-        <td><input type="checkbox" data-act="done" ${p.done ? "checked" : ""} style="width:auto"></td>
-        <td><b>${esc(p.name)}</b>${p.notes ? `<div style="color:var(--muted);font-size:12px">${esc(p.notes)}</div>` : ""}</td>
-        <td><span class="pill">${esc(p.type)}</span></td>
-        ${RESOURCES.map(r => {
-          const c = p.cost[r.key] || 0;
-          return `<td class="num ${c && c > state.inventory[r.key] ? "short" : ""}">${c ? fmtAmount(c) : "—"}</td>`;
-        }).join("")}
-        <td class="num">${fmtTime(adjusted(p.time, p.type))}</td>
-        <td>${p.done ? "" : affordable ? '<span class="pill ok">affordable</span>' : '<span class="pill short">short</span>'}</td>
-        <td class="no-print" style="white-space:nowrap">
-          <button class="btn" data-act="up" title="Move up" ${idx === 0 ? "disabled" : ""}>↑</button>
-          <button class="btn" data-act="edit">Edit</button>
-          <button class="btn danger" data-act="del">✕</button>
-        </td></tr>`;
+// ---------- clock ----------
+const tick = () => { const n = new Date(); $("nowUtc").textContent = `${pad(n.getUTCHours())}:${pad(n.getUTCMinutes())}`; };
+tick(); setInterval(tick, 15000);
+
+// ---------- tabs ----------
+$("tabs").addEventListener("click", e => {
+  const b = e.target.closest("button[data-tab]"); if (!b) return;
+  document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("active", x === b));
+  document.querySelectorAll("section.tab").forEach(s => s.classList.toggle("active", s.id === "tab-" + b.dataset.tab));
+});
+
+// ---------- auth ----------
+onAuthStateChanged(auth, user => {
+  isAdmin = !!user && user.email === ADMIN_EMAIL;
+  renderEdit();
+  document.body.classList.toggle("is-admin", isAdmin);
+  $("loginCard").hidden = isAdmin;
+  if (isAdmin && !unsubDetails) {
+    unsubDetails = onSnapshot(collection(db, "details"), snap => {
+      details = Object.fromEntries(snap.docs.map(d => [d.id, d.data()]));
+      renderRoster(); renderSchedule();
+    });
+  } else if (!isAdmin && unsubDetails) { unsubDetails(); unsubDetails = null; details = {}; }
+  if (!isAdmin && document.querySelector("#tabs .active")?.dataset.tab === "admin") document.querySelector('#tabs [data-tab="signup"]').click();
+  draftDays = null;
+  renderSettings(); renderRoster(); renderSchedule();
+});
+$("loginForm").addEventListener("submit", async e => {
+  e.preventDefault(); $("loginMsg").textContent = "";
+  try { await signInWithEmailAndPassword(auth, ADMIN_EMAIL, $("adminKey").value); $("adminKey").value = ""; }
+  catch { flash("loginMsg", "Wrong admin key.", false); }
+});
+$("admLogout").addEventListener("click", () => signOut(auth));
+
+// ---------- settings ----------
+onSnapshot(doc(db, "settings", "kvk"), snap => {
+  settings = { title: "KvK", date: "", open: false, days: [], metrics: {}, ...(snap.data() || {}) };
+  if (!currentDay || !settings.days.includes(currentDay)) currentDay = settings.days[0] || null;
+  renderSettings(); renderDayChecks(); renderSchedule(); renderRoster();
+});
+function renderSettings() {
+  $("evTitle").innerHTML = `${esc(settings.title || "KvK")} <span class="pill ${settings.open ? "open" : "closed"}">${settings.open ? "sign-ups open" : "sign-ups closed"}</span>`;
+  $("evInfo").textContent = settings.date || "";
+  const canSignUp = settings.open && days().length > 0;
+  $("signupForm").hidden = !canSignUp;
+  $("closedCard").hidden = canSignUp;
+  $("closedCard").querySelector("h3").textContent = settings.open ? "Sign-ups open soon" : "Sign-ups are closed";
+  $("closedCard").querySelector("p").innerHTML = settings.open
+    ? "Admins are still setting up the event days. Check back shortly."
+    : "Check the <b>Schedule</b> tab for your assigned time, or ask an admin.";
+  if (isAdmin && !document.activeElement?.closest?.("#tab-admin")) {
+    $("admTitle").value = settings.title || "";
+    $("admDate").value = settings.date || "";
+    $("admOpen").value = String(!!settings.open);
+    if (!draftDays) draftDays = days().length ? days() : DEFAULT_DAYS.map(d => ({ ...d }));
+    renderDayEditor();
+    if (!settings.days?.length) flash("admMsg", "Set up your sign-up days below and click Save settings. Players can't sign up until you do.", false);
+  }
+}
+function renderDayEditor() {
+  $("dayEditor").innerHTML = `<div class="dayrow tz" style="margin-bottom:2px"><span>Day</span><span>Speedup type</span><span>Speedups %</span><span>True Gold %</span><span>Dust %</span><span></span></div>` +
+    draftDays.map((d, i) => {
+      const w = { ...DEFAULT_WEIGHTS, ...(d.weights || {}) };
+      return `<div class="dayrow" data-i="${i}">
+    <input data-k="name" value="${esc(d.name)}" maxlength="40" placeholder="Day name">
+    <select data-k="metric">${SPEED_TYPES.map(t => `<option value="${t.key}" ${t.key === d.metric ? "selected" : ""}>Rank by: ${t.label}</option>`).join("")}</select>
+    <input data-w="speed" type="number" min="0" max="100" value="${+w.speed || 0}" title="How much speedups count in the rank score">
+    <input data-w="tg" type="number" min="0" max="100" value="${+w.tg || 0}" title="How much True Gold counts in the rank score">
+    <input data-w="dust" type="number" min="0" max="100" value="${+w.dust || 0}" title="How much True Gold Dust counts in the rank score">
+    <button class="btn danger small" data-rm>✕</button></div>`;
     }).join("");
+}
+$("dayEditor").addEventListener("input", e => {
+  const row = e.target.closest(".dayrow[data-i]"); if (!row) return;
+  const d = draftDays[row.dataset.i];
+  if (e.target.dataset.w) d.weights = { ...DEFAULT_WEIGHTS, ...(d.weights || {}), [e.target.dataset.w]: Math.max(0, Math.min(100, Math.round(+e.target.value || 0))) };
+  else d[e.target.dataset.k] = e.target.value;
+});
+$("dayEditor").addEventListener("click", e => {
+  if (!e.target.matches("[data-rm]")) return;
+  draftDays.splice(e.target.closest(".dayrow").dataset.i, 1); renderDayEditor();
+});
+$("addDay").addEventListener("click", () => { draftDays.push({ name: "", metric: "general", weights: { ...DEFAULT_WEIGHTS } }); renderDayEditor(); });
+$("admSave").addEventListener("click", async () => {
+  const list = draftDays.map(d => ({ name: d.name.trim(), metric: d.metric, weights: { ...DEFAULT_WEIGHTS, ...(d.weights || {}) } })).filter(d => d.name);
+  if (list.some(d => !(d.weights.speed + d.weights.tg + d.weights.dust))) return flash("admMsg", "Each day's percentages can't all be 0.", false);
+  if (!list.length) return flash("admMsg", "Add at least one day.", false);
+  if (new Set(list.map(d => d.name)).size !== list.length) return flash("admMsg", "Day names must be different.", false);
+  try {
+    await setDoc(doc(db, "settings", "kvk"), {
+      title: $("admTitle").value.trim() || "KvK",
+      date: $("admDate").value.trim(),
+      open: $("admOpen").value === "true",
+      days: list.map(d => d.name),
+      metrics: Object.fromEntries(list.map(d => [d.name, d.metric])),
+      weights: Object.fromEntries(list.map(d => [d.name, d.weights])),
+    });
+    draftDays = null;
+    flash("admMsg", "Settings saved.", true);
+  } catch (err) { flash("admMsg", "Couldn't save: " + err.message, false); }
+});
+
+// ---------- sign-up form ----------
+// Each day is its own box: tick the day and its own 48-slot time grid opens underneath.
+const MAX_TIMES = 3; // most times a player can apply for on each day
+const SLOT_BUTTONS = Array.from({ length: 48 }, (_, i) =>
+  `<button type="button" class="slot" data-slot="${i}"><b>${slotUtc(i)}</b><small>${slotLocal(i)}</small><i class="cnt" data-cnt hidden></i></button>`).join("");
+// A day picker: one box per day, each with its own time grid (main + flexible times).
+// Used by the sign-up form and by "Edit my sign-up".
+// me(): { stats, pid } for the person picking (their totals and, when editing, their own player ID)
+function makePicker(rootId, picked, flex, mode, me = () => null) {
+  const root = $(rootId);
+  const checked = () => [...root.querySelectorAll(".daypick > label input:checked")].map(i => i.value);
+  const dayOf = el => days()[+el.closest(".daypick")?.dataset.di]?.name;
+  function sync() {
+    root.querySelectorAll(".daypick").forEach(box => {
+      const day = dayOf(box), set = picked.get(day) || new Set(), fx = flex.get(day) || new Set();
+      const m = mode.get(day) || "main";
+      box.querySelectorAll(".slot").forEach(b => {
+        b.classList.toggle("on", set.has(+b.dataset.slot));
+        b.classList.toggle("flex", fx.has(+b.dataset.slot));
+      });
+      box.querySelectorAll(".modebtn").forEach(b => b.classList.toggle("active", b.dataset.mode === m));
+      const on = box.querySelector("label input").checked;
+      box.querySelector(".daybody").hidden = !on;
+      box.querySelector("[data-count]").textContent = !on ? "tap to pick times"
+        : `${set.size} of ${MAX_TIMES} main times${fx.size ? ` · ${fx.size} flexible` : ""}`;
+      box.querySelector("[data-full]").hidden = m !== "main" || set.size < MAX_TIMES;
+      if (on) showRivals(box, day, set, fx);
+    });
   }
-  $("planBody").addEventListener("click", e => {
-    const el = e.target.closest("[data-act]"); if (!el) return;
-    const id = el.closest("tr").dataset.id;
-    const i = state.plan.findIndex(p => p.id === id); if (i < 0) return;
-    const p = state.plan[i];
-    switch (el.dataset.act) {
-      case "done": p.done = el.checked; break;
-      case "up": if (i > 0) [state.plan[i - 1], state.plan[i]] = [state.plan[i], state.plan[i - 1]]; break;
-      case "del": if (!confirm(`Delete "${p.name}"?`)) return; state.plan.splice(i, 1); break;
-      case "edit": {
-        editingId = p.id;
-        $("fName").value = p.name; $("fType").value = p.type; $("fNotes").value = p.notes || "";
-        const t = minToDhm(p.time); $("fD").value = t.d || ""; $("fH").value = t.h || ""; $("fM").value = t.m || "";
-        document.querySelectorAll("[data-fres]").forEach(inp => inp.value = fmtInput(p.cost[inp.dataset.fres]));
-        $("btnAdd").textContent = "Save changes"; $("btnCancel").hidden = false;
-        $("fName").focus(); window.scrollTo({ top: 0, behavior: "smooth" });
-        return;
+  // For each time: who else asked for it (best first), whether it's already given out, and where you'd rank.
+  function showRivals(box, day, set, fx) {
+    const who = me() || {}, myStats = who.stats, skip = who.pid || null;
+    const rk = dayRanking(day, myStats, skip);
+    const given = schedules[day] || {};
+    const rivalsAt = i => Object.keys(signups)
+      .filter(p => p !== skip && isActive(p) && signups[p].days?.includes(day) && allTimesFor(p, day).includes(i))
+      .sort(byRank(rk));
+    const rows = [];
+    box.querySelectorAll(".slot").forEach(b => {
+      const i = +b.dataset.slot, rivals = rivalsAt(i), owner = given["s" + i];
+      const taken = owner && owner !== skip && signups[owner] && !isWithdrawn(owner);
+      const cnt = b.querySelector("[data-cnt]");
+      cnt.hidden = !rivals.length && !taken;
+      cnt.textContent = taken ? "🔒" : `👥${rivals.length}`;
+      b.classList.toggle("taken", !!taken);
+      b.title = taken ? `Already given to ${signups[owner].name}` : rivals.length ? `${rivals.length} other player(s) asked for this time` : "Nobody else has asked for this time yet";
+      if (!rivals.length && !taken) return;
+      const mine = set.has(i) || fx.has(i);
+      let you = "";
+      if (myStats) {
+        const myScore = rk.get("__me") ?? 0, place = rivals.filter(p => (rk.get(p) ?? 0) > myScore).length + 1;
+        you = `<span class="pill${place === 1 ? " confirmed" : ""}">You: #${place} of ${rivals.length + 1} · score ${myScore}</span>`;
+      }
+      rows.push(`<tr${mine ? ` style="background:rgba(244,196,48,.08)"` : ""}><td><b>${slotUtc(i)}</b><br><span class="tz">${slotLocal(i)}</span></td>
+        <td style="white-space:normal">${taken ? `<span class="pill">🔒 given to ${esc(signups[owner].name)}</span> ` : ""}${rivals.map((p, n) =>
+          `<span class="pill" style="margin:2px${flexFor(p, day).includes(i) ? ";border:1px dashed #7fb2ff" : ""}">#${n + 1} ${esc(signups[p].name)}${signups[p].alliance ? ` [${esc(signups[p].alliance)}]` : ""}${hasStats(p) ? ` · ${rk.get(p) ?? 0}` : " · ?"}${flexFor(p, day).includes(i) ? " · flexible" : ""}</span>`).join("")}</td>
+        <td>${you}</td></tr>`);
+    });
+    const el = box.querySelector("[data-rivals]");
+    el.innerHTML = rows.length
+      ? `<p class="hint" style="margin:6px 0">Score = speedups for this day + True Gold + Dust compared with the strongest player (100 = strongest). Higher scores usually get the time.${myStats ? "" : " Fill in your speedups (step 4) to see where you'd rank."} 🔒 = already given out.</p>
+         <div class="scroll"><table><thead><tr><th>Time (UTC)</th><th>Players who asked (best first)</th><th>You</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`
+      : `<p class="hint" style="margin:6px 0">Nobody else has asked for a time on this day yet.</p>`;
+  }
+  function render(openDays) {
+    const ds = days(), open = new Set(openDays || checked());
+    for (const mp of [picked, flex, mode]) for (const k of [...mp.keys()]) if (!ds.some(d => d.name === k)) mp.delete(k);
+    root.innerHTML = ds.map((d, di) => `<div class="daypick" data-di="${di}">
+    <label><input type="checkbox" value="${esc(d.name)}" ${open.has(d.name) ? "checked" : ""}> <b>${esc(d.name)}</b> <span class="tz" data-count></span></label>
+    <div class="daybody" ${open.has(d.name) ? "" : "hidden"}>
+      <p class="hint" style="margin-top:0">First pick your <b>${MAX_TIMES} main times</b> for <b>${esc(d.name)}</b> (gold). Then, if you can do other times too, switch to <b>Flexible extras</b> and tap as many as you like (blue). Times are UTC; small text is your local time.</p>
+      <div class="row" style="margin:0 0 10px">
+        <button type="button" class="btn small modebtn" data-mode="main">⭐ Main times (up to ${MAX_TIMES})</button>
+        <button type="button" class="btn small modebtn flexmode" data-mode="flex">🔄 Flexible extras (optional)</button>
+        <button type="button" class="btn small" data-slots="none">Clear</button>
+        <span class="tz" data-full hidden>That's ${MAX_TIMES} main times. Tap one to remove it, or switch to Flexible extras to add more.</span>
+      </div>
+      <div class="slots">${SLOT_BUTTONS}</div>
+      <details class="rivals" open><summary>👥 Who else wants these times, and how you rank</summary><div data-rivals></div></details>
+    </div></div>`).join("") || `<p class="hint">No days set up yet.</p>`;
+    sync();
+  }
+  root.addEventListener("change", e => { if (e.target.matches(".daypick > label input")) sync(); });
+  root.addEventListener("click", e => {
+    const day = dayOf(e.target); if (day == null) return;
+    if (!picked.has(day)) picked.set(day, new Set());
+    if (!flex.has(day)) flex.set(day, new Set());
+    const set = picked.get(day), fx = flex.get(day);
+    const slot = e.target.closest(".slot"), bulk = e.target.closest("[data-slots]"), modeBtn = e.target.closest("[data-mode]");
+    if (modeBtn) mode.set(day, modeBtn.dataset.mode);
+    else if (slot) {
+      const i = +slot.dataset.slot;
+      if ((mode.get(day) || "main") === "main") {
+        if (set.has(i)) set.delete(i);
+        else if (set.size < MAX_TIMES) { set.add(i); fx.delete(i); }
+      } else {
+        if (fx.has(i)) fx.delete(i);
+        else if (!set.has(i)) fx.add(i);
       }
     }
-    save(); renderPlan();
+    else if (bulk) { set.clear(); fx.clear(); }
+    else return;
+    sync();
   });
+  // Check the picks and turn them into what gets saved; returns { error } or { days, slotsByDay, flexByDay }.
+  function collect() {
+    const ds = checked();
+    if (!ds.length) return { error: "Pick at least one day." };
+    const none = ds.find(d => !picked.get(d)?.size);
+    if (none) return { error: `Pick at least one main time for ${none}.` };
+    const many = ds.find(d => picked.get(d).size > MAX_TIMES);
+    if (many) return { error: `Pick at most ${MAX_TIMES} main times for ${many}.` };
+    const slotsByDay = Object.fromEntries(ds.map(d => [d, [...picked.get(d)].sort((a, b) => a - b)]));
+    const flexByDay = Object.fromEntries(ds.filter(d => flex.get(d)?.size)
+      .map(d => [d, [...flex.get(d)].filter(i => !picked.get(d).has(i)).sort((a, b) => a - b)]));
+    return { days: ds, slotsByDay, flexByDay };
+  }
+  const reset = () => { picked.clear(); flex.clear(); mode.clear(); render([]); };
+  return { render, sync, checked, collect, reset };
+}
+// The sign-up form's own totals (typed or filled in by the AI), for "where would I rank".
+function formStats() {
+  const form = $("signupForm"); if (!form) return null;
+  const speedups = {};
+  for (const inp of form.querySelectorAll("[data-dur]")) { const v = parseDur(inp.value); speedups[inp.dataset.dur] = Number.isFinite(v) ? v : 0; }
+  const truegold = parseAmount(form.elements.truegold?.value) || 0, dust = parseAmount(form.elements.dust?.value) || 0;
+  return Object.values(speedups).some(v => v > 0) || truegold || dust ? { speedups, truegold, dust } : null;
+}
+signupPicker = makePicker("dayTimes", pickedSlots, flexSlots, pickMode, () => ({ stats: formStats() }));
+// re-rank as the player fills in their speedups and True Gold
+$("signupForm").addEventListener("input", e => { if (e.target.matches("[data-dur], [name=truegold], [name=dust]")) signupPicker.sync(); });
+function checkedDays() { return signupPicker ? signupPicker.checked() : []; }
+function renderDayChecks() { signupPicker?.render(); renderEdit(); }
 
-  // ---------- summary ----------
-  function renderSummary() {
-    const pending = state.plan.filter(p => !p.done);
-    $("resStats").innerHTML = RESOURCES.map(r => {
-      const need = pending.reduce((s, p) => s + (p.cost[r.key] || 0), 0);
-      const have = state.inventory[r.key] || 0;
-      const pct = need ? Math.min(100, have / need * 100) : 100;
-      const diff = have - need;
-      return `<div class="stat"><div class="k">${r.label}</div>
-        <div class="v">${fmtAmount(need)}</div>
-        <div class="s">have ${fmtAmount(have)} · ${diff >= 0 ? `<span class="ok">enough</span>` : `<span class="short">short ${fmtAmount(-diff)}</span>`}</div>
-        <div class="bar"><div class="${pct < 100 ? "partial" : ""}" style="width:${pct}%"></div></div></div>`;
-    }).join("");
+// ---------- change my times / opt out (unlocked by showing a random mood on your profile) ----------
+editPicker = makePicker("editTimes", editPicked, editFlex, editMode, () => editPid ? { stats: statsOf(editPid), pid: editPid } : null);
+let editPid = null;    // the player ID unlocked for editing on this page (until "Done" or reload)
+let editLoaded = null; // which player's saved picks are loaded into the edit picker
+const isWithdrawn = pid => signups[pid]?.status === "withdrawn";
+// the mood to show depends on the player ID typed (see moodFor)
+function showEditMood() { $("editMood").innerHTML = moodLabel($("editId").value.trim()); }
+// full=false: only refresh the heading (used when sign-ups change, so unsaved edits aren't wiped)
+function renderEdit(full = true) {
+  if (!editPicker) return;
+  showEditMood();
+  const pid = editPid, s = pid ? signups[pid] : null;
+  $("editLogin").hidden = !!pid; $("editPanel").hidden = !pid;
+  if (!pid) { editLoaded = null; return; }
+  $("editForm").hidden = !s || isWithdrawn(pid);
+  if (!s || isWithdrawn(pid)) {
+    editLoaded = null;
+    $("editWho").innerHTML = s
+      ? `<b>${esc(s.name)}</b> (${esc(pid)}): you've withdrawn your sign-up. To sign up again, ask an admin to remove the old one.`
+      : `Player <b>${esc(pid)}</b> doesn't have a sign-up right now.`;
+    return;
+  }
+  const status = isApproved(pid) ? "✅ approved" : isDeclined(pid) ? "❌ declined" : "⏳ waiting for review";
+  $("editWho").innerHTML = `✅ Verified: <b>${esc(s.name)}</b> (${esc(pid)}) · ${status}`;
+  if (editLoaded !== pid) {
+    editLoaded = pid; editPicked.clear(); editFlex.clear(); editMode.clear();
+    for (const d of s.days || []) { editPicked.set(d, new Set(slotsFor(pid, d))); editFlex.set(d, new Set(flexFor(pid, d))); }
+    editPicker.render(s.days || []);
+  } else if (full) editPicker.render();
+}
+$("editId").addEventListener("input", showEditMood);
+$("editShot").addEventListener("change", () => { $("editVerify").textContent = "Check my mood"; });
+$("editLogin").addEventListener("submit", async e => {
+  e.preventDefault(); $("editLoginMsg").textContent = "";
+  const pid = $("editId").value.trim(), file = $("editShot").files[0];
+  if (!/^[0-9]{3,15}$/.test(pid)) return flash("editLoginMsg", "Enter your player ID (numbers only).", false);
+  if (!signups[pid]) return flash("editLoginMsg", "There's no sign-up for that player ID.", false);
+  if (!file) return flash("editLoginMsg", "Upload a screenshot of your profile showing your mood.", false);
+  if (!aiModel) return flash("editLoginMsg", "The screenshot checker isn't available right now. Reload the page and try again.", false);
+  $("editVerify").disabled = true;
+  flash("editLoginMsg", "🤖 Checking your screenshot…", true);
+  try {
+    const problem = moodProblem(await readMood(file), pid, "");
+    if (problem) $("editVerify").textContent = "🔄 Check again";
+    if (problem) return flash("editLoginMsg", problem + " If your mood really is set correctly, tap \"Check again\" to have the AI look at the same screenshot again.", false);
+    editPid = pid; $("editShot").value = ""; $("editLoginMsg").textContent = ""; $("editMsg").textContent = "";
+    $("editVerify").textContent = "Check my mood";
+    renderEdit();
+  } catch (err) {
+    console.warn("Mood check failed:", err);
+    flash("editLoginMsg", "Couldn't read that screenshot. Try again in a moment.", false);
+  } finally { $("editVerify").disabled = false; }
+});
+$("editSignOut").addEventListener("click", () => { editPid = null; renderEdit(); });
+$("editSave").addEventListener("click", async () => {
+  const pid = editPid; if (!pid || !signups[pid]) return;
+  const r = editPicker.collect();
+  if (r.error) return flash("editMsg", r.error, false);
+  try {
+    await updateDoc(doc(db, "signups", pid), { days: r.days, slotsByDay: r.slotsByDay, flexByDay: r.flexByDay, editedAt: serverTimestamp() });
+    editLoaded = null; // reload from what was saved
+    flash("editMsg", "✓ Saved. Your new times are in.", true);
+  } catch (err) { flash("editMsg", "Couldn't save: " + (err.code === "permission-denied" ? "the site's database rules need updating; tell an admin." : err.message), false); }
+});
+$("editOptOut").addEventListener("click", async () => {
+  const pid = editPid; if (!pid || !signups[pid]) return;
+  if (!confirm("Withdraw your sign-up? You'll be taken off the schedule and won't be considered for a time.")) return;
+  try {
+    await updateDoc(doc(db, "signups", pid), { status: "withdrawn", editedAt: serverTimestamp() });
+    flash("editMsg", "You've opted out. Your sign-up has been withdrawn.", true);
+  } catch (err) { flash("editMsg", "Couldn't opt out: " + (err.code === "permission-denied" ? "the site's database rules need updating; tell an admin." : err.message), false); }
+});
 
-    // time: type-specific pools first, then general covers the rest
-    let leftover = 0, html = "";
-    for (const t of BONUS_TYPES) {
-      const need = pending.filter(p => p.type === t).reduce((s, p) => s + adjusted(p.time, t), 0);
-      const pool = state.speedups[t] || 0;
-      const rest = Math.max(0, need - pool);
-      leftover += rest;
-      html += `<div class="stat"><div class="k">${t}</div><div class="v">${fmtTime(need)}</div>
-        <div class="s">${pool ? `${fmtTime(Math.min(pool, need))} from ${t} speedups` : `no ${t} speedups`}</div>
-        <div class="s">${rest ? `<span class="short">${fmtTime(rest)} still to cover</span>` : `<span class="ok">covered</span>`}</div></div>`;
+// Speedups + Items screenshots go in step 2; the profile screenshot (slot 2) is the step 1 account check.
+const dropHtml = i => `<div class="drop">
+  <label style="color:var(--text)">${esc(i === 2 ? "Profile screenshot with your mood *" : PROOF_SLOTS[i])}</label>
+  <input type="file" accept="image/*" data-proof="${i}">
+  <img id="prev${i}" hidden alt=""></div>`;
+$("proofInputs").innerHTML = [0, 1].map(dropHtml).join("");
+$("profileInput").innerHTML = dropHtml(2);
+let profileReading = false; // the AI is checking the profile screenshot
+function onProofChange(e) {
+  const i = e.target.dataset.proof; if (i == null) return;
+  const f = e.target.files[0] || null;
+  proofFiles[i] = f;
+  const img = $("prev" + i);
+  if (f) { img.src = URL.createObjectURL(f); img.hidden = false; } else img.hidden = true;
+  aiResults[i] = null;
+  if (f) readProof(+i, f); else applyAi();
+}
+$("proofInputs").addEventListener("change", onProofChange);
+$("profileInput").addEventListener("change", onProofChange);
+
+// ---------- AI auto-fill from screenshots ----------
+const AI_PROMPT = `You read screenshots from the mobile strategy game Kingshot to fill in a KvK event sign-up form.
+Only report values you can clearly see in this image. Leave out any field that is not visible. Never guess or invent numbers.
+- Profile screen: governorName (exact in-game name), playerId (the governor ID, digits only), allianceTag (the short alliance tag, without brackets), power (full integer, e.g. 45.2M = 45200000). The profile also shows the player's mood status: a small emoji picture next to a mood title (one or two words, e.g. "Relaxed" or "On Vacation"). Report mood: the title words copied exactly, and moodIcon: which of these emoji pictures is shown (use "other" if it is none of them): ${Object.entries(MOOD_ICONS).map(([k, v]) => `${k} = ${v}`).join("; ")}. Leave both out if no mood is visible.
+- Speedups overview screen (titled like "Overview: Resources & Speedups", Speedups tab): it lists each speedup type with its total time. Add one speedupRows entry for EVERY row: name copied exactly as written (e.g. "Soldier Training Speedup") and amount copied exactly as written (e.g. "11 day(s)17 hr(s)53 min(s)"). Do not convert or add anything up.
+- Backpack Speedups tab with individual speedup item icons: add one speedupItems entry for EVERY speedup item, with its category, the duration of ONE item in minutes (1 hour = 60, 1 day = 1440) and the quantity owned (the number in the item's bottom-right corner). Categories: general, troop (soldier training), construction, research, master (learning).
+- Backpack Resources tab: items are icons with no text labels. The quantity owned is the number in the bottom-right corner (the small number at the top is the item's size, not the quantity). True Gold is the shiny gold ore / nugget icon and True Gold Dust is the pile of golden sand; report their quantities as trueGold and trueGoldDust. Also report them if they appear with text labels anywhere else.`;
+const aiResults = [null, null, null];
+const aiRuns = [0, 0, 0];
+const aiFilled = new Set();
+let aiPending = 0, aiFailed = 0;
+
+function showAiStatus() {
+  if (!aiModel) return;
+  if (aiPending) return flash("aiMsg", `🤖 Reading your screenshot${aiPending > 1 ? "s" : ""}…`, true);
+  if (aiFailed) return flash("aiMsg", "Couldn't read a screenshot automatically. You can type your numbers in steps 2 and 3 instead.", false);
+  if (aiFilled.size) return flash("aiMsg", `✅ Filled in ${aiFilled.size} box${aiFilled.size > 1 ? "es" : ""} from your screenshots. Check the highlighted boxes below.`, true);
+  $("aiMsg").textContent = "";
+}
+
+// Ask the AI to read one screenshot; returns what it found. stale() lets a caller stop retrying.
+async function readImage(file, label, stale = () => false, model = aiModel, prompt = AI_PROMPT) {
+  const data = (await compressImage(file)).split(",")[1];
+  const request = [
+    { text: `${prompt}\nThe player uploaded this image as their "${label}".` },
+    { inlineData: { mimeType: "image/jpeg", data } },
+  ];
+  // Google's AI is sometimes briefly busy (503): try up to 3 times before giving up
+  for (let attempt = 1; ; attempt++) {
+    try { return JSON.parse((await model.generateContent(request)).response.text()); }
+    catch (err) { if (attempt >= 3 || stale()) throw err; await new Promise(r => setTimeout(r, 1500 * attempt)); }
+  }
+}
+// Focused read of a profile screenshot: just the player ID and the mood (emoji + title).
+const MOOD_PROMPT = () => `This is a screenshot of a player's profile in the mobile game Kingshot. Look carefully and report only:
+- playerId: the governor/player ID number shown on the profile (digits only).
+- mood: the player's mood status title, copied exactly. The mood is shown as a small emoji picture next to one or two words. Possible titles: ${MOODS.join(", ")}.
+- moodIcon: which emoji picture is shown next to the mood title. Compare carefully; several look similar (e.g. "rose" stands upright, "wilted-rose" droops; "hearts" is a smiling face with hearts, "bandage-heart" is a red heart). Options: ${Object.entries(MOOD_ICONS).map(([k, v]) => `${k} = ${v}`).join("; ")}. Use "other" if it is none of them.
+Leave a field out if you cannot see it. Do not guess.`;
+const readMood = file => readImage(file, "Profile screenshot (mood check)", () => false, moodModel || aiModel, moodModel ? MOOD_PROMPT() : AI_PROMPT);
+
+// ---------- account check: in-game mood ----------
+// Only the account owner can change their mood, so a profile screenshot showing a mood the site
+// picked at random shows the account is theirs.
+// Titles that scroll on the profile (Exhausted, Exercising, On Vacation, Playing Game, Depressed) are left out:
+// they are hard to catch in a screenshot.
+const MOODS = ["Resting", "Away", "Busy", "Sleeping", "Sunshine", "Inspired", "Bored", "Healing",
+  "Wow", "Persistent", "Sad", "Delighted", "Energized", "Leader", "Relaxed"];
+const ICON_KEYS = Object.keys(MOOD_ICONS);
+const moodHtml = m => `<img src="moods/${m.icon}.png" alt="${esc(MOOD_ICONS[m.icon])}" title="${esc(MOOD_ICONS[m.icon])}" style="width:34px;height:34px;vertical-align:middle;border-radius:8px;background:#e9dcc3"> + <b>"${esc(m.title)}"</b>`;
+const moodText = m => `${MOOD_ICONS[m.icon]} + "${m.title}"`;
+const moodKey = s => String(s || "").toLowerCase().replace(/[^a-z]/g, "");
+// forgiving: "Mood: Relaxed" or "Relaxed ✓" still counts as "Relaxed"
+const titleMatches = (seen, wanted) => !!seen && moodKey(seen).includes(moodKey(wanted.title));
+const iconMatches = (seen, wanted) => seen === wanted.icon;
+const moodMatches = (read, wanted) => titleMatches(read?.mood, wanted) && iconMatches(read?.moodIcon, wanted);
+const digits = s => String(s || "").replace(/\D/g, "");
+// Check an AI reading of a profile screenshot; returns an error message, or "" if it passes.
+function moodProblem(read, pid, where) {
+  const wanted = moodFor(pid);
+  if (!read) return `Couldn't read your profile screenshot${where}. Try a clearer screenshot of your profile.`;
+  if (!digits(read.playerId)) return `Couldn't find your player ID on the profile screenshot${where}. Make sure the screenshot shows your profile with your ID.`;
+  if (digits(read.playerId) !== pid) return `The profile screenshot${where} shows player ID ${digits(read.playerId)}, not ${pid}.`;
+  if (moodOk(read, pid)) return "";
+  if (!read.mood && !read.moodIcon) return `Couldn't see a mood on your profile screenshot${where}. Set your mood to ${moodText(wanted)} in-game, then take a new screenshot.`;
+  if (!titleMatches(read.mood, wanted)) return `Your profile screenshot${where} shows the mood title "${read.mood || "?"}", but your mood to set is "${wanted.title}". Set it in-game, then take a new screenshot.`;
+  return `The mood title is right, but the emoji on your profile screenshot${where} doesn't look like the ${MOOD_ICONS[wanted.icon]}. Pick that emoji in-game, then take a new screenshot.`;
+}
+// The mood a player has to show is fixed by their player ID and the current 6-hour block, so reloading
+// the page or using another device gives the same mood (no re-rolling until it matches someone's mood).
+const MOOD_BLOCK_MS = 6 * 3600e3;
+const moodBlock = () => Math.floor(Date.now() / MOOD_BLOCK_MS);
+function hash32(s) { let h = 2166136261; for (const c of s) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function moodFor(pid, block = moodBlock()) {
+  const h = hash32(`kingshot-kvk-mood|${pid}|${block}`);
+  return { icon: ICON_KEYS[h % ICON_KEYS.length], title: MOODS[Math.floor(h / ICON_KEYS.length) % MOODS.length] };
+}
+// also accept the previous block's mood, in case a new block started while they were setting it
+const moodOk = (read, pid) => [0, 1].some(k => moodMatches(read, moodFor(pid, moodBlock() - k)));
+const nextMoodTime = () => new Date((moodBlock() + 1) * MOOD_BLOCK_MS).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const validPid = s => /^[0-9]{3,15}$/.test(s);
+function moodLabel(pid) {
+  return validPid(pid) ? `${moodHtml(moodFor(pid))} <span class="tz">(your mood until ${nextMoodTime()})</span>`
+    : `<span class="tz">type your player ID below to see the mood to set</span>`;
+}
+const formPid = () => String(document.querySelector('#signupForm [name="playerId"]')?.value || "").trim();
+function showSignupMood() {
+  const pid = formPid();
+  if ($("moodPid") !== document.activeElement) $("moodPid").value = pid;
+  $("signupMood").innerHTML = moodLabel(pid);
+  const r = aiResults[2];
+  $("moodRecheck").hidden = true;
+  if (!proofFiles[2]) { $("moodMsg").textContent = ""; return; }
+  if (profileReading) return flash("moodMsg", "🤖 Checking your profile screenshot…", true);
+  if (!aiModel) return flash("moodMsg", "The screenshot checker isn't available right now. Reload the page and try again.", false);
+  if (!validPid(pid)) return flash("moodMsg", "Type your player ID in box 1 above.", false);
+  const problem = r ? moodProblem(r, pid, "") : "Couldn't read your profile screenshot.";
+  if (!problem) return flash("moodMsg", "✅ Verified! Your governor details are filled in below (step 3).", true);
+  // the AI can misread; let them ask it to look again before taking a new screenshot
+  $("moodRecheck").hidden = false;
+  flash("moodMsg", `${problem} If your mood really is set correctly, tap "Check again" to have the AI look more carefully at the same screenshot.`, false);
+}
+// Re-read the same profile screenshot with the focused mood reader.
+$("moodRecheck").addEventListener("click", async () => {
+  const file = proofFiles[2]; if (!file || profileReading) return;
+  const run = ++aiRuns[2];
+  profileReading = true; showSignupMood();
+  try {
+    const out = await readMood(file);
+    if (run === aiRuns[2]) aiResults[2] = { ...(aiResults[2] || {}), ...out };
+  } catch (err) { console.warn("Mood re-check failed:", err); }
+  finally { if (run === aiRuns[2]) profileReading = false; applyAi(); }
+});
+// the player ID box in step 1 and the one in step 3 stay in sync
+$("moodPid").addEventListener("input", () => {
+  const el = document.querySelector('#signupForm [name="playerId"]'); el.value = $("moodPid").value.trim(); showSignupMood();
+});
+document.querySelector('#signupForm [name="playerId"]').addEventListener("input", showSignupMood);
+setInterval(() => { showSignupMood(); showEditMood(); }, 60000);
+showSignupMood();
+
+async function readProof(i, file) {
+  if (!aiModel) return;
+  const run = ++aiRuns[i];
+  aiPending++; if (i === 2) profileReading = true; showAiStatus(); showSignupMood();
+  try {
+    // the profile screenshot also gets the focused mood read; its player ID and mood readings win
+    const [out, mood] = await Promise.all([
+      readImage(file, PROOF_SLOTS[i].replace(" *", ""), () => run !== aiRuns[i]),
+      i === 2 && moodModel ? readMood(file).catch(() => null) : null,
+    ]);
+    if (mood) for (const k of ["playerId", "mood", "moodIcon"]) if (mood[k]) out[k] = mood[k];
+    if (run === aiRuns[i]) aiResults[i] = out;
+  } catch (err) {
+    console.warn("Screenshot read failed:", err);
+    if (run === aiRuns[i]) aiFailed++;
+  } finally {
+    aiPending--; if (i === 2 && run === aiRuns[i]) profileReading = false;
+    applyAi();
+  }
+}
+
+// Kingshot speedup names -> form categories (healing speedups aren't used in KvK, so they're skipped)
+function speedCategory(name) {
+  const s = String(name || "").toLowerCase();
+  if (s.includes("heal")) return null;
+  if (s.includes("train")) return "troop";
+  if (s.includes("construct") || s.includes("build")) return "construction";
+  if (s.includes("research")) return "research";
+  if (s.includes("learn") || s.includes("master")) return "master";
+  if (s.includes("general") || s.includes("universal")) return "general";
+  return null;
+}
+// "11 day(s)17 hr(s)53 min(s)" -> minutes
+function parseGameDur(text) {
+  let total = 0, found = false;
+  String(text || "").toLowerCase().replace(/,/g, "").replace(/(\d+(?:\.\d+)?)\s*(days?|d|hours?|hrs?|h|minutes?|mins?|m)(?![a-z])/g, (_, n, u) => {
+    found = true; total += parseFloat(n) * (u[0] === "d" ? 1440 : u[0] === "h" ? 60 : 1); return "";
+  });
+  return found ? Math.round(total) : 0;
+}
+const durText = min => {
+  const d = Math.floor(min / 1440), h = Math.floor((min % 1440) / 60), m = min % 60;
+  return [d && `${d}d`, h && `${h}h`, m && `${m}m`].filter(Boolean).join(" ") || "0";
+};
+// Merge what the AI read from all screenshots, and fill only boxes the player hasn't typed in themselves.
+function applyAi() {
+  setTimeout(() => { showSignupMood(); signupPicker?.sync(); }); // after the form has been filled in
+  const form = $("signupForm");
+  const firstOf = (key, order, ok) => { for (const i of order) { const v = aiResults[i]?.[key]; if (v != null && ok(v)) return v; } };
+  const name = firstOf("governorName", [2, 0, 1], v => String(v).trim().length > 0);
+  const pid = firstOf("playerId", [2, 0, 1], v => /^[0-9]{3,15}$/.test(String(v).replace(/\D/g, "")));
+  const tag = firstOf("allianceTag", [2, 0, 1], v => String(v).trim().length > 0);
+  const power = firstOf("power", [2, 0, 1], v => Number.isInteger(v) && v > 0);
+  const tg = firstOf("trueGold", [1, 0, 2], v => Number.isInteger(v) && v >= 0);
+  const dust = firstOf("trueGoldDust", [1, 0, 2], v => Number.isInteger(v) && v >= 0);
+  // per screenshot: add up items per category (or use a shown total); across screenshots take the largest, so nothing counts twice
+  const speed = {};
+  for (const r of aiResults) {
+    if (!r) continue;
+    const items = {}, totals = {};
+    for (const it of r.speedupItems || []) if (it.minutesEach > 0 && it.count > 0) items[it.category] = (items[it.category] || 0) + it.minutesEach * it.count;
+    for (const row of r.speedupRows || []) {
+      const k = speedCategory(row.name), m = parseGameDur(row.amount);
+      if (k && m > 0) totals[k] = Math.max(totals[k] || 0, m);
     }
-    const general = state.speedups.general || 0;
-    const final = Math.max(0, leftover - general);
-    html += `<div class="stat"><div class="k">General speedups</div><div class="v">${fmtTime(Math.min(general, leftover))}</div>
-      <div class="s">used of ${fmtTime(general)}</div>
-      <div class="s">${fmtTime(Math.max(0, general - leftover))} left over</div></div>`;
-    html += `<div class="stat"><div class="k">Overall</div><div class="v ${final ? "short" : "ok"}">${final ? "short " + fmtTime(final) : "all covered"}</div>
-      <div class="s">${pending.length} upgrade${pending.length === 1 ? "" : "s"} pending</div></div>`;
-    $("timeStats").innerHTML = html;
-    const other = pending.filter(p => p.type === "other").reduce((s, p) => s + p.time, 0);
-    $("timeNote").textContent = other ? `Plus ${fmtTime(other)} of "Other" time that speedups don't apply to.` : "Type-specific speedups are used first; General speedups cover whatever is left.";
+    for (const k of new Set([...Object.keys(items), ...Object.keys(totals)])) speed[k] = Math.max(speed[k] || 0, items[k] ?? totals[k]);
   }
 
-  // ---------- speedup counter ----------
-  $("scType").innerHTML = SPEEDUPS.map(s => `<option value="${s.key}">${s.label}</option>`).join("");
-  function renderCounter() {
-    const type = $("scType").value;
-    const counts = state.counter[type] || {};
-    $("scItems").innerHTML = ITEM_SIZES.map(sz =>
-      `<div><label>${fmtSize(sz)} items</label><input data-sz="${sz}" value="${counts[sz] || ""}" placeholder="0"></div>`).join("");
-    updateCounterTotal();
-  }
-  function counterTotal() {
-    const counts = state.counter[$("scType").value] || {};
-    return ITEM_SIZES.reduce((s, sz) => s + sz * (counts[sz] || 0), 0);
-  }
-  function updateCounterTotal() { $("scTotal").textContent = fmtTime(counterTotal()); }
-  $("scType").addEventListener("change", renderCounter);
-  $("scItems").addEventListener("input", e => {
-    const sz = e.target.dataset.sz; if (!sz) return;
-    const type = $("scType").value;
-    (state.counter[type] ||= {})[sz] = Math.floor(num(e.target.value));
-    save(); updateCounterTotal();
-  });
-  $("scSet").addEventListener("click", () => {
-    const t = $("scType").value; state.speedups[t] = counterTotal();
-    save(); renderInventory(); toast(`${t} speedups set to ${fmtTime(state.speedups[t])}`);
-  });
-  $("scAdd").addEventListener("click", () => {
-    const t = $("scType").value; state.speedups[t] += counterTotal();
-    save(); renderInventory(); toast(`${t} speedups now ${fmtTime(state.speedups[t])}`);
-  });
-  $("scClear").addEventListener("click", () => { state.counter[$("scType").value] = {}; save(); renderCounter(); });
+  const put = (inp, val) => {
+    if (!inp) return;
+    if (val == null) { if (aiFilled.has(inp)) { inp.value = ""; inp.classList.remove("ai-filled"); aiFilled.delete(inp); } return; }
+    if (inp.value.trim() && !aiFilled.has(inp)) return; // the player typed this one; leave it alone
+    inp.value = val; inp.classList.add("ai-filled"); aiFilled.add(inp);
+  };
+  put(form.elements.namedItem("name"), name != null ? String(name).trim().slice(0, 30) : null);
+  put(form.elements.namedItem("playerId"), pid != null ? String(pid).replace(/\D/g, "") : null);
+  put(form.elements.namedItem("alliance"), tag != null ? String(tag).replace(/[\[\]]/g, "").trim().slice(0, 10) : null);
+  put(form.elements.namedItem("power"), power ?? null);
+  put(form.elements.namedItem("truegold"), tg ?? null);
+  put(form.elements.namedItem("dust"), dust ?? null);
+  for (const inp of document.querySelectorAll("[data-dur]")) put(inp, speed[inp.dataset.dur] ? durText(Math.round(speed[inp.dataset.dur])) : null);
+  if (!aiPending) aiFailed = aiResults.some((r, i) => proofFiles[i] && !r) ? aiFailed : 0;
+  showAiStatus();
+}
+$("signupForm").addEventListener("input", e => {
+  if (aiFilled.delete(e.target)) e.target.classList.remove("ai-filled");
+});
+function resetAi() {
+  aiResults.fill(null); aiRuns.forEach((_, i) => aiRuns[i]++);
+  for (const inp of aiFilled) inp.classList.remove("ai-filled");
+  aiFilled.clear(); aiFailed = 0; $("aiMsg").textContent = "";
+  showSignupMood();
+}
 
-  // ---------- time calculator ----------
-  function calcTime() {
-    const base = dhmToMin($("tcD").value, $("tcH").value, $("tcM").value);
-    if (!base) { ["tcOut", "tcOut2", "tcSaved"].forEach(id => $(id).textContent = "—"); return; }
-    const withBonus = base / (1 + num($("tcB").value) / 100);
-    const afterHelp = Math.max(0, withBonus - num($("tcHelp").value) * num($("tcHelpMin").value));
-    $("tcOut").textContent = fmtTime(withBonus);
-    $("tcOut2").textContent = fmtTime(afterHelp);
-    $("tcSaved").textContent = fmtTime(base - afterHelp);
+// shrink an image to a JPEG data URL small enough for one database record
+function loadImage(file) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => res(img);
+    img.onerror = () => rej(new Error("unreadable image"));
+    img.src = URL.createObjectURL(file);
+  });
+}
+async function compressImage(file) {
+  const img = await loadImage(file);
+  let max = 1600;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * scale); c.height = Math.round(img.naturalHeight * scale);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    for (const q of [0.82, 0.7, 0.58]) {
+      const url = c.toDataURL("image/jpeg", q);
+      if (url.length < 900000) return url;
+    }
+    max = Math.round(max * 0.8);
   }
-  ["tcD", "tcH", "tcM", "tcB", "tcHelp", "tcHelpMin"].forEach(id => $(id).addEventListener("input", calcTime));
+  throw new Error("image too large");
+}
 
-  // ---------- save / load / reset ----------
-  $("btnSave").addEventListener("click", () => {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `kingshot-plan-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click(); URL.revokeObjectURL(a.href);
-  });
-  $("btnLoad").addEventListener("click", () => $("fileInput").click());
-  $("fileInput").addEventListener("change", async e => {
-    const f = e.target.files[0]; if (!f) return;
-    try { state = mergeState(JSON.parse(await f.text())); save(); renderAll(); toast("Plan loaded"); }
-    catch { alert("That file couldn't be read as a saved plan."); }
-    e.target.value = "";
-  });
-  $("btnReset").addEventListener("click", () => {
-    if (!confirm("Clear your whole plan, inventory and settings? Save a file first if you want a backup.")) return;
-    state = defaultState(); save(); clearForm(); renderAll(); toast("Everything cleared");
-  });
+$("signupForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const playerId = String(f.get("playerId")).trim();
+  const power = parseAmount(f.get("power"));
+  const truegold = parseAmount(f.get("truegold"));
+  const dust = parseAmount(f.get("dust"));
+  const speedups = {};
+  for (const inp of document.querySelectorAll("[data-dur]")) {
+    const v = parseDur(inp.value);
+    if (!Number.isFinite(v)) { inp.focus(); return flash("signupMsg", `Couldn't read "${inp.value}". Use something like 45d 6h, or 45.25 for days.`, false); }
+    speedups[inp.dataset.dur] = v;
+  }
+  const chosenDays = checkedDays();
+  if (!/^[0-9]{3,15}$/.test(playerId)) return flash("signupMsg", "Player ID should be 3–15 digits.", false);
+  if (!Number.isFinite(power) || !power) return flash("signupMsg", "Enter your power, like 45200000 or 45.2m.", false);
+  if (!Number.isFinite(truegold) || !Number.isFinite(dust)) return flash("signupMsg", "True Gold amounts should be numbers, like 1200 or 12k.", false);
+  if (!chosenDays.length) return flash("signupMsg", "Pick at least one day (step 5).", false);
+  const dayWithoutTimes = chosenDays.find(d => !pickedSlots.get(d)?.size);
+  if (dayWithoutTimes) return flash("signupMsg", `Pick at least one time for ${dayWithoutTimes} (step 5).`, false);
+  const dayTooMany = chosenDays.find(d => pickedSlots.get(d).size > MAX_TIMES);
+  if (dayTooMany) return flash("signupMsg", `Pick at most ${MAX_TIMES} times for ${dayTooMany} (step 5).`, false);
+  const discord = String(f.get("discord") || "").trim().replace(/^@/, "").slice(0, 40);
+  const slotsByDay = Object.fromEntries(chosenDays.map(d => [d, [...pickedSlots.get(d)].sort((a, b) => a - b)]));
+  const allSlots = [...new Set(Object.values(slotsByDay).flat())].sort((a, b) => a - b);
+  const flexByDay = Object.fromEntries(chosenDays.filter(d => flexSlots.get(d)?.size)
+    .map(d => [d, [...flexSlots.get(d)].filter(i => !pickedSlots.get(d).has(i)).sort((a, b) => a - b)]));
+  const missingProof = proofFiles.findIndex(p => !p);
+  if (missingProof >= 0) return flash("signupMsg", missingProof === 2 ? "Upload your profile screenshot with your mood showing (step 1)." : `Both screenshots are required (step 2). Missing: ${PROOF_SLOTS[missingProof].replace(" *", "")}.`, false);
+  if (signups[playerId]) return flash("signupMsg", "That player ID is already signed up. To change your times, use \"Change my times or opt out\" at the top of this page.", false);
+  // account check: the profile screenshot must show this player ID and the mood the site asked for
+  if (!aiModel) return flash("signupMsg", "The screenshot checker isn't available right now, so we can't confirm it's your account. Reload the page and try again.", false);
+  if (aiPending) return flash("signupMsg", "Still reading your screenshots, so give it a few seconds and try again.", false);
+  const moodErr = moodProblem(aiResults[2], playerId, " (step 1)");
+  if (moodErr) return flash("signupMsg", moodErr, false);
 
-  function renderAll() { renderInventory(); renderPlan(); renderCounter(); renderSummary(); }
-  renderAll();
-})();
+  $("btnSignup").disabled = true;
+  try {
+    flash("signupMsg", "Preparing screenshots…", true);
+    const images = [];
+    for (let i = 0; i < 3; i++) if (proofFiles[i]) images.push({ i, label: PROOF_SLOTS[i].replace(" *", ""), data: await compressImage(proofFiles[i]) });
+
+    flash("signupMsg", "Submitting…", true);
+    const save = async (perDay, withDiscord, withFlex, withStats) => {
+      const batch = writeBatch(db);
+      batch.set(doc(db, "signups", playerId), {
+        name: String(f.get("name")).trim().slice(0, 30), playerId,
+        alliance: String(f.get("alliance")).trim().slice(0, 10), power,
+        days: chosenDays, status: "pending", proofs: images.length, createdAt: serverTimestamp(),
+        ...(perDay ? { slotsByDay } : {}),
+        ...(withFlex && Object.keys(flexByDay).length ? { flexByDay } : {}),
+        // public copy of the totals, so every player can see the rankings (must match the private copy)
+        ...(withStats ? { stats: { speedups, truegold, dust } } : {}),
+      });
+      batch.set(doc(db, "details", playerId), {
+        speedups, truegold, dust, slots: allSlots,
+        notes: String(f.get("notes")).trim().slice(0, 200), createdAt: serverTimestamp(),
+        ...(withDiscord && discord ? { discord } : {}),
+      });
+      await batch.commit();
+    };
+    // try the newest format first, then older ones, so a sign-up never fails just because rules are behind
+    const attempts = [[true, true, true, true], [true, true, true, false], [true, true, false, false], [true, false, false, false], [false, false, false, false]];
+    for (let a = 0; ; a++) {
+      try { await save(...attempts[a]); break; }
+      catch (err) { if (err?.code !== "permission-denied" || a === attempts.length - 1) throw err; }
+    }
+
+    let failed = 0;
+    for (const im of images) {
+      flash("signupMsg", `Uploading screenshot ${im.i + 1}…`, true);
+      try { await setDoc(doc(db, "proofs", `${playerId}_${im.i}`), { data: im.data, label: im.label, createdAt: serverTimestamp() }); }
+      catch { failed++; }
+    }
+    e.target.reset(); pickedSlots.clear(); flexSlots.clear(); pickMode.clear(); renderDayChecks();
+    proofFiles.fill(null); document.querySelectorAll(".drop img").forEach(i => i.hidden = true); resetAi();
+    flash("signupMsg", failed
+      ? `You're signed up, but ${failed} screenshot(s) didn't upload. Send them to an admin.`
+      : "⚔️ You're signed up! Check the Schedule tab later for your time. You can change your times or opt out at the top of this page by showing your mood again.", !failed);
+  } catch (err) {
+    flash("signupMsg", err.userMsg ? err.userMsg : err.message === "image too large" || err.message === "unreadable image"
+      ? "One of the screenshots couldn't be read. Try a PNG or JPG."
+      : "Sign-up failed. That ID may already be registered, or sign-ups just closed.", false);
+  } finally { $("btnSignup").disabled = false; }
+});
+
+// ---------- roster ----------
+onSnapshot(collection(db, "signups"), snap => {
+  signups = Object.fromEntries(snap.docs.map(d => [d.id, d.data()]));
+  signupsReady = !snap.metadata.fromCache;
+  renderRoster(); renderSchedule();
+}, err => { $("roster").innerHTML = `<tr><td class="empty">Couldn't load roster: ${esc(err.message)}</td></tr>`; });
+
+function sortedPids() {
+  const by = isAdmin ? $("sortBy").value : "power";
+  const val = pid => {
+    const s = signups[pid], d = details[pid] || {};
+    if (by === "power") return s.power || 0;
+    if (by === "createdAt") return -(s.createdAt?.toMillis?.() || 0);
+    if (by === "truegold" || by === "dust") return d[by] || 0;
+    return d.speedups?.[by] || 0;
+  };
+  return Object.keys(signups).sort((a, b) => val(b) - val(a));
+}
+$("sortBy").addEventListener("change", () => renderRoster());
+$("rosterFilter").addEventListener("change", () => renderRoster());
+
+// Public "Approved" tab: for one day, every time slot and the approved players who applied for it.
+function renderApproved() {
+  renderCheck();
+  const ds = days();
+  if (!apprDay || !ds.some(d => d.name === apprDay)) apprDay = ds[0]?.name || null;
+  const approved = Object.keys(signups).filter(isApproved);
+  $("apprDays").innerHTML = ds.length
+    ? ds.map(d => `<button class="btn ${d.name === apprDay ? "primary" : ""}" data-day="${esc(d.name)}">${esc(d.name)}</button>`).join("")
+    : `<span class="hint" style="margin:0">No days set up yet.</span>`;
+  $("apprStats").innerHTML = `<span>${approved.length} approved</span>` +
+    ds.map(d => `<span>${esc(d.name)}: ${approved.filter(p => signups[p].days?.includes(d.name)).length}</span>`).join("");
+  if (!apprDay) { $("apprBody").innerHTML = ""; return; }
+  const metric = settings.metrics?.[apprDay] || "general";
+  const onDay = approved.filter(p => signups[p].days?.includes(apprDay));
+  const given = schedules[apprDay] || {};
+  const rk = dayRanking(apprDay);
+  const rank = p => isAdmin ? (rk.get(p) ?? 0) : (signups[p].power || 0);
+  const rows = [];
+  for (let i = 0; i < 48; i++) {
+    const who = onDay.filter(p => allTimesFor(p, apprDay).includes(i)).sort((a, b) => rank(b) - rank(a));
+    if (!who.length) continue;
+    rows.push(`<tr><td><b>${slotUtc(i)}</b></td><td class="tz">${slotLocal(i)}</td><td style="white-space:normal">${who.map(p => {
+      const s = signups[p], got = given["s" + i] === p;
+      const fx = !got && flexFor(p, apprDay).includes(i);
+      return `<span class="pill${got ? " confirmed" : ""}" style="margin:2px${fx ? ";border:1px dashed #7fb2ff;opacity:.85" : ""}"${fx ? ` title="flexible time"` : ""}>${got ? "✅ " : ""}${fx ? "🔄 " : ""}${esc(s.name)}${s.alliance ? ` [${esc(s.alliance)}]` : ""}${isAdmin ? ` · score ${rk.get(p) ?? 0}` : ""}</span>`;
+    }).join("")}</td></tr>`);
+  }
+  const noTimes = onDay.filter(p => !allTimesFor(p, apprDay).length).map(p => esc(signups[p].name));
+  if (noTimes.length) rows.push(`<tr><td colspan="3" class="tz" style="white-space:normal">Times not shown for: ${noTimes.join(", ")}</td></tr>`);
+  $("apprBody").innerHTML = rows.join("") || `<tr><td colspan="3" class="empty">No approved players for ${esc(apprDay)} yet.</td></tr>`;
+}
+$("apprDays").addEventListener("click", e => {
+  const b = e.target.closest("[data-day]"); if (!b) return;
+  apprDay = b.dataset.day; renderApproved();
+});
+
+// Admin "Manage sign-ups": approve, decline or remove.
+const isDeclined = pid => signups[pid]?.status === "declined";
+const isWaiting = pid => !isApproved(pid) && !isDeclined(pid) && !isWithdrawn(pid);
+const isActive = pid => !isDeclined(pid) && !isWithdrawn(pid); // still in the running for a time
+function declineMessage(pid) {
+  const s = signups[pid];
+  return `Hi ${s.name}, thanks for signing up for ${settings.title || "KvK"}. Unfortunately your sign-up for ${(s.days || []).join(" & ") || "the event"} was declined this time, because other players had more speedups and resources for that day. You're welcome to sign up again next time!`;
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch { window.prompt("Copy this message:", text); return false; }
+}
+// take a player out of every day's schedule (inside a batch)
+function unschedule(batch, pid) {
+  for (const [day, slots] of Object.entries(schedules))
+    for (const [k, v] of Object.entries(slots)) if (v === pid) batch.set(doc(db, "schedule", docId(day)), { day, slots: { [k]: deleteField() } }, { merge: true });
+}
+// Admin "Times by day": a collapsible box per day; each requested time has a dropdown of the players who asked for it.
+const openAdmDays = new Set();
+function renderAdminDays() {
+  if (!isAdmin) return;
+  const ds = days();
+  if (!ds.length) { $("admDays").innerHTML = `<p class="hint">No days set up yet.</p>`; return; }
+  $("admDays").innerHTML = ds.map((d, di) => {
+    const rk = dayRanking(d.name), slots = schedules[d.name] || {};
+    const requesters = Object.keys(signups).filter(p => signups[p].days?.includes(d.name) && isActive(p));
+    const assignedAt = {}; for (const [k, v] of Object.entries(slots)) assignedAt[v] = +k.slice(1);
+    const rows = [];
+    for (let i = 0; i < 48; i++) {
+      const pid = slots["s" + i];
+      const asked = requesters.filter(p => allTimesFor(p, d.name).includes(i)).sort(byRank(rk));
+      if (!asked.length && !pid) continue;
+      const opts = asked.map((p, n) => {
+        const elsewhere = assignedAt[p] != null && assignedAt[p] !== i ? ` (now at ${slotUtc(assignedAt[p])})` : "";
+        return `<option value="${esc(p)}" ${p === pid ? "selected" : ""}>#${n + 1} ${esc(signups[p].name)} · ${rankLabel(rk, p)}${flexFor(p, d.name).includes(i) ? " · flexible" : ""}${isApproved(p) ? "" : " · waiting"}${elsewhere}</option>`;
+      });
+      if (pid && !asked.includes(pid)) opts.unshift(`<option value="${esc(pid)}" selected>${esc(signups[pid]?.name || "(removed player)")} · didn't request this time</option>`);
+      rows.push(`<tr><td><b>${slotUtc(i)}</b></td><td class="tz">${slotLocal(i)}</td><td class="num">${asked.length}</td>
+        <td><select data-di="${di}" data-slot="${i}"><option value="">— nobody —</option>${opts.join("")}</select></td></tr>`);
+    }
+    const filled = Object.keys(slots).length;
+    return `<details data-di="${di}" ${openAdmDays.has(d.name) ? "open" : ""} style="border:1px solid var(--line);border-radius:10px;margin-bottom:10px;background:var(--panel2)">
+      <summary style="padding:12px 14px;cursor:pointer"><b>${esc(d.name)}</b> <span class="tz">· ${requesters.length} players · ${rows.length} times requested · ${filled} assigned</span></summary>
+      <div class="scroll" style="padding:0 14px 14px">${rows.length
+        ? `<table><thead><tr><th>UTC</th><th>Your time</th><th class="num">Requests</th><th>Give this time to</th></tr></thead><tbody>${rows.join("")}</tbody></table>`
+        : `<p class="hint">No one has requested a time for this day yet.</p>`}</div>
+    </details>`;
+  }).join("");
+}
+$("admDays").addEventListener("toggle", e => {
+  const name = days()[+e.target.dataset.di]?.name; if (!name) return;
+  e.target.open ? openAdmDays.add(name) : openAdmDays.delete(name);
+}, true);
+// Before giving a player a time that other players also asked for, check whether the player has flexible
+// times that are still open. If so, pop up and let the admin use one of those instead.
+// Resolves to the slot to use, or null if the admin cancels.
+function checkFlexible(pid, day, i) {
+  if (!pid) return Promise.resolve(i);
+  const slots = schedules[day] || {};
+  if (flexFor(pid, day).includes(i)) return Promise.resolve(i); // already one of their flexible times
+  const open = flexFor(pid, day).filter(f => f !== i && (!slots["s" + f] || slots["s" + f] === pid));
+  const others = Object.keys(signups).filter(p => p !== pid && signups[p].days?.includes(day) && isActive(p) && allTimesFor(p, day).includes(i));
+  if (!open.length || !others.length) return Promise.resolve(i);
+  const rk = dayRanking(day), name = esc(signups[pid].name);
+  $("flexText").innerHTML = `<p><b>${name}</b> also said they're flexible on <b>${esc(day)}</b>, and these flexible times are still open:
+    <b>${open.map(f => `${slotUtc(f)} UTC`).join(", ")}</b>.</p>
+    <p>Other players asked for <b>${slotUtc(i)} UTC</b>:</p>
+    <ul style="margin:0 0 6px">${others.sort(byRank(rk)).map(p => `<li>${esc(signups[p].name)} · score ${rk.get(p) ?? 0}${slotsFor(p, day).includes(i) ? " · <b>main time</b>" : " · flexible"}</li>`).join("")}</ul>
+    <p class="hint" style="margin:0">Give ${name} a flexible time instead to leave ${slotUtc(i)} free for someone else?</p>`;
+  $("flexBtns").innerHTML = open.map(f => `<button class="btn primary small" data-pick="${f}">🔄 Give ${name} ${slotUtc(f)} instead</button>`).join("") +
+    `<button class="btn small" data-pick="${i}">Give ${name} ${slotUtc(i)} anyway</button><button class="btn danger small" data-pick="">Cancel</button>`;
+  $("flexModal").classList.add("show");
+  return new Promise(resolve => {
+    $("flexBtns").onclick = e => {
+      const b = e.target.closest("[data-pick]"); if (!b) return;
+      $("flexModal").classList.remove("show"); $("flexBtns").onclick = null;
+      resolve(b.dataset.pick === "" ? null : +b.dataset.pick);
+    };
+  });
+}
+
+// Fail-safe: before changing who has a time, warn if it moves a player off a time they already have,
+// or takes a time away from the player who has it. Returns true to go ahead.
+function confirmTimeChange(day, i, pid) {
+  const slots = schedules[day] || {}, name = p => signups[p]?.name || p;
+  const holder = slots["s" + i], current = holder && signups[holder] && !isWithdrawn(holder) ? holder : null;
+  if ((pid || null) === current) return true;
+  const notes = [];
+  if (pid) {
+    const had = Object.entries(slots).find(([k, v]) => v === pid && k !== "s" + i);
+    if (had) notes.push(`• ${name(pid)} is already assigned ${slotUtc(+had[0].slice(1))} UTC on ${day}. They'll be moved to ${slotUtc(i)} UTC.`);
+  }
+  if (current) notes.push(`• ${slotUtc(i)} UTC on ${day} is currently given to ${name(current)}. ${pid ? "They'll be replaced" : "It will be taken away from them"} and they'll have no time on ${day}.`);
+  return !notes.length || confirm(`Heads up before you change this time:\n\n${notes.join("\n")}\n\nGo ahead?`);
+}
+
+$("admDays").addEventListener("change", async e => {
+  const sel = e.target.closest("select[data-slot]"); if (!sel || !isAdmin) return;
+  const day = days()[+sel.dataset.di]?.name, pid = sel.value;
+  if (!day) return;
+  const i = await checkFlexible(pid, day, +sel.dataset.slot);
+  if (i == null) return renderAdminDays();
+  if (!confirmTimeChange(day, i, pid)) return renderAdminDays();
+  if (pid && !isApproved(pid) && !confirm(`${signups[pid].name} is still waiting for review. Approve them and give them ${slotUtc(i)} UTC on ${day}?`)) return renderAdminDays();
+  const update = { ["s" + i]: pid || deleteField() };
+  if (pid) for (const [k, v] of Object.entries(schedules[day] || {})) if (v === pid && k !== "s" + i) update[k] = deleteField();
+  try {
+    const b = writeBatch(db);
+    if (pid && !isApproved(pid)) b.set(doc(db, "signups", pid), { status: "approved" }, { merge: true });
+    b.set(doc(db, "schedule", docId(day)), { day, slots: update }, { merge: true });
+    await b.commit();
+  } catch (err) { alert("Couldn't save: " + err.message); renderAdminDays(); }
+});
+
+// When a player opts out, their schedule spots are left behind (only admins can change the schedule),
+// so an admin's page frees those spots automatically.
+const cleaning = new Set();
+function freeWithdrawnSpots() {
+  if (!isAdmin || !signupsReady) return;
+  for (const [day, slots] of Object.entries(schedules)) {
+    const gone = Object.entries(slots).filter(([k, v]) => (!signups[v] || isWithdrawn(v)) && !cleaning.has(day + k));
+    if (!gone.length) continue;
+    gone.forEach(([k]) => cleaning.add(day + k));
+    setDoc(doc(db, "schedule", docId(day)), { day, slots: Object.fromEntries(gone.map(([k]) => [k, deleteField()])) }, { merge: true })
+      .catch(() => {}).finally(() => gone.forEach(([k]) => cleaning.delete(day + k)));
+  }
+}
+// Older sign-ups only have their totals in the admin-only copy; publish them so players can see rankings.
+const publishing = new Set();
+// compare two values ignoring the order of keys
+const canon = v => v && typeof v === "object" ? `{${Object.keys(v).sort().map(k => `${k}:${canon(v[k])}`).join(",")}}` : JSON.stringify(v ?? null);
+const sameJson = (a, b) => canon(a) === canon(b);
+function publishStats() {
+  if (!isAdmin || !signupsReady) return;
+  for (const [pid, d] of Object.entries(details)) {
+    const s = signups[pid]; if (!s || publishing.has(pid)) continue;
+    const stats = { speedups: d.speedups || {}, truegold: d.truegold || 0, dust: d.dust || 0 };
+    if (sameJson(s.stats, stats)) continue;
+    publishing.add(pid);
+    updateDoc(doc(db, "signups", pid), { stats }).catch(() => {}).finally(() => publishing.delete(pid));
+  }
+}
+function renderRoster() {
+  renderApproved();
+  if (!isAdmin) return;
+  freeWithdrawnSpots();
+  publishStats();
+  renderAdminDays();
+  const everyone = Object.keys(signups);
+  const n = f => everyone.filter(f).length;
+  const filter = $("rosterFilter").value;
+  const show = { pending: isWaiting, approved: isApproved, declined: isDeclined, withdrawn: isWithdrawn, all: () => true }[filter] || isWaiting;
+  const pids = sortedPids().filter(show);
+  const sumSp = k => pids.reduce((t, p) => t + (details[p]?.speedups?.[k] || 0), 0);
+  $("rosterStats").innerHTML = `<span>${everyone.length} signed up</span><span>${n(isWaiting)} waiting</span><span>${n(isApproved)} approved</span><span>${n(isDeclined)} declined</span><span>${n(isWithdrawn)} withdrawn</span>
+    <span>Showing ${pids.length}</span><span>Power ${fmtAmount(pids.reduce((s, p) => s + (signups[p].power || 0), 0))}</span>` +
+    SPEED_TYPES.map(t => `<span>${t.label} ${fmtDur(sumSp(t.key))}</span>`).join("");
+
+  $("rosterHead").innerHTML = `<tr><th>#</th><th>Name</th><th>ID</th><th>Discord</th><th>Alliance</th><th class="num">Power</th><th>Days &amp; times</th>
+    ${SPEED_TYPES.map(t => `<th class="num">${t.label}</th>`).join("")}<th class="num">True Gold</th><th class="num">TG Dust</th><th>Proof</th>
+    <th>Status</th><th></th></tr>`;
+  if (!pids.length) {
+    $("roster").innerHTML = `<tr><td colspan="20" class="empty">${filter === "pending" ? "Nobody is waiting for review." : "No sign-ups here."}</td></tr>`;
+    return;
+  }
+  $("roster").innerHTML = pids.map((pid, i) => {
+    const s = signups[pid], d = details[pid] || {};
+    const status = isApproved(pid) ? "approved" : isDeclined(pid) ? "declined" : isWithdrawn(pid) ? "withdrawn" : "waiting";
+    const actions = [
+      isApproved(pid) || isWithdrawn(pid) ? "" : `<button class="btn primary small" data-approve>✓ Approve</button>`,
+      isWithdrawn(pid) ? `<button class="btn primary small" data-restore title="Put this sign-up back to waiting for review">↩ Restore</button>`
+        : isDeclined(pid)
+        ? `<button class="btn small" data-msg>📋 Copy decline message</button>`
+        : `<button class="btn small" data-decline>✗ Decline</button>`,
+      `<button class="btn danger small" data-del>🗑 Remove</button>`,
+    ].filter(Boolean).join(" ");
+    return `<tr data-id="${esc(pid)}">
+      <td>${i + 1}</td><td><b>${esc(s.name)}</b></td><td style="white-space:nowrap">${esc(pid)} <button class="btn small" data-copyid title="Copy player ID">📋</button></td>
+      <td>${d.discord ? esc(d.discord) : `<span class="tz">—</span>`}</td>
+      <td>${esc(s.alliance) || "—"}</td><td class="num">${fmtAmount(s.power)}</td>
+      <td style="white-space:normal">${(s.days || []).map(x => `<span class="pill">${esc(x)}: ${timesText(pid, x)}</span>`).join(" ")}</td>
+      ${SPEED_TYPES.map(t => `<td class="num">${fmtDur(d.speedups?.[t.key])}</td>`).join("")}
+      <td class="num">${fmtAmount(d.truegold)}</td><td class="num">${fmtAmount(d.dust)}</td>
+      <td><button class="btn small" data-proof>${s.proofs ? `🖼️ ${s.proofs}` : "view"}</button></td>
+      <td><span class="pill ${status === "approved" ? "confirmed" : status}">${status}</span>${s.notified ? ` <span class="pill">📨 messaged</span>` : ""}${s.editedAt ? ` <span class="pill" title="The player changed their days or times after signing up">✏️ changed times</span>` : ""}</td>
+      <td style="white-space:nowrap">${actions}</td>
+    </tr>`;
+  }).join("");
+}
+$("roster").addEventListener("click", async e => {
+  const tr = e.target.closest("tr"); if (!tr || !isAdmin) return;
+  const pid = tr.dataset.id, name = signups[pid]?.name || pid;
+  const btn = e.target.closest("button"); if (!btn) return;
+  if (btn.matches("[data-proof]")) return openProof(pid);
+  if (btn.matches("[data-copyid]")) {
+    if (await copyText(pid)) { btn.textContent = "✓"; setTimeout(() => { btn.textContent = "📋"; }, 1200); }
+    return;
+  }
+  try {
+    if (btn.matches("[data-restore]")) {
+      await setDoc(doc(db, "signups", pid), { status: "pending" }, { merge: true });
+    } else if (btn.matches("[data-approve]")) {
+      // Approve, and put them on each day's schedule at the first of their picked times that's still free.
+      const b = writeBatch(db);
+      b.set(doc(db, "signups", pid), { status: "approved" }, { merge: true });
+      const notes = [];
+      for (const day of signups[pid].days || []) {
+        if (!days().some(d => d.name === day)) continue;
+        const taken = schedules[day] || {};
+        const already = Object.entries(taken).find(([, v]) => v === pid);
+        if (already) { notes.push(`${day}: already at ${slotUtc(+already[0].slice(1))}`); continue; }
+        let free = allTimesFor(pid, day).find(i => !signups[taken["s" + i]]);
+        if (free != null) { free = await checkFlexible(pid, day, free); if (free == null) { notes.push(`${day}: not scheduled (cancelled), so assign them by hand`); continue; } }
+        if (free == null) { notes.push(`${day}: ⚠️ all their picked times are taken, so assign them by hand on the Schedule tab`); continue; }
+        b.set(doc(db, "schedule", docId(day)), { day, slots: { ["s" + free]: pid } }, { merge: true });
+        notes.push(`${day}: ${slotUtc(free)} UTC`);
+      }
+      await b.commit();
+      flash("rosterMsg", `✓ ${name} approved and scheduled. ${notes.join(" · ")}`, !notes.some(n => n.includes("⚠️")));
+    } else if (btn.matches("[data-decline]")) {
+      if (!confirm(`Decline ${name}? They'll be taken off the schedule and won't show on the Approved tab.`)) return;
+      const b = writeBatch(db);
+      b.set(doc(db, "signups", pid), { status: "declined" }, { merge: true });
+      unschedule(b, pid);
+      await b.commit();
+      const discord = details[pid]?.discord;
+      await copyText(declineMessage(pid));
+      alert(`${name} was declined. A decline message is copied, ready to paste.\n\n` +
+        (discord ? `Send it to them on Discord: ${discord}` : `They didn't give a Discord username, so you'll need to reach them in-game (ID ${pid}).`) +
+        `\n\nAfter you've messaged them, use "📋 Copy decline message" again any time; it also marks them as messaged.`);
+    } else if (btn.matches("[data-msg]")) {
+      await copyText(declineMessage(pid));
+      await setDoc(doc(db, "signups", pid), { notified: true }, { merge: true });
+      const discord = details[pid]?.discord;
+      alert(`Decline message copied.${discord ? ` Send it to ${discord} on Discord.` : ` No Discord username; message them in-game (ID ${pid}).`} Marked as messaged.`);
+    } else if (btn.matches("[data-del]")) {
+      if (!confirm(`Remove ${name}'s sign-up and screenshots completely? This can't be undone.`)) return;
+      const b = writeBatch(db);
+      b.delete(doc(db, "signups", pid)); b.delete(doc(db, "details", pid));
+      for (let i = 0; i < 3; i++) b.delete(doc(db, "proofs", `${pid}_${i}`));
+      unschedule(b, pid);
+      await b.commit();
+    }
+  } catch (err) { alert("Couldn't save: " + err.message); }
+});
+
+async function openProof(pid) {
+  const s = signups[pid], d = details[pid] || {};
+  $("proofTitle").textContent = `${s.name} · ID ${pid}`;
+  $("proofDetails").innerHTML = SPEED_TYPES.map(t => `<span>${t.label}: <b>${fmtDur(d.speedups?.[t.key])}</b></span>`).join("") +
+    `<span>True Gold: <b>${fmtAmount(d.truegold)}</b></span><span>TG Dust: <b>${fmtAmount(d.dust)}</b></span>
+     ${d.discord ? `<span>Discord: <b>${esc(d.discord)}</b></span>` : ""}${(s.days || []).map(day => `<span>${esc(day)}: ${timesText(pid, day)}</span>`).join("")}${d.notes ? `<span>Notes: ${esc(d.notes)}</span>` : ""}`;
+  $("proofImgs").innerHTML = `<p class="hint">Loading screenshots…</p>`;
+  $("proofModal").classList.add("show");
+  const shots = await Promise.all([0, 1, 2].map(i => getDoc(doc(db, "proofs", `${pid}_${i}`)).catch(() => null)));
+  const html = shots.filter(x => x?.exists()).map(x => {
+    const p = x.data();
+    return String(p.data).startsWith("data:image/")
+      ? `<h3>${esc(p.label)}</h3><a href="${p.data}" target="_blank" rel="noopener"><img src="${p.data}" alt="${esc(p.label)}"></a>` : "";
+  }).join("");
+  $("proofImgs").innerHTML = html || `<p class="hint">No screenshots uploaded.</p>`;
+}
+$("proofClose").addEventListener("click", () => $("proofModal").classList.remove("show"));
+$("proofModal").addEventListener("click", e => { if (e.target.id === "proofModal") $("proofModal").classList.remove("show"); });
+
+// ---------- check my sign-up (public) ----------
+function renderCheck() {
+  signupPicker?.sync(); editPicker?.sync(); // who-wants-which-time lists
+  renderEdit(false);
+  const q = $("checkQuery").value.trim().toLowerCase();
+  if (!q) { $("checkResult").innerHTML = ""; return; }
+  const hits = Object.keys(signups).filter(p => p === q || String(signups[p].name || "").toLowerCase() === q);
+  if (!hits.length) {
+    $("checkResult").innerHTML = `<p class="hint" style="margin:10px 0 0">No sign-up found for "<b>${esc(q)}</b>". Check the spelling, or try your player ID. If you just signed up, it can take a few seconds to appear.</p>`;
+    return;
+  }
+  $("checkResult").innerHTML = hits.map(pid => {
+    const s = signups[pid];
+    const head = `<b>${esc(s.name)}</b>${s.alliance ? ` [${esc(s.alliance)}]` : ""} · ${(s.days || []).map(esc).join(", ")}`;
+    if (isApproved(pid)) {
+      const times = (s.days || []).map(day => {
+        const e = Object.entries(schedules[day] || {}).find(([, v]) => v === pid);
+        return `<li>${esc(day)}: ${e ? `<b>${slotUtc(+e[0].slice(1))} UTC</b> <span class="tz">(${slotLocal(+e[0].slice(1))} your time)</span>` : `<span class="tz">time not assigned yet</span>`}</li>`;
+      }).join("");
+      return `<div class="msg ok" style="margin-top:12px">✅ ${head}: <b>Approved!</b></div><ul style="margin:6px 0 0">${times}</ul>`;
+    }
+    if (isWithdrawn(pid)) {
+      return `<div class="msg" style="margin-top:12px">🚪 ${head}: <b>Withdrawn.</b></div>
+        <p class="hint" style="margin:6px 0 0">This sign-up was withdrawn (opted out). If that's a mistake, ask an admin.</p>`;
+    }
+    if (isDeclined(pid)) {
+      return `<div class="msg err" style="margin-top:12px">❌ ${head}: <b>Declined.</b></div>
+        <p class="hint" style="margin:6px 0 0">Other players had more speedups and resources for the day you requested. You're welcome to sign up again next time!</p>`;
+    }
+    return `<div class="msg" style="margin-top:12px">⏳ ${head}: <b>Waiting for review.</b></div>
+      <p class="hint" style="margin:6px 0 0">An admin will check your screenshots soon. Check back here later.</p>`;
+  }).join("");
+}
+$("checkQuery").addEventListener("input", () => renderCheck());
+
+// ---------- schedule ----------
+onSnapshot(collection(db, "schedule"), snap => {
+  schedules = {};
+  snap.docs.forEach(d => { const x = d.data(); if (x.day) schedules[x.day] = x.slots || {}; });
+  renderSchedule(); renderRoster();
+});
+$("schedDays").addEventListener("click", e => {
+  const b = e.target.closest("[data-day]"); if (!b) return;
+  currentDay = b.dataset.day; renderSchedule();
+});
+$("findMe").addEventListener("input", () => renderSchedule());
+
+function renderSchedule() {
+  const ds = days();
+  $("schedDays").innerHTML = ds.length
+    ? ds.map(d => `<button class="btn ${d.name === currentDay ? "primary" : ""}" data-day="${esc(d.name)}">${esc(d.name)}</button>`).join("")
+    : `<span class="hint" style="margin:0">No days set up yet.</span>`;
+  if (!currentDay) { $("schedBody").innerHTML = ""; $("unassigned").textContent = ""; return; }
+  const rk = dayRanking(currentDay);
+  const slots = schedules[currentDay] || {};
+  const q = $("findMe").value.trim().toLowerCase();
+  const assignedAt = {}; for (const [k, v] of Object.entries(slots)) assignedAt[v] = +k.slice(1);
+  const eligible = Object.keys(signups).filter(p => signups[p].days?.includes(currentDay) && isApproved(p))
+    .sort(byRank(rk));
+
+  const rows = [];
+  for (let i = 0; i < 48; i++) {
+    const pid = slots["s" + i];
+    const s = pid ? signups[pid] : null;
+    const name = pid ? (s && !isWithdrawn(pid) ? s.name : "(withdrawn)") : "";
+    if (!isAdmin && pid && (!s || isWithdrawn(pid))) continue; // a player who opted out
+    const mine = q && pid && (name.toLowerCase().includes(q) || pid === q);
+    if (!isAdmin && !pid) continue;
+    let assign = "";
+    if (isAdmin) {
+      const opts = eligible.map(p => {
+        const pref = slotsFor(p, currentDay).includes(i) ? 2 : flexFor(p, currentDay).includes(i) ? 1 : 0;
+        const elsewhere = assignedAt[p] != null && assignedAt[p] !== i ? ` (at ${slotUtc(assignedAt[p])})` : "";
+        return { p, pref, text: `${pref === 2 ? "★ " : pref ? "🔄 " : ""}${signups[p].name} · ${rankLabel(rk, p)}${elsewhere}` };
+      }).sort((a, b) => b.pref - a.pref);
+      assign = `<td><select data-assign="${i}"><option value="">— empty —</option>${pid && !eligible.includes(pid) ? `<option value="${esc(pid)}" selected>${esc(name)}</option>` : ""}
+        ${opts.map(o => `<option value="${esc(o.p)}" ${o.p === pid ? "selected" : ""}>${esc(o.text)}</option>`).join("")}</select></td>`;
+    }
+    rows.push(`<tr class="${mine ? "mine" : ""}"><td><b>${slotUtc(i)}</b></td><td class="tz">${slotLocal(i)}</td>
+      <td>${pid ? `<b>${esc(name)}</b>${s?.alliance ? ` <span class="pill">${esc(s.alliance)}</span>` : ""}` : `<span class="tz">—</span>`}</td>${assign}</tr>`);
+  }
+  $("schedBody").innerHTML = rows.join("") || `<tr><td colspan="4" class="empty">No times assigned for ${esc(currentDay)} yet. Check back later.</td></tr>`;
+  if (isAdmin) {
+    const left = eligible.filter(p => assignedAt[p] == null).map(p => signups[p].name);
+    $("unassigned").textContent = left.length ? `Not assigned yet (${left.length}): ${left.join(", ")}` : "Everyone signed up for this day has a slot.";
+  }
+  const hit = document.querySelector("tr.mine"); if (hit && q) hit.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+
+$("schedBody").addEventListener("change", async e => {
+  if (e.target.dataset.assign == null || !isAdmin) return;
+  const pid = e.target.value;
+  const i = await checkFlexible(pid, currentDay, +e.target.dataset.assign);
+  if (i == null) return renderSchedule();
+  if (!confirmTimeChange(currentDay, i, pid)) return renderSchedule();
+  const update = { ["s" + i]: pid || deleteField() };
+  if (pid) for (const [k, v] of Object.entries(schedules[currentDay] || {})) if (v === pid && k !== "s" + i) update[k] = deleteField();
+  try { await setDoc(doc(db, "schedule", docId(currentDay)), { day: currentDay, slots: update }, { merge: true }); }
+  catch (err) { alert("Couldn't save: " + err.message); }
+});
+$("btnAuto").addEventListener("click", async () => {
+  if (!currentDay) return;
+  if (Object.keys(schedules[currentDay] || {}).length && !confirm(`Replace the current ${currentDay} schedule with an automatic one?`)) return;
+  const metric = settings.metrics?.[currentDay] || "general";
+  const order = Object.keys(signups)
+    .filter(p => signups[p].days?.includes(currentDay) && isApproved(p))
+    .sort(byRank(dayRanking(currentDay)));
+  // Pass 1: everyone (best first) tries their main times. Pass 2: whoever is left tries their flexible times,
+  // so one player's flexible time never takes another player's main time.
+  const taken = {}, placed = new Set();
+  for (const pick of [slotsFor, flexFor]) for (const p of order) {
+    if (placed.has(p)) continue;
+    const free = pick(p, currentDay).find(i => !taken["s" + i]);
+    if (free != null) { taken["s" + free] = p; placed.add(p); }
+  }
+  const missed = order.length - placed.size;
+  try {
+    await setDoc(doc(db, "schedule", docId(currentDay)), { day: currentDay, slots: taken });
+    alert(`Assigned ${Object.keys(taken).length} players.${missed ? ` ${missed} couldn't get any of their picked times; assign them by hand.` : ""}`);
+  } catch (err) { alert("Couldn't save: " + err.message); }
+});
+$("btnClearDay").addEventListener("click", async () => {
+  if (!currentDay || !confirm(`Clear every slot for ${currentDay}?`)) return;
+  try { await setDoc(doc(db, "schedule", docId(currentDay)), { day: currentDay, slots: {} }); }
+  catch (err) { alert("Couldn't clear: " + err.message); }
+});
+
+// ---------- CSV ----------
+$("admCsv").addEventListener("click", () => {
+  const cell = v => { let s = String(v ?? ""); if (/^[=+\-@]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
+  const head = ["Name", "Player ID", "Discord", "Alliance", "Power", "Days", ...SPEED_TYPES.map(t => t.label + " (days)"), "True Gold", "TG Dust", "Times (UTC)", "Status", ...days().map(d => d.name + " slot"), "Notes"];
+  const rows = sortedPids().map(pid => {
+    const s = signups[pid], d = details[pid] || {};
+    const assigned = days().map(dd => { const e = Object.entries(schedules[dd.name] || {}).find(([, v]) => v === pid); return e ? slotUtc(+e[0].slice(1)) : ""; });
+    return [s.name, pid, d.discord || "", s.alliance, s.power, (s.days || []).join(" / "), ...SPEED_TYPES.map(t => ((d.speedups?.[t.key] || 0) / 1440).toFixed(2)),
+      d.truegold || 0, d.dust || 0, (s.days || []).map(day => `${day}: ${timesText(pid, day, " ")}`).join(" | "), s.status, ...assigned, d.notes || ""];
+  });
+  const csv = [head, ...rows].map(r => r.map(cell).join(",")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  a.download = `kvk-signups-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click(); URL.revokeObjectURL(a.href);
+});
 </script>
 </body>
 </html>

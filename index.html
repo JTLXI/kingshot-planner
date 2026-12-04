@@ -11,6 +11,7 @@
   * { box-sizing: border-box; }
   body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #0b1220; color: #f3ecd9; }
   header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 14px 20px; }
+  .langbox { display: flex; align-items: center; gap: 6px; } .langbox select { max-width: 230px; padding: 6px 8px; }
   header h1 { margin: 0; }
   a { color: var(--accent2); }
   nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 20px 0; position: sticky; top: 0; z-index: 5; backdrop-filter: blur(6px); }
@@ -96,6 +97,7 @@
 <body>
 <header>
   <h1>⚔️ KvK <span>Sign-ups</span></h1>
+  <div class="langbox" translate="no"><span aria-hidden="true">🌐</span> <select id="langSel" aria-label="Language"></select> <span id="langMsg" class="tz"></span></div>
 </header>
 
 <div class="card" id="setupNotice" hidden style="max-width:700px;margin:20px auto">
@@ -394,6 +396,12 @@ const MOOD_ICONS = {
   crown: "gold crown with a blue gem", fishing: "fishing rod with a blue fish", island: "palm tree on an island",
   kettlebell: "kettlebell weight marked KG",
 };
+// Titles that scroll on the profile (Exhausted, Exercising, On Vacation, Playing Game, Depressed) are left out:
+// they are hard to catch in a screenshot.
+const MOODS = ["Resting", "Away", "Busy", "Sleeping", "Sunshine", "Inspired", "Bored", "Healing",
+  "Wow", "Persistent", "Sad", "Delighted", "Energized", "Leader", "Relaxed"];
+// every title in the game (for reading a profile in another language back into English)
+const ALL_MOOD_TITLES = [...MOODS, "Exhausted", "Exercising", "On Vacation", "Playing Game", "Depressed"];
 const DEFAULT_DAYS = [
   { name: "Construction Day", metric: "construction" },
   { name: "Research Day", metric: "research" },
@@ -420,6 +428,7 @@ const AI_MODEL = "gemini-flash-lite-latest"; // fast and accurate at reading the
 const app = initializeApp(firebaseConfig);
 let aiModel = null; // stays null if AI can't load; the form still works by typing
 let moodModel = null; // focused reader for the mood check
+let transModel = null; // translates the site into the chosen language
 try {
   const { initializeAppCheck, ReCaptchaEnterpriseProvider } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app-check.js`);
   initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true });
@@ -434,11 +443,17 @@ try {
         properties: {
           governorName: Schema.string(), playerId: Schema.string(), allianceTag: Schema.string(), power: Schema.integer(),
           speedupItems: Schema.array({ items: Schema.object({ properties: { category, minutesEach: Schema.integer(), count: Schema.integer() } }) }),
-          speedupRows: Schema.array({ items: Schema.object({ properties: { name: Schema.string(), amount: Schema.string() } }) }),
+          speedupRows: Schema.array({ items: Schema.object({
+            properties: { name: Schema.string(), amount: Schema.string(),
+              category: Schema.enumString({ enum: ["general", "troop", "construction", "research", "master", "healing", "other"] }),
+              days: Schema.integer(), hours: Schema.integer(), minutes: Schema.integer() },
+            optionalProperties: ["category", "days", "hours", "minutes"],
+          }) }),
           trueGold: Schema.integer(), trueGoldDust: Schema.integer(), mood: Schema.string(),
           moodIcon: Schema.enumString({ enum: [...Object.keys(MOOD_ICONS), "other"] }),
+          moodTitle: Schema.enumString({ enum: [...ALL_MOOD_TITLES, "other"] }),
         },
-        optionalProperties: ["governorName", "playerId", "allianceTag", "power", "speedupItems", "speedupRows", "trueGold", "trueGoldDust", "mood", "moodIcon"],
+        optionalProperties: ["governorName", "playerId", "allianceTag", "power", "speedupItems", "speedupRows", "trueGold", "trueGoldDust", "mood", "moodIcon", "moodTitle"],
       }),
     },
   });
@@ -449,9 +464,19 @@ try {
       responseMimeType: "application/json",
       thinkingConfig: { thinkingLevel: ThinkingLevel?.MEDIUM ?? "MEDIUM" },
       responseSchema: Schema.object({
-        properties: { playerId: Schema.string(), mood: Schema.string(), moodIcon: Schema.enumString({ enum: [...Object.keys(MOOD_ICONS), "other"] }) },
-        optionalProperties: ["playerId", "mood", "moodIcon"],
+        properties: { playerId: Schema.string(), mood: Schema.string(), moodIcon: Schema.enumString({ enum: [...Object.keys(MOOD_ICONS), "other"] }),
+          moodTitle: Schema.enumString({ enum: [...ALL_MOOD_TITLES, "other"] }) },
+        optionalProperties: ["playerId", "mood", "moodIcon", "moodTitle"],
       }),
+    },
+  });
+  // Translator for the site's own text (language menu): returns the same number of strings, in order.
+  transModel = getGenerativeModel(getAI(app, { backend: new GoogleAIBackend() }), {
+    model: AI_MODEL,
+    generationConfig: {
+      responseMimeType: "application/json",
+      thinkingConfig: { thinkingLevel: ThinkingLevel?.LOW ?? "LOW" },
+      responseSchema: Schema.object({ properties: { t: Schema.array({ items: Schema.string() }) } }),
     },
   });
 } catch (err) { console.warn("Screenshot auto-fill unavailable:", err); }
@@ -560,6 +585,200 @@ $("loginForm").addEventListener("submit", async e => {
 });
 $("admLogout").addEventListener("click", () => signOut(auth));
 
+// ---------- language ----------
+// The site is written in English; any other language is translated by the AI (Gemini) and saved in this
+// browser, so each language is only translated once per device. Player names, alliance tags, IDs and
+// numbers are kept exactly as they are. Mark anything that must never be translated with translate="no".
+const LANGS = [
+  ["en", "English", "English"], ["es", "Español", "Spanish"], ["pt", "Português", "Portuguese"], ["fr", "Français", "French"],
+  ["de", "Deutsch", "German"], ["it", "Italiano", "Italian"], ["nl", "Nederlands", "Dutch"], ["ru", "Русский", "Russian"],
+  ["uk", "Українська", "Ukrainian"], ["pl", "Polski", "Polish"], ["cs", "Čeština", "Czech"], ["sk", "Slovenčina", "Slovak"],
+  ["hu", "Magyar", "Hungarian"], ["ro", "Română", "Romanian"], ["bg", "Български", "Bulgarian"], ["el", "Ελληνικά", "Greek"],
+  ["sr", "Српски", "Serbian"], ["hr", "Hrvatski", "Croatian"], ["bs", "Bosanski", "Bosnian"], ["sl", "Slovenščina", "Slovenian"],
+  ["mk", "Македонски", "Macedonian"], ["sq", "Shqip", "Albanian"], ["lt", "Lietuvių", "Lithuanian"], ["lv", "Latviešu", "Latvian"],
+  ["et", "Eesti", "Estonian"], ["fi", "Suomi", "Finnish"], ["sv", "Svenska", "Swedish"], ["no", "Norsk", "Norwegian"],
+  ["da", "Dansk", "Danish"], ["is", "Íslenska", "Icelandic"], ["ga", "Gaeilge", "Irish"], ["cy", "Cymraeg", "Welsh"],
+  ["eu", "Euskara", "Basque"], ["ca", "Català", "Catalan"], ["gl", "Galego", "Galician"], ["mt", "Malti", "Maltese"],
+  ["be", "Беларуская", "Belarusian"], ["ka", "ქართული", "Georgian"], ["hy", "Հայերեն", "Armenian"], ["az", "Azərbaycanca", "Azerbaijani"],
+  ["kk", "Қазақша", "Kazakh"], ["uz", "Oʻzbekcha", "Uzbek"], ["ky", "Кыргызча", "Kyrgyz"], ["tg", "Тоҷикӣ", "Tajik"],
+  ["tk", "Türkmençe", "Turkmen"], ["mn", "Монгол", "Mongolian"], ["tr", "Türkçe", "Turkish"], ["ar", "العربية", "Arabic"],
+  ["he", "עברית", "Hebrew"], ["fa", "فارسی", "Persian"], ["ur", "اردو", "Urdu"], ["ps", "پښتو", "Pashto"],
+  ["ku", "Kurdî", "Kurdish"], ["hi", "हिन्दी", "Hindi"], ["bn", "বাংলা", "Bengali"], ["pa", "ਪੰਜਾਬੀ", "Punjabi"],
+  ["gu", "ગુજરાતી", "Gujarati"], ["mr", "मराठी", "Marathi"], ["ta", "தமிழ்", "Tamil"], ["te", "తెలుగు", "Telugu"],
+  ["kn", "ಕನ್ನಡ", "Kannada"], ["ml", "മലയാളം", "Malayalam"], ["si", "සිංහල", "Sinhala"], ["ne", "नेपाली", "Nepali"],
+  ["zh-CN", "简体中文", "Chinese (Simplified)"], ["zh-TW", "繁體中文", "Chinese (Traditional)"], ["ja", "日本語", "Japanese"],
+  ["ko", "한국어", "Korean"], ["vi", "Tiếng Việt", "Vietnamese"], ["th", "ไทย", "Thai"], ["lo", "ລາວ", "Lao"],
+  ["km", "ខ្មែរ", "Khmer"], ["my", "မြန်မာ", "Burmese"], ["id", "Bahasa Indonesia", "Indonesian"], ["ms", "Bahasa Melayu", "Malay"],
+  ["fil", "Filipino", "Filipino"], ["jv", "Basa Jawa", "Javanese"], ["su", "Basa Sunda", "Sundanese"], ["sw", "Kiswahili", "Swahili"],
+  ["am", "አማርኛ", "Amharic"], ["so", "Soomaali", "Somali"], ["ha", "Hausa", "Hausa"], ["yo", "Yorùbá", "Yoruba"],
+  ["ig", "Igbo", "Igbo"], ["zu", "isiZulu", "Zulu"], ["xh", "isiXhosa", "Xhosa"], ["af", "Afrikaans", "Afrikaans"],
+  ["mg", "Malagasy", "Malagasy"], ["rw", "Kinyarwanda", "Kinyarwanda"], ["haw", "ʻŌlelo Hawaiʻi", "Hawaiian"], ["mi", "Māori", "Maori"],
+  ["sm", "Gagana Samoa", "Samoan"], ["ht", "Kreyòl ayisyen", "Haitian Creole"], ["qu", "Runa Simi", "Quechua"], ["eo", "Esperanto", "Esperanto"],
+  ["la", "Latina", "Latin"], ["yi", "ייִדיש", "Yiddish"], ["lb", "Lëtzebuergesch", "Luxembourgish"], ["fy", "Frysk", "Frisian"],
+];
+const RTL = new Set(["ar", "he", "fa", "ur", "ps", "yi", "ug", "sd", "dv", "ckb"]);
+// "other:<name>" = a language the player typed in themselves
+const langInfo = code => {
+  if (code?.startsWith("other:")) return { code, native: code.slice(6), english: code.slice(6), html: "und" };
+  const l = LANGS.find(x => x[0] === code) || LANGS[0];
+  return { code: l[0], native: l[1], english: l[2], html: l[0] };
+};
+function autoLang() {
+  for (const want of navigator.languages || [navigator.language || "en"]) {
+    const w = String(want).toLowerCase();
+    const hit = LANGS.find(l => l[0].toLowerCase() === w) || (w.startsWith("zh") ? LANGS.find(l => l[0] === (/tw|hk|mo|hant/.test(w) ? "zh-TW" : "zh-CN")) : null)
+      || LANGS.find(l => l[0].toLowerCase() === w.split("-")[0]);
+    if (hit) return hit[0];
+  }
+  return "en";
+}
+// a shared link can pick the language: ...?lang=ja (also remembered for next time)
+const urlLang = new URLSearchParams(location.search).get("lang");
+let lang = (urlLang && (LANGS.some(l => l[0].toLowerCase() === urlLang.toLowerCase()) ? LANGS.find(l => l[0].toLowerCase() === urlLang.toLowerCase())[0] : null))
+  || localStorage.getItem("kvk-lang") || autoLang();
+
+const I18N = {
+  orig: new WeakMap(),     // text node -> its English text
+  wrote: new WeakMap(),    // text node -> what we last wrote into it (to spot the page changing it)
+  attrOrig: new WeakMap(), // element -> { placeholder, title } in English
+  attrWrote: new WeakMap(),
+  cache: {},               // English key -> translation, for the current language
+  queue: new Set(),        // keys waiting to be translated
+  failed: new Set(),       // keys the AI couldn't translate (don't retry this visit)
+  busy: false, timer: null, scanTimer: null,
+};
+const cacheKey = () => `kvk-i18n-v1:${lang}`;
+function loadCache() { try { I18N.cache = JSON.parse(localStorage.getItem(cacheKey()) || "{}"); } catch { I18N.cache = {}; } I18N.failed.clear(); }
+function saveCache() { try { localStorage.setItem(cacheKey(), JSON.stringify(I18N.cache)); } catch {} }
+
+// Protect names, tags, IDs and numbers: they're swapped for [[0]], [[1]]… markers before translating,
+// so "#1 JT [ALL] · 92" and "#1 Sam [XYZ] · 80" share one translation.
+let protectRe = /\d+(?:[.,:]\d+)*/g;
+function refreshProtect() {
+  const words = new Set();
+  for (const [pid, s] of Object.entries(typeof signups === "object" ? signups : {})) {
+    for (const w of [s?.name, s?.alliance, pid]) if (w && String(w).trim().length >= 2) words.add(String(w).trim());
+  }
+  const list = [...words].sort((a, b) => b.length - a.length).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  protectRe = new RegExp(`${list.length ? list.join("|") + "|" : ""}\\d+(?:[.,:]\\d+)*`, "gu");
+}
+function protect(text) {
+  const tokens = [];
+  const key = text.replace(protectRe, m => `[[${tokens.push(m) - 1}]]`);
+  return { key, tokens };
+}
+const unprotect = (tr, tokens) => tr.replace(/\[\[(\d+)\]\]/g, (m, n) => tokens[+n] ?? m);
+const needsWords = key => /\p{L}/u.test(key.replace(/\[\[\d+\]\]/g, ""));
+const markers = s => (s.match(/\[\[\d+\]\]/g) || []).sort().join();
+
+// Translate one piece of English text if we can; otherwise queue it and return it unchanged.
+function tr(text) {
+  if (lang === "en") return text;
+  const lead = text.match(/^\s*/)[0], trail = text.match(/\s*$/)[0], core = text.trim();
+  if (!core) return text;
+  const { key, tokens } = protect(core);
+  if (!needsWords(key)) return text;
+  const t = I18N.cache[key];
+  if (t != null) return lead + unprotect(t, tokens) + trail;
+  if (!I18N.failed.has(key)) { I18N.queue.add(key); scheduleTranslate(); }
+  return text;
+}
+const skipEl = el => !el || el.closest("script, style, textarea, [translate='no'], .notranslate");
+function translatePage() {
+  if (!document.body) return;
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (skipEl(n.parentElement)) continue;
+    // the page itself changed this text since we last touched it: that's the new English
+    if (!I18N.orig.has(n) || n.nodeValue !== I18N.wrote.get(n)) I18N.orig.set(n, n.nodeValue);
+    const want = tr(I18N.orig.get(n));
+    if (n.nodeValue !== want) n.nodeValue = want;
+    I18N.wrote.set(n, n.nodeValue);
+  }
+  for (const el of document.body.querySelectorAll("[placeholder], [title]")) {
+    if (skipEl(el)) continue;
+    const o = I18N.attrOrig.get(el) || {}, w = I18N.attrWrote.get(el) || {};
+    for (const a of ["placeholder", "title"]) {
+      if (!el.hasAttribute(a)) continue;
+      if (o[a] == null || el.getAttribute(a) !== w[a]) o[a] = el.getAttribute(a);
+      const want = tr(o[a]);
+      if (el.getAttribute(a) !== want) el.setAttribute(a, want);
+      w[a] = want;
+    }
+    I18N.attrOrig.set(el, o); I18N.attrWrote.set(el, w);
+  }
+}
+function scheduleScan() { clearTimeout(I18N.scanTimer); I18N.scanTimer = setTimeout(translatePage, 30); }
+function scheduleTranslate() { clearTimeout(I18N.timer); I18N.timer = setTimeout(runTranslate, 250); }
+function showLangStatus() {
+  $("langMsg").textContent = lang === "en" ? "" : !transModel ? "⚠️ translation unavailable" : (I18N.busy || I18N.queue.size) ? "🌐 translating…" : "";
+}
+async function runTranslate() {
+  showLangStatus();
+  if (I18N.busy || !I18N.queue.size || lang === "en") return;
+  if (!transModel) { I18N.queue.clear(); return showLangStatus(); }
+  I18N.busy = true; showLangStatus();
+  const forLang = lang, info = langInfo(lang);
+  const batch = [...I18N.queue].slice(0, 60);
+  batch.forEach(k => I18N.queue.delete(k));
+  try {
+    const prompt = `Translate these user-interface texts from an English website into ${info.english} (${info.native}).
+The website is a sign-up page for "KvK" (Kingdom vs Kingdom), an event in the mobile strategy game Kingshot, where players sign up for time slots and share their speedups (time-skip items), True Gold and True Gold Dust (game resources).
+Rules: keep every [[0]], [[1]]... marker exactly as written (they stand for names and numbers); keep emojis, "KvK", "UTC" and "ID"; translate naturally and briefly, as a game website would; translate game terms the way the ${info.english} version of the game would if you know it.
+Return JSON {"t": [...]} with exactly ${batch.length} strings, in the same order.
+Texts:
+${JSON.stringify(batch)}`;
+    let out;
+    for (let attempt = 1; ; attempt++) {
+      try { out = JSON.parse((await transModel.generateContent(prompt)).response.text()).t; break; }
+      catch (err) { if (attempt >= 3) throw err; await new Promise(r => setTimeout(r, 1500 * attempt)); }
+    }
+    if (forLang === lang) {
+      batch.forEach((k, i) => {
+        const t = out?.[i];
+        if (typeof t === "string" && t.trim() && markers(t) === markers(k)) I18N.cache[k] = t; else I18N.failed.add(k);
+      });
+      saveCache();
+    }
+  } catch (err) {
+    console.warn("Translation failed:", err);
+    if (forLang === lang) batch.forEach(k => I18N.failed.add(k));
+  } finally {
+    I18N.busy = false;
+    if (forLang === lang) translatePage();
+    showLangStatus();
+    if (I18N.queue.size) scheduleTranslate();
+  }
+}
+function setLang(code) {
+  lang = code;
+  localStorage.setItem("kvk-lang", code);
+  const info = langInfo(code);
+  document.documentElement.lang = info.html;
+  document.documentElement.dir = RTL.has(code.split("-")[0]) ? "rtl" : "ltr";
+  I18N.queue.clear(); loadCache(); refreshProtect();
+  renderLangMenu();
+  translatePage(); showLangStatus();
+  // parts of the page that show language-dependent extras (like the mood's English title)
+  try { showSignupMood(); showEditMood(); } catch {}
+}
+function renderLangMenu() {
+  const other = lang.startsWith("other:") ? `<option value="${esc(lang)}" selected>${esc(lang.slice(6))}</option>` : "";
+  $("langSel").innerHTML = LANGS.map(([c, n, e]) => `<option value="${c}" ${c === lang ? "selected" : ""}>${esc(n)}${n !== e ? ` · ${esc(e)}` : ""}</option>`).join("")
+    + other + `<option value="__other">🌐 Other language…</option>`;
+}
+$("langSel").addEventListener("change", e => {
+  let v = e.target.value;
+  if (v === "__other") {
+    const name = (prompt("Type the language you want (in English or in your language), e.g. Tagalog, Cebuano, Bambara:") || "").trim().slice(0, 40);
+    if (!name) return renderLangMenu();
+    v = "other:" + name;
+  }
+  setLang(v);
+});
+new MutationObserver(scheduleScan).observe(document.body, { childList: true, subtree: true, characterData: true });
+// pop-up messages (confirm / alert / prompt) are translated too, once their text has been translated
+for (const k of ["alert", "confirm", "prompt"]) { const orig = window[k].bind(window); window[k] = (msg, ...rest) => orig(typeof msg === "string" ? tr(msg) : msg, ...rest); }
 // ---------- settings ----------
 onSnapshot(doc(db, "settings", "kvk"), snap => {
   settings = { title: "KvK", date: "", open: false, days: [], metrics: {}, ...(snap.data() || {}) };
@@ -857,9 +1076,10 @@ $("profileInput").addEventListener("change", onProofChange);
 
 // ---------- AI auto-fill from screenshots ----------
 const AI_PROMPT = `You read screenshots from the mobile strategy game Kingshot to fill in a KvK event sign-up form.
+The game can be set to ANY language (English, Chinese, Japanese, Korean, Arabic, Russian, Spanish, Portuguese, German, French, Turkish, Vietnamese, Thai, Indonesian, and more). Read the screenshot in whatever language it is in.
 Only report values you can clearly see in this image. Leave out any field that is not visible. Never guess or invent numbers.
-- Profile screen: governorName (exact in-game name), playerId (the governor ID, digits only), allianceTag (the short alliance tag, without brackets), power (full integer, e.g. 45.2M = 45200000). The profile also shows the player's mood status: a small emoji picture next to a mood title (one or two words, e.g. "Relaxed" or "On Vacation"). Report mood: the title words copied exactly, and moodIcon: which of these emoji pictures is shown (use "other" if it is none of them): ${Object.entries(MOOD_ICONS).map(([k, v]) => `${k} = ${v}`).join("; ")}. Leave both out if no mood is visible.
-- Speedups overview screen (titled like "Overview: Resources & Speedups", Speedups tab): it lists each speedup type with its total time. Add one speedupRows entry for EVERY row: name copied exactly as written (e.g. "Soldier Training Speedup") and amount copied exactly as written (e.g. "11 day(s)17 hr(s)53 min(s)"). Do not convert or add anything up.
+- Profile screen: governorName (exact in-game name), playerId (the governor ID, digits only), allianceTag (the short alliance tag, without brackets), power (full integer, e.g. 45.2M = 45200000). The profile also shows the player's mood status: a small emoji picture next to a mood title (one or two words, e.g. "Relaxed" or "On Vacation"). Report mood: the title words copied exactly (in whatever language), moodTitle: which of these English titles it means (translate if needed, "other" if none): ${ALL_MOOD_TITLES.join(", ")}, and moodIcon: which of these emoji pictures is shown (use "other" if it is none of them): ${Object.entries(MOOD_ICONS).map(([k, v]) => `${k} = ${v}`).join("; ")}. Leave both out if no mood is visible.
+- Speedups overview screen (titled like "Overview: Resources & Speedups", Speedups tab): it lists each speedup type with its total time. Add one speedupRows entry for EVERY row: name copied exactly as written (e.g. "Soldier Training Speedup"), amount copied exactly as written (e.g. "11 day(s)17 hr(s)53 min(s)"), category (general, troop = soldier training, construction, research, master = learning, healing, or other; decide from the meaning even if the text is not English), and the amount split into whole numbers: days, hours and minutes (use 0 for a part that is not shown). Do not add rows together.
 - Backpack Speedups tab with individual speedup item icons: add one speedupItems entry for EVERY speedup item, with its category, the duration of ONE item in minutes (1 hour = 60, 1 day = 1440) and the quantity owned (the number in the item's bottom-right corner). Categories: general, troop (soldier training), construction, research, master (learning).
 - Backpack Resources tab: items are icons with no text labels. The quantity owned is the number in the bottom-right corner (the small number at the top is the item's size, not the quantity). True Gold is the shiny gold ore / nugget icon and True Gold Dust is the pile of golden sand; report their quantities as trueGold and trueGoldDust. Also report them if they appear with text labels anywhere else.`;
 const aiResults = [null, null, null];
@@ -889,9 +1109,10 @@ async function readImage(file, label, stale = () => false, model = aiModel, prom
   }
 }
 // Focused read of a profile screenshot: just the player ID and the mood (emoji + title).
-const MOOD_PROMPT = () => `This is a screenshot of a player's profile in the mobile game Kingshot. Look carefully and report only:
+const MOOD_PROMPT = () => `This is a screenshot of a player's profile in the mobile game Kingshot. The game may be in any language. Look carefully and report only:
 - playerId: the governor/player ID number shown on the profile (digits only).
-- mood: the player's mood status title, copied exactly. The mood is shown as a small emoji picture next to one or two words. Possible titles: ${MOODS.join(", ")}.
+- mood: the player's mood status title, copied exactly as shown (it may be in any language). The mood is shown as a small emoji picture next to one or two words.
+- moodTitle: which of these English mood titles that is (translate it if the game is in another language; "other" if none): ${ALL_MOOD_TITLES.join(", ")}.
 - moodIcon: which emoji picture is shown next to the mood title. Compare carefully; several look similar (e.g. "rose" stands upright, "wilted-rose" droops; "hearts" is a smiling face with hearts, "bandage-heart" is a red heart). Options: ${Object.entries(MOOD_ICONS).map(([k, v]) => `${k} = ${v}`).join("; ")}. Use "other" if it is none of them.
 Leave a field out if you cannot see it. Do not guess.`;
 const readMood = file => readImage(file, "Profile screenshot (mood check)", () => false, moodModel || aiModel, moodModel ? MOOD_PROMPT() : AI_PROMPT);
@@ -899,18 +1120,16 @@ const readMood = file => readImage(file, "Profile screenshot (mood check)", () =
 // ---------- account check: in-game mood ----------
 // Only the account owner can change their mood, so a profile screenshot showing a mood the site
 // picked at random shows the account is theirs.
-// Titles that scroll on the profile (Exhausted, Exercising, On Vacation, Playing Game, Depressed) are left out:
-// they are hard to catch in a screenshot.
-const MOODS = ["Resting", "Away", "Busy", "Sleeping", "Sunshine", "Inspired", "Bored", "Healing",
-  "Wow", "Persistent", "Sad", "Delighted", "Energized", "Leader", "Relaxed"];
 const ICON_KEYS = Object.keys(MOOD_ICONS);
-const moodHtml = m => `<img src="moods/${m.icon}.png" alt="${esc(MOOD_ICONS[m.icon])}" title="${esc(MOOD_ICONS[m.icon])}" style="width:34px;height:34px;vertical-align:middle;border-radius:8px;background:#e9dcc3"> + <b>"${esc(m.title)}"</b>`;
+const moodHtml = m => `<img src="moods/${m.icon}.png" alt="${esc(MOOD_ICONS[m.icon])}" title="${esc(MOOD_ICONS[m.icon])}" style="width:34px;height:34px;vertical-align:middle;border-radius:8px;background:#e9dcc3"> + <b>"${esc(m.title)}"</b>${lang !== "en" ? ` <span translate="no" class="tz">(English: ${esc(m.title)})</span>` : ""}`;
 const moodText = m => `${MOOD_ICONS[m.icon]} + "${m.title}"`;
 const moodKey = s => String(s || "").toLowerCase().replace(/[^a-z]/g, "");
 // forgiving: "Mood: Relaxed" or "Relaxed ✓" still counts as "Relaxed"
 const titleMatches = (seen, wanted) => !!seen && moodKey(seen).includes(moodKey(wanted.title));
+// the mood title as an English title: the AI's translation if the game is in another language
+const seenTitle = read => read?.moodTitle && read.moodTitle !== "other" ? read.moodTitle : read?.mood;
 const iconMatches = (seen, wanted) => seen === wanted.icon;
-const moodMatches = (read, wanted) => titleMatches(read?.mood, wanted) && iconMatches(read?.moodIcon, wanted);
+const moodMatches = (read, wanted) => (titleMatches(seenTitle(read), wanted) || titleMatches(read?.mood, wanted)) && iconMatches(read?.moodIcon, wanted);
 const digits = s => String(s || "").replace(/\D/g, "");
 // Check an AI reading of a profile screenshot; returns an error message, or "" if it passes.
 function moodProblem(read, pid, where) {
@@ -920,7 +1139,7 @@ function moodProblem(read, pid, where) {
   if (digits(read.playerId) !== pid) return `The profile screenshot${where} shows player ID ${digits(read.playerId)}, not ${pid}.`;
   if (moodOk(read, pid)) return "";
   if (!read.mood && !read.moodIcon) return `Couldn't see a mood on your profile screenshot${where}. Set your mood to ${moodText(wanted)} in-game, then take a new screenshot.`;
-  if (!titleMatches(read.mood, wanted)) return `Your profile screenshot${where} shows the mood title "${read.mood || "?"}", but your mood to set is "${wanted.title}". Set it in-game, then take a new screenshot.`;
+  if (!titleMatches(seenTitle(read), wanted) && !titleMatches(read.mood, wanted)) return `Your profile screenshot${where} shows the mood title "${read.mood || "?"}", but your mood to set is "${wanted.title}". Set it in-game, then take a new screenshot.`;
   return `The mood title is right, but the emoji on your profile screenshot${where} doesn't look like the ${MOOD_ICONS[wanted.icon]}. Pick that emoji in-game, then take a new screenshot.`;
 }
 // The mood a player has to show is fixed by their player ID and the current 6-hour block, so reloading
@@ -986,7 +1205,7 @@ async function readProof(i, file) {
       readImage(file, PROOF_SLOTS[i].replace(" *", ""), () => run !== aiRuns[i]),
       i === 2 && moodModel ? readMood(file).catch(() => null) : null,
     ]);
-    if (mood) for (const k of ["playerId", "mood", "moodIcon"]) if (mood[k]) out[k] = mood[k];
+    if (mood) for (const k of ["playerId", "mood", "moodIcon", "moodTitle"]) if (mood[k]) out[k] = mood[k];
     if (run === aiRuns[i]) aiResults[i] = out;
   } catch (err) {
     console.warn("Screenshot read failed:", err);
@@ -998,6 +1217,7 @@ async function readProof(i, file) {
 }
 
 // Kingshot speedup names -> form categories (healing speedups aren't used in KvK, so they're skipped)
+const SPEED_KEYS = new Set(["general", "troop", "construction", "research", "master"]);
 function speedCategory(name) {
   const s = String(name || "").toLowerCase();
   if (s.includes("heal")) return null;
@@ -1038,7 +1258,10 @@ function applyAi() {
     const items = {}, totals = {};
     for (const it of r.speedupItems || []) if (it.minutesEach > 0 && it.count > 0) items[it.category] = (items[it.category] || 0) + it.minutesEach * it.count;
     for (const row of r.speedupRows || []) {
-      const k = speedCategory(row.name), m = parseGameDur(row.amount);
+      const k = speedCategory(row.name) || (SPEED_KEYS.has(row.category) ? row.category : null);
+      // English amounts ("11 day(s)17 hr(s)") are parsed here; other languages use the AI's days/hours/minutes
+      const split = (row.days || 0) * 1440 + (row.hours || 0) * 60 + (row.minutes || 0);
+      const m = /day|hr|hour|min/i.test(row.amount || "") ? (parseGameDur(row.amount) || split) : (split || parseGameDur(row.amount));
       if (k && m > 0) totals[k] = Math.max(totals[k] || 0, m);
     }
     for (const k of new Set([...Object.keys(items), ...Object.keys(totals)])) speed[k] = Math.max(speed[k] || 0, items[k] ?? totals[k]);
@@ -1186,6 +1409,7 @@ $("signupForm").addEventListener("submit", async e => {
 onSnapshot(collection(db, "signups"), snap => {
   signups = Object.fromEntries(snap.docs.map(d => [d.id, d.data()]));
   signupsReady = !snap.metadata.fromCache;
+  refreshProtect(); // keep player names untranslated
   renderRoster(); renderSchedule();
 }, err => { $("roster").innerHTML = `<tr><td class="empty">Couldn't load roster: ${esc(err.message)}</td></tr>`; });
 
@@ -1647,6 +1871,8 @@ $("admCsv").addEventListener("click", () => {
   a.download = `kvk-signups-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click(); URL.revokeObjectURL(a.href);
 });
+// start in the saved (or browser) language, now that everything on the page exists
+setLang(lang);
 </script>
 </body>
 </html>

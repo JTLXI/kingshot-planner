@@ -60,6 +60,10 @@
   .slot.on small { color: #4a3510; }
   .slot.flex { background: rgba(90,160,255,.18); border: 1px dashed #7fb2ff; }
   .slot.flex small { color: #b9d4ff; }
+  .slot { position: relative; }
+  .slot .cnt { position: absolute; top: 2px; right: 3px; font-size: 9px; font-style: normal; color: var(--muted); }
+  .slot.taken { opacity: .6; }
+  .rivals { margin-top: 10px; } .rivals summary { cursor: pointer; color: var(--text); padding: 6px 0; }
   .modebtn.active { background: var(--gold); color: #2b1b05; border-color: #fbe39a; }
   .modebtn.flexmode.active { background: #7fb2ff; color: #0b1b33; border-color: #b9d4ff; }
   .proofs { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
@@ -208,7 +212,7 @@
 
         <div class="card">
           <div class="grid"><div style="grid-column:1/-1"><label>Notes for admins (optional)</label><input name="notes" maxlength="200"></div></div>
-          <p class="hint" style="margin:12px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2)">⚠️ <b>Sign-ups are not guaranteed.</b> Your sign-up may be declined if other players have more speedups and resources for the day you requested.</p>
+          <p class="hint" style="margin:12px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2)">⚠️ <b>Sign-ups are not guaranteed.</b> Your sign-up may be declined if other players have more speedups and resources for the day you requested. Your speedup, True Gold and Dust totals are visible to other players, so everyone can see the rankings when picking times.</p>
           <div class="row"><button class="btn primary" type="submit" id="btnSignup">⚔️ Submit sign-up</button></div>
           <div class="msg" id="signupMsg"></div>
           <p class="hint" style="margin:8px 0 0">One sign-up per player ID. To change something after submitting, ask an admin.</p>
@@ -492,17 +496,23 @@ const flexFor = (pid, day) => cleanSlots(signups[pid]?.flexByDay?.[day]).filter(
 // main times first, then flexible ones
 const allTimesFor = (pid, day) => [...slotsFor(pid, day), ...flexFor(pid, day)];
 const timesText = (pid, day, sep = ", ") => (slotsFor(pid, day).map(slotUtc).join(sep) || "—") + (flexFor(pid, day).length ? ` (flexible: ${flexFor(pid, day).map(slotUtc).join(sep)})` : "");
-const score = (pid, metric) => {
-  const sp = details[pid]?.speedups || {};
-  return metric === "general" ? (sp.general || 0) : (sp[metric] || 0) + (sp.general || 0);
-};
+// A player's totals: admins read the private copy; everyone else the public copy saved with the sign-up.
+const statsOf = pid => details[pid] || signups[pid]?.stats || null;
+const speedScore = (sp, metric) => { sp = sp || {}; return metric === "general" ? (sp.general || 0) : (sp[metric] || 0) + (sp.general || 0); };
+const score = (pid, metric) => speedScore(statsOf(pid)?.speedups, metric);
+const hasStats = pid => !!statsOf(pid);
 // Rank score 0-100 for every player on a day: speedups, True Gold and Dust, each compared with the best
 // player signed up for that day, mixed using that day's weights. Higher = better seated.
-function dayRanking(dayName) {
+// me (optional): totals for the person picking times, added as "__me"; skip: a player ID to leave out.
+function dayRanking(dayName, me = null, skip = null) {
   const d = days().find(x => x.name === dayName) || { metric: "general", weights: DEFAULT_WEIGHTS };
   const w = d.weights, total = (+w.speed || 0) + (+w.tg || 0) + (+w.dust || 0) || 1;
-  const pool = Object.keys(signups).filter(p => signups[p].days?.includes(dayName) && !["declined", "withdrawn"].includes(signups[p].status));
-  const val = p => ({ s: score(p, d.metric), t: details[p]?.truegold || 0, u: details[p]?.dust || 0 });
+  const pool = Object.keys(signups).filter(p => p !== skip && signups[p].days?.includes(dayName) && !["declined", "withdrawn"].includes(signups[p].status));
+  if (me) pool.push("__me");
+  const val = p => {
+    const st = p === "__me" ? me : statsOf(p);
+    return { s: speedScore(st?.speedups, d.metric), t: st?.truegold || 0, u: st?.dust || 0 };
+  };
   const best = { s: 0, t: 0, u: 0 };
   for (const p of pool) { const v = val(p); best.s = Math.max(best.s, v.s); best.t = Math.max(best.t, v.t); best.u = Math.max(best.u, v.u); }
   const share = (x, m) => (m > 0 ? x / m : 0);
@@ -515,7 +525,7 @@ function dayRanking(dayName) {
   return out;
 }
 const byRank = rk => (a, b) => (rk.get(b) ?? -1) - (rk.get(a) ?? -1) || (signups[b]?.power || 0) - (signups[a]?.power || 0);
-const rankLabel = (rk, p) => `score ${rk.get(p) ?? 0} · ${fmtDur(score(p, rk.metric))} · TG ${fmtAmount(details[p]?.truegold)} · Dust ${fmtAmount(details[p]?.dust)}`;
+const rankLabel = (rk, p) => `score ${rk.get(p) ?? 0} · ${fmtDur(score(p, rk.metric))} · TG ${fmtAmount(statsOf(p)?.truegold)} · Dust ${fmtAmount(statsOf(p)?.dust)}`;
 
 // ---------- clock ----------
 const tick = () => { const n = new Date(); $("nowUtc").textContent = `${pad(n.getUTCHours())}:${pad(n.getUTCMinutes())}`; };
@@ -623,10 +633,11 @@ $("admSave").addEventListener("click", async () => {
 // Each day is its own box: tick the day and its own 48-slot time grid opens underneath.
 const MAX_TIMES = 3; // most times a player can apply for on each day
 const SLOT_BUTTONS = Array.from({ length: 48 }, (_, i) =>
-  `<button type="button" class="slot" data-slot="${i}"><b>${slotUtc(i)}</b><small>${slotLocal(i)}</small></button>`).join("");
+  `<button type="button" class="slot" data-slot="${i}"><b>${slotUtc(i)}</b><small>${slotLocal(i)}</small><i class="cnt" data-cnt hidden></i></button>`).join("");
 // A day picker: one box per day, each with its own time grid (main + flexible times).
 // Used by the sign-up form and by "Edit my sign-up".
-function makePicker(rootId, picked, flex, mode) {
+// me(): { stats, pid } for the person picking (their totals and, when editing, their own player ID)
+function makePicker(rootId, picked, flex, mode, me = () => null) {
   const root = $(rootId);
   const checked = () => [...root.querySelectorAll(".daypick > label input:checked")].map(i => i.value);
   const dayOf = el => days()[+el.closest(".daypick")?.dataset.di]?.name;
@@ -644,7 +655,43 @@ function makePicker(rootId, picked, flex, mode) {
       box.querySelector("[data-count]").textContent = !on ? "tap to pick times"
         : `${set.size} of ${MAX_TIMES} main times${fx.size ? ` · ${fx.size} flexible` : ""}`;
       box.querySelector("[data-full]").hidden = m !== "main" || set.size < MAX_TIMES;
+      if (on) showRivals(box, day, set, fx);
     });
+  }
+  // For each time: who else asked for it (best first), whether it's already given out, and where you'd rank.
+  function showRivals(box, day, set, fx) {
+    const who = me() || {}, myStats = who.stats, skip = who.pid || null;
+    const rk = dayRanking(day, myStats, skip);
+    const given = schedules[day] || {};
+    const rivalsAt = i => Object.keys(signups)
+      .filter(p => p !== skip && isActive(p) && signups[p].days?.includes(day) && allTimesFor(p, day).includes(i))
+      .sort(byRank(rk));
+    const rows = [];
+    box.querySelectorAll(".slot").forEach(b => {
+      const i = +b.dataset.slot, rivals = rivalsAt(i), owner = given["s" + i];
+      const taken = owner && owner !== skip && signups[owner] && !isWithdrawn(owner);
+      const cnt = b.querySelector("[data-cnt]");
+      cnt.hidden = !rivals.length && !taken;
+      cnt.textContent = taken ? "🔒" : `👥${rivals.length}`;
+      b.classList.toggle("taken", !!taken);
+      b.title = taken ? `Already given to ${signups[owner].name}` : rivals.length ? `${rivals.length} other player(s) asked for this time` : "Nobody else has asked for this time yet";
+      if (!rivals.length && !taken) return;
+      const mine = set.has(i) || fx.has(i);
+      let you = "";
+      if (myStats) {
+        const myScore = rk.get("__me") ?? 0, place = rivals.filter(p => (rk.get(p) ?? 0) > myScore).length + 1;
+        you = `<span class="pill${place === 1 ? " confirmed" : ""}">You: #${place} of ${rivals.length + 1} · score ${myScore}</span>`;
+      }
+      rows.push(`<tr${mine ? ` style="background:rgba(244,196,48,.08)"` : ""}><td><b>${slotUtc(i)}</b><br><span class="tz">${slotLocal(i)}</span></td>
+        <td style="white-space:normal">${taken ? `<span class="pill">🔒 given to ${esc(signups[owner].name)}</span> ` : ""}${rivals.map((p, n) =>
+          `<span class="pill" style="margin:2px${flexFor(p, day).includes(i) ? ";border:1px dashed #7fb2ff" : ""}">#${n + 1} ${esc(signups[p].name)}${signups[p].alliance ? ` [${esc(signups[p].alliance)}]` : ""}${hasStats(p) ? ` · ${rk.get(p) ?? 0}` : " · ?"}${flexFor(p, day).includes(i) ? " · flexible" : ""}</span>`).join("")}</td>
+        <td>${you}</td></tr>`);
+    });
+    const el = box.querySelector("[data-rivals]");
+    el.innerHTML = rows.length
+      ? `<p class="hint" style="margin:6px 0">Score = speedups for this day + True Gold + Dust compared with the strongest player (100 = strongest). Higher scores usually get the time.${myStats ? "" : " Fill in your speedups (step 4) to see where you'd rank."} 🔒 = already given out.</p>
+         <div class="scroll"><table><thead><tr><th>Time (UTC)</th><th>Players who asked (best first)</th><th>You</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`
+      : `<p class="hint" style="margin:6px 0">Nobody else has asked for a time on this day yet.</p>`;
   }
   function render(openDays) {
     const ds = days(), open = new Set(openDays || checked());
@@ -660,6 +707,7 @@ function makePicker(rootId, picked, flex, mode) {
         <span class="tz" data-full hidden>That's ${MAX_TIMES} main times. Tap one to remove it, or switch to Flexible extras to add more.</span>
       </div>
       <div class="slots">${SLOT_BUTTONS}</div>
+      <details class="rivals" open><summary>👥 Who else wants these times, and how you rank</summary><div data-rivals></div></details>
     </div></div>`).join("") || `<p class="hint">No days set up yet.</p>`;
     sync();
   }
@@ -701,12 +749,22 @@ function makePicker(rootId, picked, flex, mode) {
   const reset = () => { picked.clear(); flex.clear(); mode.clear(); render([]); };
   return { render, sync, checked, collect, reset };
 }
-signupPicker = makePicker("dayTimes", pickedSlots, flexSlots, pickMode);
+// The sign-up form's own totals (typed or filled in by the AI), for "where would I rank".
+function formStats() {
+  const form = $("signupForm"); if (!form) return null;
+  const speedups = {};
+  for (const inp of form.querySelectorAll("[data-dur]")) { const v = parseDur(inp.value); speedups[inp.dataset.dur] = Number.isFinite(v) ? v : 0; }
+  const truegold = parseAmount(form.elements.truegold?.value) || 0, dust = parseAmount(form.elements.dust?.value) || 0;
+  return Object.values(speedups).some(v => v > 0) || truegold || dust ? { speedups, truegold, dust } : null;
+}
+signupPicker = makePicker("dayTimes", pickedSlots, flexSlots, pickMode, () => ({ stats: formStats() }));
+// re-rank as the player fills in their speedups and True Gold
+$("signupForm").addEventListener("input", e => { if (e.target.matches("[data-dur], [name=truegold], [name=dust]")) signupPicker.sync(); });
 function checkedDays() { return signupPicker ? signupPicker.checked() : []; }
 function renderDayChecks() { signupPicker?.render(); renderEdit(); }
 
 // ---------- change my times / opt out (unlocked by showing a random mood on your profile) ----------
-editPicker = makePicker("editTimes", editPicked, editFlex, editMode);
+editPicker = makePicker("editTimes", editPicked, editFlex, editMode, () => editPid ? { stats: statsOf(editPid), pid: editPid } : null);
 let editPid = null;    // the player ID unlocked for editing on this page (until "Done" or reload)
 let editLoaded = null; // which player's saved picks are loaded into the edit picker
 const isWithdrawn = pid => signups[pid]?.status === "withdrawn";
@@ -965,7 +1023,7 @@ const durText = min => {
 };
 // Merge what the AI read from all screenshots, and fill only boxes the player hasn't typed in themselves.
 function applyAi() {
-  setTimeout(showSignupMood); // after the form has been filled in
+  setTimeout(() => { showSignupMood(); signupPicker?.sync(); }); // after the form has been filled in
   const form = $("signupForm");
   const firstOf = (key, order, ok) => { for (const i of order) { const v = aiResults[i]?.[key]; if (v != null && ok(v)) return v; } };
   const name = firstOf("governorName", [2, 0, 1], v => String(v).trim().length > 0);
@@ -1082,7 +1140,7 @@ $("signupForm").addEventListener("submit", async e => {
     for (let i = 0; i < 3; i++) if (proofFiles[i]) images.push({ i, label: PROOF_SLOTS[i].replace(" *", ""), data: await compressImage(proofFiles[i]) });
 
     flash("signupMsg", "Submitting…", true);
-    const save = async (perDay, withDiscord, withFlex) => {
+    const save = async (perDay, withDiscord, withFlex, withStats) => {
       const batch = writeBatch(db);
       batch.set(doc(db, "signups", playerId), {
         name: String(f.get("name")).trim().slice(0, 30), playerId,
@@ -1090,6 +1148,8 @@ $("signupForm").addEventListener("submit", async e => {
         days: chosenDays, status: "pending", proofs: images.length, createdAt: serverTimestamp(),
         ...(perDay ? { slotsByDay } : {}),
         ...(withFlex && Object.keys(flexByDay).length ? { flexByDay } : {}),
+        // public copy of the totals, so every player can see the rankings (must match the private copy)
+        ...(withStats ? { stats: { speedups, truegold, dust } } : {}),
       });
       batch.set(doc(db, "details", playerId), {
         speedups, truegold, dust, slots: allSlots,
@@ -1099,7 +1159,7 @@ $("signupForm").addEventListener("submit", async e => {
       await batch.commit();
     };
     // try the newest format first, then older ones, so a sign-up never fails just because rules are behind
-    const attempts = [[true, true, true], [true, true, false], [true, false, false], [false, false, false]];
+    const attempts = [[true, true, true, true], [true, true, true, false], [true, true, false, false], [true, false, false, false], [false, false, false, false]];
     for (let a = 0; ; a++) {
       try { await save(...attempts[a]); break; }
       catch (err) { if (err?.code !== "permission-denied" || a === attempts.length - 1) throw err; }
@@ -1291,10 +1351,26 @@ function freeWithdrawnSpots() {
       .catch(() => {}).finally(() => gone.forEach(([k]) => cleaning.delete(day + k)));
   }
 }
+// Older sign-ups only have their totals in the admin-only copy; publish them so players can see rankings.
+const publishing = new Set();
+// compare two values ignoring the order of keys
+const canon = v => v && typeof v === "object" ? `{${Object.keys(v).sort().map(k => `${k}:${canon(v[k])}`).join(",")}}` : JSON.stringify(v ?? null);
+const sameJson = (a, b) => canon(a) === canon(b);
+function publishStats() {
+  if (!isAdmin || !signupsReady) return;
+  for (const [pid, d] of Object.entries(details)) {
+    const s = signups[pid]; if (!s || publishing.has(pid)) continue;
+    const stats = { speedups: d.speedups || {}, truegold: d.truegold || 0, dust: d.dust || 0 };
+    if (sameJson(s.stats, stats)) continue;
+    publishing.add(pid);
+    updateDoc(doc(db, "signups", pid), { stats }).catch(() => {}).finally(() => publishing.delete(pid));
+  }
+}
 function renderRoster() {
   renderApproved();
   if (!isAdmin) return;
   freeWithdrawnSpots();
+  publishStats();
   renderAdminDays();
   const everyone = Object.keys(signups);
   const n = f => everyone.filter(f).length;
@@ -1411,6 +1487,7 @@ $("proofModal").addEventListener("click", e => { if (e.target.id === "proofModal
 
 // ---------- check my sign-up (public) ----------
 function renderCheck() {
+  signupPicker?.sync(); editPicker?.sync(); // who-wants-which-time lists
   renderEdit(false);
   const q = $("checkQuery").value.trim().toLowerCase();
   if (!q) { $("checkResult").innerHTML = ""; return; }

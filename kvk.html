@@ -211,8 +211,9 @@
     <section class="tab" id="tab-admin">
       <div class="card admin-only">
         <h3>Manage sign-ups</h3>
-        <p class="hint">Check each player's screenshots, then <b>Approve</b> or <b>Decline</b> them. <b>Remove</b> deletes a sign-up completely. Only approved players show on the Approved tab and can be scheduled.</p>
+        <p class="hint">Check each player's screenshots, then <b>Approve</b> or <b>Decline</b> them. <b>Remove</b> deletes a sign-up completely. Only approved players show on the Approved tab and can be scheduled. Approving also puts the player on the schedule at the first of their picked times that is still free.</p>
         <div class="stats" id="rosterStats"></div>
+        <div class="msg" id="rosterMsg" style="margin:0 0 10px"></div>
         <div class="row" style="margin:0 0 12px">
           <label style="margin:0">Show</label>
           <select id="rosterFilter" style="width:auto">
@@ -895,7 +896,22 @@ $("roster").addEventListener("click", async e => {
   if (btn.matches("[data-proof]")) return openProof(pid);
   try {
     if (btn.matches("[data-approve]")) {
-      await setDoc(doc(db, "signups", pid), { status: "approved" }, { merge: true });
+      // Approve, and put them on each day's schedule at the first of their picked times that's still free.
+      const b = writeBatch(db);
+      b.set(doc(db, "signups", pid), { status: "approved" }, { merge: true });
+      const notes = [];
+      for (const day of signups[pid].days || []) {
+        if (!days().some(d => d.name === day)) continue;
+        const taken = schedules[day] || {};
+        const already = Object.entries(taken).find(([, v]) => v === pid);
+        if (already) { notes.push(`${day}: already at ${slotUtc(+already[0].slice(1))}`); continue; }
+        const free = slotsFor(pid, day).find(i => !taken["s" + i]);
+        if (free == null) { notes.push(`${day}: ⚠️ all their picked times are taken, so assign them by hand on the Schedule tab`); continue; }
+        b.set(doc(db, "schedule", docId(day)), { day, slots: { ["s" + free]: pid } }, { merge: true });
+        notes.push(`${day}: ${slotUtc(free)} UTC`);
+      }
+      await b.commit();
+      flash("rosterMsg", `✓ ${name} approved and scheduled. ${notes.join(" · ")}`, !notes.some(n => n.includes("⚠️")));
     } else if (btn.matches("[data-decline]")) {
       if (!confirm(`Decline ${name}? They'll be taken off the schedule and won't show on the Approved tab.`)) return;
       const b = writeBatch(db);

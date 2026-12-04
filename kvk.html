@@ -1321,12 +1321,28 @@ function checkFlexible(pid, day, i) {
   });
 }
 
+// Fail-safe: before changing who has a time, warn if it moves a player off a time they already have,
+// or takes a time away from the player who has it. Returns true to go ahead.
+function confirmTimeChange(day, i, pid) {
+  const slots = schedules[day] || {}, name = p => signups[p]?.name || p;
+  const holder = slots["s" + i], current = holder && signups[holder] && !isWithdrawn(holder) ? holder : null;
+  if ((pid || null) === current) return true;
+  const notes = [];
+  if (pid) {
+    const had = Object.entries(slots).find(([k, v]) => v === pid && k !== "s" + i);
+    if (had) notes.push(`• ${name(pid)} is already assigned ${slotUtc(+had[0].slice(1))} UTC on ${day}. They'll be moved to ${slotUtc(i)} UTC.`);
+  }
+  if (current) notes.push(`• ${slotUtc(i)} UTC on ${day} is currently given to ${name(current)}. ${pid ? "They'll be replaced" : "It will be taken away from them"} and they'll have no time on ${day}.`);
+  return !notes.length || confirm(`Heads up before you change this time:\n\n${notes.join("\n")}\n\nGo ahead?`);
+}
+
 $("admDays").addEventListener("change", async e => {
   const sel = e.target.closest("select[data-slot]"); if (!sel || !isAdmin) return;
   const day = days()[+sel.dataset.di]?.name, pid = sel.value;
   if (!day) return;
   const i = await checkFlexible(pid, day, +sel.dataset.slot);
   if (i == null) return renderAdminDays();
+  if (!confirmTimeChange(day, i, pid)) return renderAdminDays();
   if (pid && !isApproved(pid) && !confirm(`${signups[pid].name} is still waiting for review. Approve them and give them ${slotUtc(i)} UTC on ${day}?`)) return renderAdminDays();
   const update = { ["s" + i]: pid || deleteField() };
   if (pid) for (const [k, v] of Object.entries(schedules[day] || {})) if (v === pid && k !== "s" + i) update[k] = deleteField();
@@ -1583,6 +1599,7 @@ $("schedBody").addEventListener("change", async e => {
   const pid = e.target.value;
   const i = await checkFlexible(pid, currentDay, +e.target.dataset.assign);
   if (i == null) return renderSchedule();
+  if (!confirmTimeChange(currentDay, i, pid)) return renderSchedule();
   const update = { ["s" + i]: pid || deleteField() };
   if (pid) for (const [k, v] of Object.entries(schedules[currentDay] || {})) if (v === pid && k !== "s" + i) update[k] = deleteField();
   try { await setDoc(doc(db, "schedule", docId(currentDay)), { day: currentDay, slots: update }, { merge: true }); }

@@ -842,8 +842,10 @@ const readMood = file => readImage(file, "Profile screenshot (mood check)", () =
 // ---------- account check: in-game mood ----------
 // Only the account owner can change their mood, so a profile screenshot showing a mood the site
 // picked at random shows the account is theirs.
-const MOODS = ["Resting", "Away", "Busy", "Sleeping", "Sunshine", "Exhausted", "Inspired", "Bored", "Depressed", "Healing",
-  "Wow", "Persistent", "Sad", "Delighted", "Energized", "Leader", "Relaxed", "On Vacation", "Exercising", "Playing Game"];
+// Titles that scroll on the profile (Exhausted, Exercising, On Vacation, Playing Game, Depressed) are left out:
+// they are hard to catch in a screenshot.
+const MOODS = ["Resting", "Away", "Busy", "Sleeping", "Sunshine", "Inspired", "Bored", "Healing",
+  "Wow", "Persistent", "Sad", "Delighted", "Energized", "Leader", "Relaxed"];
 const ICON_KEYS = Object.keys(MOOD_ICONS);
 const moodHtml = m => `<img src="moods/${m.icon}.png" alt="${esc(MOOD_ICONS[m.icon])}" title="${esc(MOOD_ICONS[m.icon])}" style="width:34px;height:34px;vertical-align:middle;border-radius:8px;background:#e9dcc3"> + <b>"${esc(m.title)}"</b>`;
 const moodText = m => `${MOOD_ICONS[m.icon]} + "${m.title}"`;

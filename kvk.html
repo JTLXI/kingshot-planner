@@ -126,7 +126,7 @@
         <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
         <h3>✏️ Change my times or opt out</h3>
         <form id="editLogin" autocomplete="off">
-          <p class="hint">To show it's your account: in Kingshot, set your <b>mood</b> to <b id="editMood" style="color:var(--gold)"></b> <button type="button" class="btn small" id="newEditMood">🎲 Different mood</button>: that emoji on the left wheel and that title on the right wheel. Then take a screenshot of your <b>profile</b> with that mood showing and upload it here.</p>
+          <p class="hint">To show it's your account: in Kingshot, set your <b>mood</b> to <b id="editMood" style="color:var(--gold)"></b>: that emoji on the left wheel and that title on the right wheel. Then take a screenshot of your <b>profile</b> with that mood showing and upload it here.</p>
           <div class="row" style="margin:0;flex-wrap:wrap">
             <input id="editId" placeholder="Player ID" inputmode="numeric" maxlength="15" style="max-width:200px">
             <input id="editShot" type="file" accept="image/*" style="max-width:260px">
@@ -156,7 +156,7 @@
         <div class="card">
           <div class="step"><b>1</b><h3>📸 Upload your 3 screenshots *</h3></div>
           <p class="hint">Start here. Our AI reads your screenshots and fills in your name, ID, power, speedups and True Gold for you. Just check the numbers before you submit. Screenshots are read by Google's Gemini AI and only admins can view them.</p>
-          <div class="msg ok" style="display:block;margin:0 0 12px;padding:12px 14px">🎭 <b>Prove it's your account:</b> in Kingshot, set your <b>mood</b> to <b id="signupMood" style="font-size:1.1em"></b> <button type="button" class="btn small" id="newMood">🎲 Different mood</button><br><span class="tz">In-game: tap your mood on your profile, pick this <b>emoji</b> on the left wheel and this <b>title</b> on the right wheel, then Save. Then take your <b>profile screenshot</b> with that mood showing. Only you can change your mood, so this shows the account is yours.</span></div>
+          <div class="msg ok" style="display:block;margin:0 0 12px;padding:12px 14px">🎭 <b>Prove it's your account:</b> in Kingshot, set your <b>mood</b> to <b id="signupMood" style="font-size:1.1em"></b><br><span class="row" style="margin:8px 0;display:flex"><input id="moodPid" placeholder="Your player ID" inputmode="numeric" maxlength="15" style="max-width:200px"></span><span class="tz">In-game: tap your mood on your profile, pick this <b>emoji</b> on the left wheel and this <b>title</b> on the right wheel, then Save. Then take your <b>profile screenshot</b> with that mood showing. Only you can change your mood, so this shows the account is yours.</span></div>
           <div class="proofs" id="proofInputs"></div>
           <div class="msg" id="aiMsg"></div>
           <div class="msg" id="moodMsg"></div>
@@ -683,9 +683,9 @@ function renderDayChecks() { signupPicker?.render(); renderEdit(); }
 editPicker = makePicker("editTimes", editPicked, editFlex, editMode);
 let editPid = null;    // the player ID unlocked for editing on this page (until "Done" or reload)
 let editLoaded = null; // which player's saved picks are loaded into the edit picker
-let editMood = null;   // the mood this player was asked to show
 const isWithdrawn = pid => signups[pid]?.status === "withdrawn";
-function showEditMood() { if (!editMood) editMood = randomMood(); $("editMood").innerHTML = moodHtml(editMood); }
+// the mood to show depends on the player ID typed (see moodFor)
+function showEditMood() { $("editMood").innerHTML = moodLabel($("editId").value.trim()); }
 // full=false: only refresh the heading (used when sign-ups change, so unsaved edits aren't wiped)
 function renderEdit(full = true) {
   if (!editPicker) return;
@@ -709,7 +709,7 @@ function renderEdit(full = true) {
     editPicker.render(s.days || []);
   } else if (full) editPicker.render();
 }
-$("newEditMood").addEventListener("click", () => { editMood = randomMood(editMood); showEditMood(); });
+$("editId").addEventListener("input", showEditMood);
 $("editLogin").addEventListener("submit", async e => {
   e.preventDefault(); $("editLoginMsg").textContent = "";
   const pid = $("editId").value.trim(), file = $("editShot").files[0];
@@ -720,7 +720,7 @@ $("editLogin").addEventListener("submit", async e => {
   $("editVerify").disabled = true;
   flash("editLoginMsg", "🤖 Checking your screenshot…", true);
   try {
-    const problem = moodProblem(await readImage(file, "Profile screenshot (name & picture)"), pid, editMood, "");
+    const problem = moodProblem(await readImage(file, "Profile screenshot (name & picture)"), pid, "");
     if (problem) return flash("editLoginMsg", problem, false);
     editPid = pid; $("editShot").value = ""; $("editLoginMsg").textContent = ""; $("editMsg").textContent = "";
     renderEdit();
@@ -729,7 +729,7 @@ $("editLogin").addEventListener("submit", async e => {
     flash("editLoginMsg", "Couldn't read that screenshot. Try again in a moment.", false);
   } finally { $("editVerify").disabled = false; }
 });
-$("editSignOut").addEventListener("click", () => { editPid = null; editMood = randomMood(editMood); renderEdit(); });
+$("editSignOut").addEventListener("click", () => { editPid = null; renderEdit(); });
 $("editSave").addEventListener("click", async () => {
   const pid = editPid; if (!pid || !signups[pid]) return;
   const r = editPicker.collect();
@@ -803,9 +803,6 @@ async function readImage(file, label, stale = () => false) {
 const MOODS = ["Resting", "Away", "Busy", "Sleeping", "Sunshine", "Exhausted", "Inspired", "Bored", "Depressed", "Healing",
   "Wow", "Persistent", "Sad", "Delighted", "Energized", "Leader", "Relaxed", "On Vacation", "Exercising", "Playing Game"];
 const ICON_KEYS = Object.keys(MOOD_ICONS);
-const pickOne = a => a[Math.floor(Math.random() * a.length)];
-// a random emoji + title, different from the last one
-const randomMood = (not) => { let m; do { m = { icon: pickOne(ICON_KEYS), title: pickOne(MOODS) }; } while (not && m.icon === not.icon && m.title === not.title); return m; };
 const moodHtml = m => `<img src="moods/${m.icon}.png" alt="${esc(MOOD_ICONS[m.icon])}" title="${esc(MOOD_ICONS[m.icon])}" style="width:34px;height:34px;vertical-align:middle;border-radius:8px;background:#e9dcc3"> + <b>"${esc(m.title)}"</b>`;
 const moodText = m => `${MOOD_ICONS[m.icon]} + "${m.title}"`;
 const moodKey = s => String(s || "").toLowerCase().replace(/[^a-z]/g, "");
@@ -814,24 +811,50 @@ const iconMatches = (seen, wanted) => seen === wanted.icon;
 const moodMatches = (read, wanted) => titleMatches(read?.mood, wanted) && iconMatches(read?.moodIcon, wanted);
 const digits = s => String(s || "").replace(/\D/g, "");
 // Check an AI reading of a profile screenshot; returns an error message, or "" if it passes.
-function moodProblem(read, pid, wanted, where) {
+function moodProblem(read, pid, where) {
+  const wanted = moodFor(pid);
   if (!read) return `Couldn't read your profile screenshot${where}. Try a clearer screenshot of your profile.`;
-  if (!digits(read.playerId)) return `Couldn't find a player ID on your profile screenshot${where}. Make sure the screenshot shows your profile with your ID.`;
+  if (!digits(read.playerId)) return `Couldn't find your player ID on the profile screenshot${where}. Make sure the screenshot shows your profile with your ID.`;
   if (digits(read.playerId) !== pid) return `The profile screenshot${where} shows player ID ${digits(read.playerId)}, not ${pid}.`;
+  if (moodOk(read, pid)) return "";
   if (!read.mood && !read.moodIcon) return `Couldn't see a mood on your profile screenshot${where}. Set your mood to ${moodText(wanted)} in-game, then take a new screenshot.`;
-  if (!titleMatches(read.mood, wanted)) return `Your profile screenshot${where} shows the mood title "${read.mood || "?"}", but we asked for "${wanted.title}". Set it in-game, then take a new screenshot.`;
-  if (!iconMatches(read.moodIcon, wanted)) return `The mood title is right, but the emoji on your profile screenshot${where} doesn't look like the ${MOOD_ICONS[wanted.icon]}. Pick that emoji in-game, then take a new screenshot.`;
-  return "";
+  if (!titleMatches(read.mood, wanted)) return `Your profile screenshot${where} shows the mood title "${read.mood || "?"}", but your mood to set is "${wanted.title}". Set it in-game, then take a new screenshot.`;
+  return `The mood title is right, but the emoji on your profile screenshot${where} doesn't look like the ${MOOD_ICONS[wanted.icon]}. Pick that emoji in-game, then take a new screenshot.`;
 }
-let signupMood = randomMood();
+// The mood a player has to show is fixed by their player ID and the current 6-hour block, so reloading
+// the page or using another device gives the same mood (no re-rolling until it matches someone's mood).
+const MOOD_BLOCK_MS = 6 * 3600e3;
+const moodBlock = () => Math.floor(Date.now() / MOOD_BLOCK_MS);
+function hash32(s) { let h = 2166136261; for (const c of s) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function moodFor(pid, block = moodBlock()) {
+  const h = hash32(`kingshot-kvk-mood|${pid}|${block}`);
+  return { icon: ICON_KEYS[h % ICON_KEYS.length], title: MOODS[Math.floor(h / ICON_KEYS.length) % MOODS.length] };
+}
+// also accept the previous block's mood, in case a new block started while they were setting it
+const moodOk = (read, pid) => [0, 1].some(k => moodMatches(read, moodFor(pid, moodBlock() - k)));
+const nextMoodTime = () => new Date((moodBlock() + 1) * MOOD_BLOCK_MS).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const validPid = s => /^[0-9]{3,15}$/.test(s);
+function moodLabel(pid) {
+  return validPid(pid) ? `${moodHtml(moodFor(pid))} <span class="tz">(your mood until ${nextMoodTime()})</span>`
+    : `<span class="tz">type your player ID below to see the mood to set</span>`;
+}
+const formPid = () => String(document.querySelector('#signupForm [name="playerId"]')?.value || "").trim();
 function showSignupMood() {
-  $("signupMood").innerHTML = moodHtml(signupMood);
+  const pid = formPid();
+  if ($("moodPid") !== document.activeElement) $("moodPid").value = pid;
+  $("signupMood").innerHTML = moodLabel(pid);
   const r = aiResults[2];
-  if (!r || !proofFiles[2]) { $("moodMsg").textContent = ""; return; }
-  if (moodMatches(r, signupMood)) flash("moodMsg", "✅ Mood found on your profile screenshot.", true);
-  else flash("moodMsg", moodProblem(r, digits(r.playerId), signupMood, "").replace(/^Couldn.t find a player ID.*/, "Couldn't find your player ID on the profile screenshot. Make sure it shows your profile with your ID.") + " Then upload the new profile screenshot.", false);
+  if (!r || !proofFiles[2] || !validPid(pid)) { $("moodMsg").textContent = ""; return; }
+  const problem = moodProblem(r, pid, "");
+  if (!problem) flash("moodMsg", "✅ Mood and player ID found on your profile screenshot.", true);
+  else flash("moodMsg", problem + " Then upload the new profile screenshot.", false);
 }
-$("newMood").addEventListener("click", () => { signupMood = randomMood(signupMood); showSignupMood(); });
+// the player ID box in step 1 and the one in step 2 stay in sync
+$("moodPid").addEventListener("input", () => {
+  const el = document.querySelector('#signupForm [name="playerId"]'); el.value = $("moodPid").value.trim(); showSignupMood();
+});
+document.querySelector('#signupForm [name="playerId"]').addEventListener("input", showSignupMood);
+setInterval(() => { showSignupMood(); showEditMood(); }, 60000);
 showSignupMood();
 
 async function readProof(i, file) {
@@ -875,7 +898,7 @@ const durText = min => {
 };
 // Merge what the AI read from all screenshots, and fill only boxes the player hasn't typed in themselves.
 function applyAi() {
-  showSignupMood();
+  setTimeout(showSignupMood); // after the form has been filled in
   const form = $("signupForm");
   const firstOf = (key, order, ok) => { for (const i of order) { const v = aiResults[i]?.[key]; if (v != null && ok(v)) return v; } };
   const name = firstOf("governorName", [2, 0, 1], v => String(v).trim().length > 0);
@@ -920,7 +943,7 @@ function resetAi() {
   aiResults.fill(null); aiRuns.forEach((_, i) => aiRuns[i]++);
   for (const inp of aiFilled) inp.classList.remove("ai-filled");
   aiFilled.clear(); aiFailed = 0; $("aiMsg").textContent = "";
-  signupMood = randomMood(signupMood); showSignupMood();
+  showSignupMood();
 }
 
 // shrink an image to a JPEG data URL small enough for one database record
@@ -982,7 +1005,7 @@ $("signupForm").addEventListener("submit", async e => {
   // account check: the profile screenshot must show this player ID and the mood the site asked for
   if (!aiModel) return flash("signupMsg", "The screenshot checker isn't available right now, so we can't confirm it's your account. Reload the page and try again.", false);
   if (aiPending) return flash("signupMsg", "Still reading your screenshots, so give it a few seconds and try again.", false);
-  const moodErr = moodProblem(aiResults[2], playerId, signupMood, " (step 1)");
+  const moodErr = moodProblem(aiResults[2], playerId, " (step 1)");
   if (moodErr) return flash("signupMsg", moodErr, false);
 
   $("btnSignup").disabled = true;

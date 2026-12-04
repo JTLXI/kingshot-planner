@@ -1401,7 +1401,7 @@ function renderRoster() {
       `<button class="btn danger small" data-del>🗑 Remove</button>`,
     ].filter(Boolean).join(" ");
     return `<tr data-id="${esc(pid)}">
-      <td>${i + 1}</td><td><b>${esc(s.name)}</b></td><td>${esc(pid)}</td>
+      <td>${i + 1}</td><td><b>${esc(s.name)}</b></td><td style="white-space:nowrap">${esc(pid)} <button class="btn small" data-copyid title="Copy player ID">📋</button></td>
       <td>${d.discord ? esc(d.discord) : `<span class="tz">—</span>`}</td>
       <td>${esc(s.alliance) || "—"}</td><td class="num">${fmtAmount(s.power)}</td>
       <td style="white-space:normal">${(s.days || []).map(x => `<span class="pill">${esc(x)}: ${timesText(pid, x)}</span>`).join(" ")}</td>
@@ -1418,6 +1418,10 @@ $("roster").addEventListener("click", async e => {
   const pid = tr.dataset.id, name = signups[pid]?.name || pid;
   const btn = e.target.closest("button"); if (!btn) return;
   if (btn.matches("[data-proof]")) return openProof(pid);
+  if (btn.matches("[data-copyid]")) {
+    if (await copyText(pid)) { btn.textContent = "✓"; setTimeout(() => { btn.textContent = "📋"; }, 1200); }
+    return;
+  }
   try {
     if (btn.matches("[data-restore]")) {
       await setDoc(doc(db, "signups", pid), { status: "pending" }, { merge: true });

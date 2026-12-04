@@ -711,7 +711,8 @@ function translatePage() {
 function scheduleScan() { clearTimeout(I18N.scanTimer); I18N.scanTimer = setTimeout(translatePage, 30); }
 function scheduleTranslate() { clearTimeout(I18N.timer); I18N.timer = setTimeout(runTranslate, 250); }
 function showLangStatus() {
-  $("langMsg").textContent = lang === "en" ? "" : !transModel ? "⚠️ translation unavailable" : (I18N.busy || I18N.queue.size) ? "🌐 translating…" : "";
+  $("langMsg").textContent = lang === "en" ? "" : !transModel ? "⚠️ translation unavailable" : (I18N.busy || I18N.queue.size) ? "🌐 translating…"
+    : I18N.error ? "⚠️ some text couldn't be translated, reload to try again" : "";
 }
 async function runTranslate() {
   showLangStatus();
@@ -742,7 +743,7 @@ ${JSON.stringify(batch)}`;
     }
   } catch (err) {
     console.warn("Translation failed:", err);
-    if (forLang === lang) batch.forEach(k => I18N.failed.add(k));
+    if (forLang === lang) { batch.forEach(k => I18N.failed.add(k)); I18N.error = true; }
   } finally {
     I18N.busy = false;
     if (forLang === lang) translatePage();
@@ -756,7 +757,7 @@ function setLang(code) {
   const info = langInfo(code);
   document.documentElement.lang = info.html;
   document.documentElement.dir = RTL.has(code.split("-")[0]) ? "rtl" : "ltr";
-  I18N.queue.clear(); loadCache(); refreshProtect();
+  I18N.queue.clear(); I18N.error = false; loadCache(); refreshProtect();
   renderLangMenu();
   translatePage(); showLangStatus();
   // parts of the page that show language-dependent extras (like the mood's English title)

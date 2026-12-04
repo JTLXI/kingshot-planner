@@ -133,10 +133,10 @@
           <p class="hint">These fill in automatically from your screenshots (highlighted boxes). Fix anything that looks wrong. Speedups are days and hours like <b>45d 6h</b>, or a number of days like <b>45.25</b>. Item amounts accept <b>12k</b> or <b>1.5m</b>.</p>
           <div class="grid">
             <div><label>⏩ General speedups</label><input data-dur="general" placeholder="0d 0h"></div>
-            <div><label>⚔️ Troop training speedups</label><input data-dur="troop" placeholder="0d 0h"></div>
+            <div><label>⚔️ Soldier training speedups</label><input data-dur="troop" placeholder="0d 0h"></div>
             <div><label>🏗️ Construction speedups</label><input data-dur="construction" placeholder="0d 0h"></div>
             <div><label>🔬 Research speedups</label><input data-dur="research" placeholder="0d 0h"></div>
-            <div><label>🎓 Master speedups</label><input data-dur="master" placeholder="0d 0h"></div>
+            <div><label>🎓 Learning speedups</label><input data-dur="master" placeholder="0d 0h"></div>
             <div><label>✨ True Gold</label><input name="truegold" placeholder="0"></div>
             <div><label>💠 True Gold Dust</label><input name="dust" placeholder="0"></div>
           </div>
@@ -300,7 +300,7 @@ function slotLocal(i) {
 function flash(id, text, ok) { const el = $(id); el.className = "msg " + (ok ? "ok" : "err"); el.textContent = text; }
 const SPEED_TYPES = [
   { key: "general", label: "General" }, { key: "construction", label: "Construction" },
-  { key: "research", label: "Research" }, { key: "troop", label: "Troop" }, { key: "master", label: "Master" },
+  { key: "research", label: "Research" }, { key: "troop", label: "Troop" }, { key: "master", label: "Learning" },
 ];
 const STATUSES = ["pending", "verified", "confirmed", "reserve", "declined"];
 const PROOF_SLOTS = ["Speedups screenshot *", "Items / True Gold screenshot *", "Profile screenshot (name & picture) *"];
@@ -325,27 +325,28 @@ const { getFirestore, collection, doc, onSnapshot, setDoc, getDoc, deleteDoc, wr
 // Screenshot auto-fill: Gemini via Firebase AI Logic, protected by App Check (reCAPTCHA Enterprise).
 // The site key is public; it only works on the domains listed for it in Google Cloud.
 const RECAPTCHA_SITE_KEY = "6LeauT4uAAAAAFkjjESQPtItPITMC2ZwW2OwL34t";
-const AI_MODEL = "gemini-flash-latest";
+const AI_MODEL = "gemini-flash-lite-latest"; // fast and accurate at reading these screens
 
 const app = initializeApp(firebaseConfig);
 let aiModel = null; // stays null if AI can't load; the form still works by typing
 try {
   const { initializeAppCheck, ReCaptchaEnterpriseProvider } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app-check.js`);
   initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true });
-  const { getAI, getGenerativeModel, GoogleAIBackend, Schema } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-ai.js`);
+  const { getAI, getGenerativeModel, GoogleAIBackend, Schema, ThinkingLevel } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-ai.js`);
   const category = Schema.enumString({ enum: ["general", "troop", "construction", "research", "master"] });
   aiModel = getGenerativeModel(getAI(app, { backend: new GoogleAIBackend() }), {
     model: AI_MODEL,
     generationConfig: {
       responseMimeType: "application/json",
+      thinkingConfig: { thinkingLevel: ThinkingLevel?.LOW ?? "LOW" },
       responseSchema: Schema.object({
         properties: {
           governorName: Schema.string(), playerId: Schema.string(), allianceTag: Schema.string(), power: Schema.integer(),
           speedupItems: Schema.array({ items: Schema.object({ properties: { category, minutesEach: Schema.integer(), count: Schema.integer() } }) }),
-          speedupTotals: Schema.array({ items: Schema.object({ properties: { category, minutes: Schema.integer() } }) }),
+          speedupRows: Schema.array({ items: Schema.object({ properties: { name: Schema.string(), amount: Schema.string() } }) }),
           trueGold: Schema.integer(), trueGoldDust: Schema.integer(),
         },
-        optionalProperties: ["governorName", "playerId", "allianceTag", "power", "speedupItems", "speedupTotals", "trueGold", "trueGoldDust"],
+        optionalProperties: ["governorName", "playerId", "allianceTag", "power", "speedupItems", "speedupRows", "trueGold", "trueGoldDust"],
       }),
     },
   });
@@ -501,9 +502,9 @@ $("proofInputs").addEventListener("change", e => {
 const AI_PROMPT = `You read screenshots from the mobile strategy game Kingshot to fill in a KvK event sign-up form.
 Only report values you can clearly see in this image. Leave out any field that is not visible. Never guess or invent numbers.
 - Profile screen: governorName (exact in-game name), playerId (the governor ID, digits only), allianceTag (the short alliance tag, without brackets), power (full integer, e.g. 45.2M = 45200000).
-- Speedup items (backpack / inventory): add one speedupItems entry for EVERY speedup item shown, with its category, the duration of ONE item in minutes (1 hour = 60, 1 day = 1440) and the quantity owned. Categories: general (universal speedups usable for anything), troop (training), construction (building), research, master. Read quantities carefully, including k/m suffixes.
-- If the screen shows a total time per speedup category instead of individual items, put those totals in speedupTotals (minutes).
-- trueGold and trueGoldDust: owned amounts as integers.`;
+- Speedups overview screen (titled like "Overview: Resources & Speedups", Speedups tab): it lists each speedup type with its total time. Add one speedupRows entry for EVERY row: name copied exactly as written (e.g. "Soldier Training Speedup") and amount copied exactly as written (e.g. "11 day(s)17 hr(s)53 min(s)"). Do not convert or add anything up.
+- Backpack Speedups tab with individual speedup item icons: add one speedupItems entry for EVERY speedup item, with its category, the duration of ONE item in minutes (1 hour = 60, 1 day = 1440) and the quantity owned (the number in the item's bottom-right corner). Categories: general, troop (soldier training), construction, research, master (learning).
+- Backpack Resources tab: items are icons with no text labels. The quantity owned is the number in the bottom-right corner (the small number at the top is the item's size, not the quantity). True Gold is the shiny gold ore / nugget icon and True Gold Dust is the pile of golden sand; report their quantities as trueGold and trueGoldDust. Also report them if they appear with text labels anywhere else.`;
 const aiResults = [null, null, null];
 const aiRuns = [0, 0, 0];
 const aiFilled = new Set();
@@ -523,10 +524,16 @@ async function readProof(i, file) {
   aiPending++; showAiStatus();
   try {
     const data = (await compressImage(file)).split(",")[1];
-    const res = await aiModel.generateContent([
+    const request = [
       { text: `${AI_PROMPT}\nThe player uploaded this image as their "${PROOF_SLOTS[i].replace(" *", "")}".` },
       { inlineData: { mimeType: "image/jpeg", data } },
-    ]);
+    ];
+    // Google's AI is sometimes briefly busy (503): try up to 3 times before giving up
+    let res;
+    for (let attempt = 1; ; attempt++) {
+      try { res = await aiModel.generateContent(request); break; }
+      catch (err) { if (attempt >= 3 || run !== aiRuns[i]) throw err; await new Promise(r => setTimeout(r, 1500 * attempt)); }
+    }
     if (run === aiRuns[i]) aiResults[i] = JSON.parse(res.response.text());
   } catch (err) {
     console.warn("Screenshot read failed:", err);
@@ -537,6 +544,25 @@ async function readProof(i, file) {
   }
 }
 
+// Kingshot speedup names -> form categories (healing speedups aren't used in KvK, so they're skipped)
+function speedCategory(name) {
+  const s = String(name || "").toLowerCase();
+  if (s.includes("heal")) return null;
+  if (s.includes("train")) return "troop";
+  if (s.includes("construct") || s.includes("build")) return "construction";
+  if (s.includes("research")) return "research";
+  if (s.includes("learn") || s.includes("master")) return "master";
+  if (s.includes("general") || s.includes("universal")) return "general";
+  return null;
+}
+// "11 day(s)17 hr(s)53 min(s)" -> minutes
+function parseGameDur(text) {
+  let total = 0, found = false;
+  String(text || "").toLowerCase().replace(/,/g, "").replace(/(\d+(?:\.\d+)?)\s*(days?|d|hours?|hrs?|h|minutes?|mins?|m)(?![a-z])/g, (_, n, u) => {
+    found = true; total += parseFloat(n) * (u[0] === "d" ? 1440 : u[0] === "h" ? 60 : 1); return "";
+  });
+  return found ? Math.round(total) : 0;
+}
 const durText = min => {
   const d = Math.floor(min / 1440), h = Math.floor((min % 1440) / 60), m = min % 60;
   return [d && `${d}d`, h && `${h}h`, m && `${m}m`].filter(Boolean).join(" ") || "0";
@@ -557,7 +583,10 @@ function applyAi() {
     if (!r) continue;
     const items = {}, totals = {};
     for (const it of r.speedupItems || []) if (it.minutesEach > 0 && it.count > 0) items[it.category] = (items[it.category] || 0) + it.minutesEach * it.count;
-    for (const t of r.speedupTotals || []) if (t.minutes > 0) totals[t.category] = Math.max(totals[t.category] || 0, t.minutes);
+    for (const row of r.speedupRows || []) {
+      const k = speedCategory(row.name), m = parseGameDur(row.amount);
+      if (k && m > 0) totals[k] = Math.max(totals[k] || 0, m);
+    }
     for (const k of new Set([...Object.keys(items), ...Object.keys(totals)])) speed[k] = Math.max(speed[k] || 0, items[k] ?? totals[k]);
   }
 

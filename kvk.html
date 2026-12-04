@@ -78,7 +78,8 @@
   .modal.show { display: flex; }
   .modal .card { max-width: 1000px; width: 100%; }
   .modal img { max-width: 100%; border-radius: 8px; border: 1px solid var(--line); display: block; margin-bottom: 14px; }
-  .dayrow { display: grid; grid-template-columns: 1fr 180px auto; gap: 8px; margin-bottom: 8px; }
+  .dayrow { display: grid; grid-template-columns: 1fr 180px 84px 84px 84px auto; gap: 8px; margin-bottom: 8px; align-items: center; }
+  @media (max-width: 700px) { .dayrow { grid-template-columns: 1fr 1fr 1fr; } }
   .tz { font-size: 13px; color: var(--muted); }
   footer { color: var(--muted); font-size: 13px; text-align: center; padding: 24px; }
 </style>
@@ -235,7 +236,7 @@
       </div>
       <div class="card admin-only">
         <h3>Times by day</h3>
-        <p class="hint">Open a day to see every time players asked for. For each time, pick who gets it from the players who requested it (strongest speedups for that day first). Picking a player who is still waiting for review also approves them. Declined players are not listed.</p>
+        <p class="hint">Open a day to see every time players asked for. For each time, pick who gets it from the players who requested it, best rank score first (#1 = best seated). Picking a player who is still waiting for review also approves them. Declined players are not listed.</p>
         <div id="admDays"></div>
       </div>
       <div class="card admin-only">
@@ -246,7 +247,7 @@
           <div><label>Sign-ups</label><select id="admOpen"><option value="true">Open</option><option value="false">Closed</option></select></div>
         </div>
         <h3 style="margin-top:18px">Sign-up days</h3>
-        <p class="hint">Each day gets its own 48-slot schedule. "Rank by" decides who gets priority when you auto-assign (that speedup type + General speedups).</p>
+        <p class="hint">Each day gets its own 48-slot schedule. Players are ranked for each day by a <b>rank score (0-100)</b>: their speedups ("Rank by" type + General), True Gold and True Gold Dust, each compared with the best player signed up that day and mixed using the percentages below. The highest score is the best seated, and it is used for every admin list and for Auto-assign.</p>
         <div id="dayEditor"></div>
         <button class="btn small" id="addDay">+ Add day</button>
         <div class="row">
@@ -396,7 +397,10 @@ let apprDay = null;
 const pickedSlots = new Map(); // day name -> Set of slot numbers picked on the sign-up form
 const proofFiles = [null, null, null];
 
-const days = () => (settings.days?.length ? settings.days.map(n => ({ name: n, metric: settings.metrics?.[n] || "general" })) : []);
+const DEFAULT_WEIGHTS = { speed: 70, tg: 15, dust: 15 }; // % of the rank score from speedups / True Gold / Dust
+const days = () => (settings.days?.length ? settings.days.map(n => ({
+  name: n, metric: settings.metrics?.[n] || "general", weights: { ...DEFAULT_WEIGHTS, ...(settings.weights?.[n] || {}) },
+})) : []);
 const isApproved = pid => APPROVED.has(signups[pid]?.status);
 const cleanSlots = a => Array.isArray(a) ? a.filter(n => Number.isInteger(n) && n >= 0 && n < 48) : [];
 // times a player applied for on one day (older sign-ups only have one list of times for every day)
@@ -409,6 +413,26 @@ const score = (pid, metric) => {
   const sp = details[pid]?.speedups || {};
   return metric === "general" ? (sp.general || 0) : (sp[metric] || 0) + (sp.general || 0);
 };
+// Rank score 0-100 for every player on a day: speedups, True Gold and Dust, each compared with the best
+// player signed up for that day, mixed using that day's weights. Higher = better seated.
+function dayRanking(dayName) {
+  const d = days().find(x => x.name === dayName) || { metric: "general", weights: DEFAULT_WEIGHTS };
+  const w = d.weights, total = (+w.speed || 0) + (+w.tg || 0) + (+w.dust || 0) || 1;
+  const pool = Object.keys(signups).filter(p => signups[p].days?.includes(dayName) && signups[p].status !== "declined");
+  const val = p => ({ s: score(p, d.metric), t: details[p]?.truegold || 0, u: details[p]?.dust || 0 });
+  const best = { s: 0, t: 0, u: 0 };
+  for (const p of pool) { const v = val(p); best.s = Math.max(best.s, v.s); best.t = Math.max(best.t, v.t); best.u = Math.max(best.u, v.u); }
+  const share = (x, m) => (m > 0 ? x / m : 0);
+  const out = new Map();
+  for (const p of pool) {
+    const v = val(p);
+    out.set(p, Math.round(100 * ((+w.speed || 0) * share(v.s, best.s) + (+w.tg || 0) * share(v.t, best.t) + (+w.dust || 0) * share(v.u, best.u)) / total));
+  }
+  out.metric = d.metric;
+  return out;
+}
+const byRank = rk => (a, b) => (rk.get(b) ?? -1) - (rk.get(a) ?? -1) || (signups[b]?.power || 0) - (signups[a]?.power || 0);
+const rankLabel = (rk, p) => `score ${rk.get(p) ?? 0} · ${fmtDur(score(p, rk.metric))} · TG ${fmtAmount(details[p]?.truegold)} · Dust ${fmtAmount(details[p]?.dust)}`;
 
 // ---------- clock ----------
 const tick = () => { const n = new Date(); $("nowUtc").textContent = `${pad(n.getUTCHours())}:${pad(n.getUTCMinutes())}`; };
@@ -469,22 +493,32 @@ function renderSettings() {
   }
 }
 function renderDayEditor() {
-  $("dayEditor").innerHTML = draftDays.map((d, i) => `<div class="dayrow" data-i="${i}">
+  $("dayEditor").innerHTML = `<div class="dayrow tz" style="margin-bottom:2px"><span>Day</span><span>Speedup type</span><span>Speedups %</span><span>True Gold %</span><span>Dust %</span><span></span></div>` +
+    draftDays.map((d, i) => {
+      const w = { ...DEFAULT_WEIGHTS, ...(d.weights || {}) };
+      return `<div class="dayrow" data-i="${i}">
     <input data-k="name" value="${esc(d.name)}" maxlength="40" placeholder="Day name">
     <select data-k="metric">${SPEED_TYPES.map(t => `<option value="${t.key}" ${t.key === d.metric ? "selected" : ""}>Rank by: ${t.label}</option>`).join("")}</select>
-    <button class="btn danger small" data-rm>✕</button></div>`).join("");
+    <input data-w="speed" type="number" min="0" max="100" value="${+w.speed || 0}" title="How much speedups count in the rank score">
+    <input data-w="tg" type="number" min="0" max="100" value="${+w.tg || 0}" title="How much True Gold counts in the rank score">
+    <input data-w="dust" type="number" min="0" max="100" value="${+w.dust || 0}" title="How much True Gold Dust counts in the rank score">
+    <button class="btn danger small" data-rm>✕</button></div>`;
+    }).join("");
 }
 $("dayEditor").addEventListener("input", e => {
-  const row = e.target.closest(".dayrow"); if (!row) return;
-  draftDays[row.dataset.i][e.target.dataset.k] = e.target.value;
+  const row = e.target.closest(".dayrow[data-i]"); if (!row) return;
+  const d = draftDays[row.dataset.i];
+  if (e.target.dataset.w) d.weights = { ...DEFAULT_WEIGHTS, ...(d.weights || {}), [e.target.dataset.w]: Math.max(0, Math.min(100, Math.round(+e.target.value || 0))) };
+  else d[e.target.dataset.k] = e.target.value;
 });
 $("dayEditor").addEventListener("click", e => {
   if (!e.target.matches("[data-rm]")) return;
   draftDays.splice(e.target.closest(".dayrow").dataset.i, 1); renderDayEditor();
 });
-$("addDay").addEventListener("click", () => { draftDays.push({ name: "", metric: "general" }); renderDayEditor(); });
+$("addDay").addEventListener("click", () => { draftDays.push({ name: "", metric: "general", weights: { ...DEFAULT_WEIGHTS } }); renderDayEditor(); });
 $("admSave").addEventListener("click", async () => {
-  const list = draftDays.map(d => ({ name: d.name.trim(), metric: d.metric })).filter(d => d.name);
+  const list = draftDays.map(d => ({ name: d.name.trim(), metric: d.metric, weights: { ...DEFAULT_WEIGHTS, ...(d.weights || {}) } })).filter(d => d.name);
+  if (list.some(d => !(d.weights.speed + d.weights.tg + d.weights.dust))) return flash("admMsg", "Each day's percentages can't all be 0.", false);
   if (!list.length) return flash("admMsg", "Add at least one day.", false);
   if (new Set(list.map(d => d.name)).size !== list.length) return flash("admMsg", "Day names must be different.", false);
   try {
@@ -494,6 +528,7 @@ $("admSave").addEventListener("click", async () => {
       open: $("admOpen").value === "true",
       days: list.map(d => d.name),
       metrics: Object.fromEntries(list.map(d => [d.name, d.metric])),
+      weights: Object.fromEntries(list.map(d => [d.name, d.weights])),
     });
     draftDays = null;
     flash("admMsg", "Settings saved.", true);
@@ -816,14 +851,15 @@ function renderApproved() {
   const metric = settings.metrics?.[apprDay] || "general";
   const onDay = approved.filter(p => signups[p].days?.includes(apprDay));
   const given = schedules[apprDay] || {};
-  const rank = p => isAdmin ? score(p, metric) : (signups[p].power || 0);
+  const rk = dayRanking(apprDay);
+  const rank = p => isAdmin ? (rk.get(p) ?? 0) : (signups[p].power || 0);
   const rows = [];
   for (let i = 0; i < 48; i++) {
     const who = onDay.filter(p => slotsFor(p, apprDay).includes(i)).sort((a, b) => rank(b) - rank(a));
     if (!who.length) continue;
     rows.push(`<tr><td><b>${slotUtc(i)}</b></td><td class="tz">${slotLocal(i)}</td><td style="white-space:normal">${who.map(p => {
       const s = signups[p], got = given["s" + i] === p;
-      return `<span class="pill${got ? " confirmed" : ""}" style="margin:2px">${got ? "✅ " : ""}${esc(s.name)}${s.alliance ? ` [${esc(s.alliance)}]` : ""}${isAdmin ? ` · ${fmtDur(score(p, metric))}` : ""}</span>`;
+      return `<span class="pill${got ? " confirmed" : ""}" style="margin:2px">${got ? "✅ " : ""}${esc(s.name)}${s.alliance ? ` [${esc(s.alliance)}]` : ""}${isAdmin ? ` · score ${rk.get(p) ?? 0}` : ""}</span>`;
     }).join("")}</td></tr>`);
   }
   const noTimes = onDay.filter(p => !slotsFor(p, apprDay).length).map(p => esc(signups[p].name));
@@ -858,17 +894,17 @@ function renderAdminDays() {
   const ds = days();
   if (!ds.length) { $("admDays").innerHTML = `<p class="hint">No days set up yet.</p>`; return; }
   $("admDays").innerHTML = ds.map((d, di) => {
-    const metric = d.metric, slots = schedules[d.name] || {};
+    const rk = dayRanking(d.name), slots = schedules[d.name] || {};
     const requesters = Object.keys(signups).filter(p => signups[p].days?.includes(d.name) && !isDeclined(p));
     const assignedAt = {}; for (const [k, v] of Object.entries(slots)) assignedAt[v] = +k.slice(1);
     const rows = [];
     for (let i = 0; i < 48; i++) {
       const pid = slots["s" + i];
-      const asked = requesters.filter(p => slotsFor(p, d.name).includes(i)).sort((a, b) => score(b, metric) - score(a, metric));
+      const asked = requesters.filter(p => slotsFor(p, d.name).includes(i)).sort(byRank(rk));
       if (!asked.length && !pid) continue;
-      const opts = asked.map(p => {
+      const opts = asked.map((p, n) => {
         const elsewhere = assignedAt[p] != null && assignedAt[p] !== i ? ` (now at ${slotUtc(assignedAt[p])})` : "";
-        return `<option value="${esc(p)}" ${p === pid ? "selected" : ""}>${esc(signups[p].name)} · ${fmtDur(score(p, metric))}${isApproved(p) ? "" : " · waiting"}${elsewhere}</option>`;
+        return `<option value="${esc(p)}" ${p === pid ? "selected" : ""}>#${n + 1} ${esc(signups[p].name)} · ${rankLabel(rk, p)}${isApproved(p) ? "" : " · waiting"}${elsewhere}</option>`;
       });
       if (pid && !asked.includes(pid)) opts.unshift(`<option value="${esc(pid)}" selected>${esc(signups[pid]?.name || "(removed player)")} · didn't request this time</option>`);
       rows.push(`<tr><td><b>${slotUtc(i)}</b></td><td class="tz">${slotLocal(i)}</td><td class="num">${asked.length}</td>
@@ -1062,12 +1098,12 @@ function renderSchedule() {
     ? ds.map(d => `<button class="btn ${d.name === currentDay ? "primary" : ""}" data-day="${esc(d.name)}">${esc(d.name)}</button>`).join("")
     : `<span class="hint" style="margin:0">No days set up yet.</span>`;
   if (!currentDay) { $("schedBody").innerHTML = ""; $("unassigned").textContent = ""; return; }
-  const metric = settings.metrics?.[currentDay] || "general";
+  const rk = dayRanking(currentDay);
   const slots = schedules[currentDay] || {};
   const q = $("findMe").value.trim().toLowerCase();
   const assignedAt = {}; for (const [k, v] of Object.entries(slots)) assignedAt[v] = +k.slice(1);
   const eligible = Object.keys(signups).filter(p => signups[p].days?.includes(currentDay) && isApproved(p))
-    .sort((a, b) => score(b, metric) - score(a, metric));
+    .sort(byRank(rk));
 
   const rows = [];
   for (let i = 0; i < 48; i++) {
@@ -1081,7 +1117,7 @@ function renderSchedule() {
       const opts = eligible.map(p => {
         const pref = slotsFor(p, currentDay).includes(i);
         const elsewhere = assignedAt[p] != null && assignedAt[p] !== i ? ` (at ${slotUtc(assignedAt[p])})` : "";
-        return { p, pref, text: `${pref ? "★ " : ""}${signups[p].name} · ${fmtDur(score(p, metric))}${elsewhere}` };
+        return { p, pref, text: `${pref ? "★ " : ""}${signups[p].name} · ${rankLabel(rk, p)}${elsewhere}` };
       }).sort((a, b) => b.pref - a.pref);
       assign = `<td><select data-assign="${i}"><option value="">— empty —</option>${pid && !eligible.includes(pid) ? `<option value="${esc(pid)}" selected>${esc(name)}</option>` : ""}
         ${opts.map(o => `<option value="${esc(o.p)}" ${o.p === pid ? "selected" : ""}>${esc(o.text)}</option>`).join("")}</select></td>`;
@@ -1111,7 +1147,7 @@ $("btnAuto").addEventListener("click", async () => {
   const metric = settings.metrics?.[currentDay] || "general";
   const order = Object.keys(signups)
     .filter(p => signups[p].days?.includes(currentDay) && isApproved(p))
-    .sort((a, b) => score(b, metric) - score(a, metric));
+    .sort(byRank(dayRanking(currentDay)));
   const taken = {}; let missed = 0;
   for (const p of order) {
     const free = slotsFor(p, currentDay).find(i => !taken["s" + i]);

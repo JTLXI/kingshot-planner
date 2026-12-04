@@ -273,6 +273,11 @@
   </main>
 </div>
 
+<div class="modal" id="flexModal"><div class="card" style="max-width:520px;margin-top:10vh">
+  <h3 style="margin-top:0">🔄 Heads up: this player is flexible</h3>
+  <div id="flexText"></div>
+  <div class="row" id="flexBtns" style="margin:14px 0 0;flex-wrap:wrap"></div>
+</div></div>
 <div class="modal" id="proofModal">
   <div class="card">
     <div class="row" style="margin:0 0 12px;justify-content:space-between">
@@ -953,10 +958,40 @@ $("admDays").addEventListener("toggle", e => {
   const name = days()[+e.target.dataset.di]?.name; if (!name) return;
   e.target.open ? openAdmDays.add(name) : openAdmDays.delete(name);
 }, true);
+// Before giving a player a time that other players also asked for, check whether the player has flexible
+// times that are still open. If so, pop up and let the admin use one of those instead.
+// Resolves to the slot to use, or null if the admin cancels.
+function checkFlexible(pid, day, i) {
+  if (!pid) return Promise.resolve(i);
+  const slots = schedules[day] || {};
+  if (flexFor(pid, day).includes(i)) return Promise.resolve(i); // already one of their flexible times
+  const open = flexFor(pid, day).filter(f => f !== i && (!slots["s" + f] || slots["s" + f] === pid));
+  const others = Object.keys(signups).filter(p => p !== pid && signups[p].days?.includes(day) && !isDeclined(p) && allTimesFor(p, day).includes(i));
+  if (!open.length || !others.length) return Promise.resolve(i);
+  const rk = dayRanking(day), name = esc(signups[pid].name);
+  $("flexText").innerHTML = `<p><b>${name}</b> also said they're flexible on <b>${esc(day)}</b>, and these flexible times are still open:
+    <b>${open.map(f => `${slotUtc(f)} UTC`).join(", ")}</b>.</p>
+    <p>Other players asked for <b>${slotUtc(i)} UTC</b>:</p>
+    <ul style="margin:0 0 6px">${others.sort(byRank(rk)).map(p => `<li>${esc(signups[p].name)} · score ${rk.get(p) ?? 0}${slotsFor(p, day).includes(i) ? " · <b>main time</b>" : " · flexible"}</li>`).join("")}</ul>
+    <p class="hint" style="margin:0">Give ${name} a flexible time instead to leave ${slotUtc(i)} free for someone else?</p>`;
+  $("flexBtns").innerHTML = open.map(f => `<button class="btn primary small" data-pick="${f}">🔄 Give ${name} ${slotUtc(f)} instead</button>`).join("") +
+    `<button class="btn small" data-pick="${i}">Give ${name} ${slotUtc(i)} anyway</button><button class="btn danger small" data-pick="">Cancel</button>`;
+  $("flexModal").classList.add("show");
+  return new Promise(resolve => {
+    $("flexBtns").onclick = e => {
+      const b = e.target.closest("[data-pick]"); if (!b) return;
+      $("flexModal").classList.remove("show"); $("flexBtns").onclick = null;
+      resolve(b.dataset.pick === "" ? null : +b.dataset.pick);
+    };
+  });
+}
+
 $("admDays").addEventListener("change", async e => {
   const sel = e.target.closest("select[data-slot]"); if (!sel || !isAdmin) return;
-  const day = days()[+sel.dataset.di]?.name, i = +sel.dataset.slot, pid = sel.value;
+  const day = days()[+sel.dataset.di]?.name, pid = sel.value;
   if (!day) return;
+  const i = await checkFlexible(pid, day, +sel.dataset.slot);
+  if (i == null) return renderAdminDays();
   if (pid && !isApproved(pid) && !confirm(`${signups[pid].name} is still waiting for review. Approve them and give them ${slotUtc(i)} UTC on ${day}?`)) return renderAdminDays();
   const update = { ["s" + i]: pid || deleteField() };
   if (pid) for (const [k, v] of Object.entries(schedules[day] || {})) if (v === pid && k !== "s" + i) update[k] = deleteField();
@@ -1028,7 +1063,8 @@ $("roster").addEventListener("click", async e => {
         const taken = schedules[day] || {};
         const already = Object.entries(taken).find(([, v]) => v === pid);
         if (already) { notes.push(`${day}: already at ${slotUtc(+already[0].slice(1))}`); continue; }
-        const free = allTimesFor(pid, day).find(i => !taken["s" + i]);
+        let free = allTimesFor(pid, day).find(i => !taken["s" + i]);
+        if (free != null) { free = await checkFlexible(pid, day, free); if (free == null) { notes.push(`${day}: not scheduled (cancelled), so assign them by hand`); continue; } }
         if (free == null) { notes.push(`${day}: ⚠️ all their picked times are taken, so assign them by hand on the Schedule tab`); continue; }
         b.set(doc(db, "schedule", docId(day)), { day, slots: { ["s" + free]: pid } }, { merge: true });
         notes.push(`${day}: ${slotUtc(free)} UTC`);
@@ -1164,8 +1200,10 @@ function renderSchedule() {
 }
 
 $("schedBody").addEventListener("change", async e => {
-  const i = e.target.dataset.assign; if (i == null || !isAdmin) return;
+  if (e.target.dataset.assign == null || !isAdmin) return;
   const pid = e.target.value;
+  const i = await checkFlexible(pid, currentDay, +e.target.dataset.assign);
+  if (i == null) return renderSchedule();
   const update = { ["s" + i]: pid || deleteField() };
   if (pid) for (const [k, v] of Object.entries(schedules[currentDay] || {})) if (v === pid && k !== "s" + i) update[k] = deleteField();
   try { await setDoc(doc(db, "schedule", docId(currentDay)), { day: currentDay, slots: update }, { merge: true }); }

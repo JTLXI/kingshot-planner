@@ -15,10 +15,6 @@ service cloud.firestore {
     function detailsPath(pid) {
       return /databases/$(database)/documents/details/$(pid);
     }
-    // A player signed in with their player ID + edit PIN (a Firebase account with a made-up email).
-    function isOwner(pid) {
-      return request.auth != null && request.auth.token.email == pid + '@player.kingshot-planner-7272e.firebaseapp.com';
-    }
     function isAmount(v) {
       return v is int && v >= 0 && v < 1000000000000;
     }
@@ -46,22 +42,25 @@ service cloud.firestore {
         && request.resource.data.status == 'pending'
         && request.resource.data.proofs == 3
         && request.resource.data.createdAt == request.time;
-      // Admins can change anything. A player can only change their own days and times, or delete (opt out).
-      allow update: if isAdmin() || (isOwner(pid)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['days', 'slotsByDay', 'flexByDay', 'editedAt'])
+      // Admins can change anything. Players (after the site's mood check) can only change their days
+      // and times, or withdraw (status -> 'withdrawn'). Withdrawing is reversible by an admin (Restore).
+      allow update: if isAdmin() || (resource.data.status != 'withdrawn'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['days', 'slotsByDay', 'flexByDay', 'editedAt', 'status'])
+        && (request.resource.data.status == resource.data.status || request.resource.data.status == 'withdrawn')
         && request.resource.data.days is list && request.resource.data.days.size() >= 1 && request.resource.data.days.size() <= 10
         && request.resource.data.days.hasOnly(settings().days)
-        && request.resource.data.slotsByDay is map && request.resource.data.slotsByDay.keys().hasOnly(request.resource.data.days)
+        && (!('slotsByDay' in request.resource.data)
+            || (request.resource.data.slotsByDay is map && request.resource.data.slotsByDay.keys().hasOnly(request.resource.data.days)))
         && (!('flexByDay' in request.resource.data)
             || (request.resource.data.flexByDay is map && request.resource.data.flexByDay.keys().hasOnly(request.resource.data.days)))
         && request.resource.data.editedAt == request.time);
-      allow delete: if isAdmin() || isOwner(pid);
+      allow delete: if isAdmin();
     }
 
     // PRIVATE part (admin-only to read): speedups, True Gold, preferred times, notes, Discord username.
     match /details/{pid} {
       allow read, update: if isAdmin();
-      allow delete: if isAdmin() || isOwner(pid);
+      allow delete: if isAdmin();
       allow create: if !exists(signupPath(pid)) && existsAfter(signupPath(pid))
         && request.resource.data.keys().hasOnly(['speedups', 'truegold', 'dust', 'slots', 'notes', 'createdAt', 'discord'])
         && (!('discord' in request.resource.data)
@@ -85,7 +84,7 @@ service cloud.firestore {
     // Screenshots (admin-only to view). Up to 3 per player, uploaded within 15 min of signing up.
     match /proofs/{proofId} {
       allow read: if isAdmin();
-      allow delete: if isAdmin() || isOwner(proofId.split('_')[0]);
+      allow delete: if isAdmin();
       allow create: if proofId.matches('^[0-9]{3,15}_[0-2]$')
         && exists(signupPath(proofId.split('_')[0]))
         && request.time < get(signupPath(proofId.split('_')[0])).data.createdAt + duration.value(15, 'm')

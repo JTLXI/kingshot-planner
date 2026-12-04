@@ -123,6 +123,31 @@
           <input id="checkQuery" placeholder="Player ID or in-game name" maxlength="30" style="max-width:320px">
         </div>
         <div id="checkResult"></div>
+        <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+        <h3>✏️ Change my times or opt out</h3>
+        <form id="editLogin" autocomplete="on">
+          <p class="hint">Sign in with your player ID and the edit PIN you made when you signed up.</p>
+          <div class="row" style="margin:0">
+            <input id="editId" placeholder="Player ID" inputmode="numeric" maxlength="15" autocomplete="username" style="max-width:200px">
+            <input id="editPin" type="password" placeholder="Edit PIN" maxlength="40" autocomplete="current-password" style="max-width:200px">
+            <button class="btn primary" type="submit">Sign in</button>
+          </div>
+          <div class="msg" id="editLoginMsg"></div>
+          <p class="hint" style="margin:6px 0 0">Signed up before edit PINs existed, or forgot your PIN? Ask an admin.</p>
+        </form>
+        <div id="editPanel" hidden>
+          <p id="editWho" style="margin:0 0 10px"></p>
+          <div id="editForm">
+            <p class="hint">Change your days and times below, then click <b>Save changes</b>. If you already had a time, an admin will see that you changed it.</p>
+            <div id="editTimes"></div>
+            <div class="row" style="margin:10px 0 0;flex-wrap:wrap">
+              <button class="btn primary" type="button" id="editSave">💾 Save changes</button>
+              <button class="btn danger" type="button" id="editOptOut">🚪 Opt out (withdraw my sign-up)</button>
+            </div>
+          </div>
+          <div class="row" style="margin:10px 0 0"><button class="btn small" type="button" id="editSignOut">Sign out</button></div>
+          <div class="msg" id="editMsg"></div>
+        </div>
       </div>
       <div class="card" id="closedCard" hidden>
         <h3>Sign-ups are closed</h3>
@@ -144,6 +169,7 @@
             <div><label>Alliance tag</label><input name="alliance" maxlength="10"></div>
             <div><label>Power (e.g. 45.2m) *</label><input name="power" required></div>
             <div style="grid-column:1/-1"><label>Discord username (optional)</label><input name="discord" maxlength="40" placeholder="e.g. jt_kingshot"><span class="tz">So an admin can message you if your sign-up is declined.</span></div>
+            <div style="grid-column:1/-1"><label>Edit PIN *</label><input name="pin" type="password" minlength="6" maxlength="40" required autocomplete="new-password" placeholder="At least 6 characters"><span class="tz">Make up a PIN and remember it. With your player ID and this PIN you can change your times or opt out later (top of this page).</span></div>
           </div>
         </div>
 
@@ -355,8 +381,8 @@ if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
 
 const V = "13.4.0";
 const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
-const { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
-const { getFirestore, collection, doc, onSnapshot, setDoc, getDoc, deleteDoc, writeBatch, serverTimestamp, deleteField } =
+const { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
+const { getFirestore, collection, doc, onSnapshot, setDoc, getDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp, deleteField } =
   await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
 
 // Screenshot auto-fill: Gemini via Firebase AI Logic, protected by App Check (reCAPTCHA Enterprise).
@@ -395,6 +421,7 @@ $("app").hidden = false;
 
 // ---------- state ----------
 let isAdmin = false;
+let signupsReady = false; // true once the sign-up list has come from the server (not just the local cache)
 let settings = { title: "KvK", date: "", open: false, days: [], metrics: {} };
 let signups = {};   // pid -> public doc
 let details = {};   // pid -> private doc (admin only)
@@ -406,6 +433,12 @@ let apprDay = null;
 const pickedSlots = new Map(); // day name -> Set of main slot numbers (up to 3) picked on the sign-up form
 const flexSlots = new Map();   // day name -> Set of extra "flexible" slot numbers (any number)
 const pickMode = new Map();    // day name -> "main" or "flex": which kind of time a tap picks
+let signupPicker = null, editPicker = null; // the sign-up form's and "Edit my sign-up"'s day pickers
+const editPicked = new Map(), editFlex = new Map(), editMode = new Map(); // "Edit my sign-up" picks
+// Each player gets their own login: player ID + edit PIN, stored as a Firebase account with this made-up email.
+const PLAYER_DOMAIN = "player.kingshot-planner-7272e.firebaseapp.com";
+const playerEmail = pid => `${pid}@${PLAYER_DOMAIN}`;
+let playerPid = null; // the player ID signed in to edit their sign-up, if any
 const proofFiles = [null, null, null];
 
 const DEFAULT_WEIGHTS = { speed: 70, tg: 15, dust: 15 }; // % of the rank score from speedups / True Gold / Dust
@@ -464,6 +497,8 @@ $("tabs").addEventListener("click", e => {
 // ---------- auth ----------
 onAuthStateChanged(auth, user => {
   isAdmin = !!user && user.email === ADMIN_EMAIL;
+  playerPid = user && !isAdmin && user.email?.endsWith("@" + PLAYER_DOMAIN) ? user.email.split("@")[0] : null;
+  renderEdit();
   document.body.classList.toggle("is-admin", isAdmin);
   $("loginCard").hidden = isAdmin;
   if (isAdmin && !unsubDetails) {
@@ -556,12 +591,32 @@ $("admSave").addEventListener("click", async () => {
 const MAX_TIMES = 3; // most times a player can apply for on each day
 const SLOT_BUTTONS = Array.from({ length: 48 }, (_, i) =>
   `<button type="button" class="slot" data-slot="${i}"><b>${slotUtc(i)}</b><small>${slotLocal(i)}</small></button>`).join("");
-const checkedDays = () => [...document.querySelectorAll("#dayTimes .daypick > label input:checked")].map(i => i.value);
-const dayOf = el => days()[+el.closest(".daypick")?.dataset.di]?.name;
-function renderDayChecks() {
-  const ds = days(), open = new Set(checkedDays());
-  for (const m of [pickedSlots, flexSlots, pickMode]) for (const k of [...m.keys()]) if (!ds.some(d => d.name === k)) m.delete(k);
-  $("dayTimes").innerHTML = ds.map((d, di) => `<div class="daypick" data-di="${di}">
+// A day picker: one box per day, each with its own time grid (main + flexible times).
+// Used by the sign-up form and by "Edit my sign-up".
+function makePicker(rootId, picked, flex, mode) {
+  const root = $(rootId);
+  const checked = () => [...root.querySelectorAll(".daypick > label input:checked")].map(i => i.value);
+  const dayOf = el => days()[+el.closest(".daypick")?.dataset.di]?.name;
+  function sync() {
+    root.querySelectorAll(".daypick").forEach(box => {
+      const day = dayOf(box), set = picked.get(day) || new Set(), fx = flex.get(day) || new Set();
+      const m = mode.get(day) || "main";
+      box.querySelectorAll(".slot").forEach(b => {
+        b.classList.toggle("on", set.has(+b.dataset.slot));
+        b.classList.toggle("flex", fx.has(+b.dataset.slot));
+      });
+      box.querySelectorAll(".modebtn").forEach(b => b.classList.toggle("active", b.dataset.mode === m));
+      const on = box.querySelector("label input").checked;
+      box.querySelector(".daybody").hidden = !on;
+      box.querySelector("[data-count]").textContent = !on ? "tap to pick times"
+        : `${set.size} of ${MAX_TIMES} main times${fx.size ? ` · ${fx.size} flexible` : ""}`;
+      box.querySelector("[data-full]").hidden = m !== "main" || set.size < MAX_TIMES;
+    });
+  }
+  function render(openDays) {
+    const ds = days(), open = new Set(openDays || checked());
+    for (const mp of [picked, flex, mode]) for (const k of [...mp.keys()]) if (!ds.some(d => d.name === k)) mp.delete(k);
+    root.innerHTML = ds.map((d, di) => `<div class="daypick" data-di="${di}">
     <label><input type="checkbox" value="${esc(d.name)}" ${open.has(d.name) ? "checked" : ""}> <b>${esc(d.name)}</b> <span class="tz" data-count></span></label>
     <div class="daybody" ${open.has(d.name) ? "" : "hidden"}>
       <p class="hint" style="margin-top:0">First pick your <b>${MAX_TIMES} main times</b> for <b>${esc(d.name)}</b> (gold). Then, if you can do other times too, switch to <b>Flexible extras</b> and tap as many as you like (blue). Times are UTC; small text is your local time.</p>
@@ -573,45 +628,102 @@ function renderDayChecks() {
       </div>
       <div class="slots">${SLOT_BUTTONS}</div>
     </div></div>`).join("") || `<p class="hint">No days set up yet.</p>`;
-  syncSlots();
-}
-function syncSlots() {
-  document.querySelectorAll("#dayTimes .daypick").forEach(box => {
-    const day = dayOf(box), set = pickedSlots.get(day) || new Set(), flex = flexSlots.get(day) || new Set();
-    const mode = pickMode.get(day) || "main";
-    box.querySelectorAll(".slot").forEach(b => {
-      b.classList.toggle("on", set.has(+b.dataset.slot));
-      b.classList.toggle("flex", flex.has(+b.dataset.slot));
-    });
-    box.querySelectorAll(".modebtn").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
-    const on = box.querySelector("label input").checked;
-    box.querySelector(".daybody").hidden = !on;
-    box.querySelector("[data-count]").textContent = !on ? "tap to pick times"
-      : `${set.size} of ${MAX_TIMES} main times${flex.size ? ` · ${flex.size} flexible` : ""}`;
-    box.querySelector("[data-full]").hidden = mode !== "main" || set.size < MAX_TIMES;
-  });
-}
-$("dayTimes").addEventListener("change", e => { if (e.target.matches(".daypick > label input")) syncSlots(); });
-$("dayTimes").addEventListener("click", e => {
-  const day = dayOf(e.target); if (day == null) return;
-  if (!pickedSlots.has(day)) pickedSlots.set(day, new Set());
-  if (!flexSlots.has(day)) flexSlots.set(day, new Set());
-  const set = pickedSlots.get(day), flex = flexSlots.get(day);
-  const slot = e.target.closest(".slot"), bulk = e.target.closest("[data-slots]"), modeBtn = e.target.closest("[data-mode]");
-  if (modeBtn) pickMode.set(day, modeBtn.dataset.mode);
-  else if (slot) {
-    const i = +slot.dataset.slot;
-    if ((pickMode.get(day) || "main") === "main") {
-      if (set.has(i)) set.delete(i);
-      else if (set.size < MAX_TIMES) { set.add(i); flex.delete(i); }
-    } else {
-      if (flex.has(i)) flex.delete(i);
-      else if (!set.has(i)) flex.add(i);
-    }
+    sync();
   }
-  else if (bulk) { set.clear(); flex.clear(); }
-  else return;
-  syncSlots();
+  root.addEventListener("change", e => { if (e.target.matches(".daypick > label input")) sync(); });
+  root.addEventListener("click", e => {
+    const day = dayOf(e.target); if (day == null) return;
+    if (!picked.has(day)) picked.set(day, new Set());
+    if (!flex.has(day)) flex.set(day, new Set());
+    const set = picked.get(day), fx = flex.get(day);
+    const slot = e.target.closest(".slot"), bulk = e.target.closest("[data-slots]"), modeBtn = e.target.closest("[data-mode]");
+    if (modeBtn) mode.set(day, modeBtn.dataset.mode);
+    else if (slot) {
+      const i = +slot.dataset.slot;
+      if ((mode.get(day) || "main") === "main") {
+        if (set.has(i)) set.delete(i);
+        else if (set.size < MAX_TIMES) { set.add(i); fx.delete(i); }
+      } else {
+        if (fx.has(i)) fx.delete(i);
+        else if (!set.has(i)) fx.add(i);
+      }
+    }
+    else if (bulk) { set.clear(); fx.clear(); }
+    else return;
+    sync();
+  });
+  // Check the picks and turn them into what gets saved; returns { error } or { days, slotsByDay, flexByDay }.
+  function collect() {
+    const ds = checked();
+    if (!ds.length) return { error: "Pick at least one day." };
+    const none = ds.find(d => !picked.get(d)?.size);
+    if (none) return { error: `Pick at least one main time for ${none}.` };
+    const many = ds.find(d => picked.get(d).size > MAX_TIMES);
+    if (many) return { error: `Pick at most ${MAX_TIMES} main times for ${many}.` };
+    const slotsByDay = Object.fromEntries(ds.map(d => [d, [...picked.get(d)].sort((a, b) => a - b)]));
+    const flexByDay = Object.fromEntries(ds.filter(d => flex.get(d)?.size)
+      .map(d => [d, [...flex.get(d)].filter(i => !picked.get(d).has(i)).sort((a, b) => a - b)]));
+    return { days: ds, slotsByDay, flexByDay };
+  }
+  const reset = () => { picked.clear(); flex.clear(); mode.clear(); render([]); };
+  return { render, sync, checked, collect, reset };
+}
+signupPicker = makePicker("dayTimes", pickedSlots, flexSlots, pickMode);
+function checkedDays() { return signupPicker ? signupPicker.checked() : []; }
+function renderDayChecks() { signupPicker?.render(); renderEdit(); }
+
+// ---------- change my times / opt out (signed in with player ID + edit PIN) ----------
+editPicker = makePicker("editTimes", editPicked, editFlex, editMode);
+let editLoaded = null; // which player's saved picks are loaded into the edit picker
+// full=false: only refresh the heading (used when sign-ups change, so unsaved edits aren't wiped)
+function renderEdit(full = true) {
+  if (!editPicker) return;
+  const pid = playerPid, s = pid ? signups[pid] : null;
+  $("editLogin").hidden = !!pid; $("editPanel").hidden = !pid;
+  if (!pid) { editLoaded = null; return; }
+  $("editForm").hidden = !s;
+  if (!s) {
+    editLoaded = null;
+    $("editWho").innerHTML = `Signed in as player <b>${esc(pid)}</b>. You don't have a sign-up right now${settings.open ? "; sign up with the form below using the same player ID and PIN" : ""}.`;
+    return;
+  }
+  const status = isApproved(pid) ? "✅ approved" : isDeclined(pid) ? "❌ declined" : "⏳ waiting for review";
+  $("editWho").innerHTML = `Signed in as <b>${esc(s.name)}</b> (${esc(pid)}) · ${status}`;
+  if (editLoaded !== pid) {
+    editLoaded = pid; editPicked.clear(); editFlex.clear(); editMode.clear();
+    for (const d of s.days || []) { editPicked.set(d, new Set(slotsFor(pid, d))); editFlex.set(d, new Set(flexFor(pid, d))); }
+    editPicker.render(s.days || []);
+  } else if (full) editPicker.render();
+}
+$("editLogin").addEventListener("submit", async e => {
+  e.preventDefault(); $("editLoginMsg").textContent = "";
+  const pid = $("editId").value.trim(), pin = $("editPin").value;
+  if (!/^[0-9]{3,15}$/.test(pid) || !pin) return flash("editLoginMsg", "Enter your player ID (numbers only) and your edit PIN.", false);
+  if (isAdmin && !confirm("This will sign you out of admin. Continue?")) return;
+  try { await signInWithEmailAndPassword(auth, playerEmail(pid), pin); $("editPin").value = ""; }
+  catch { flash("editLoginMsg", "Wrong player ID or PIN.", false); }
+});
+$("editSignOut").addEventListener("click", () => signOut(auth));
+$("editSave").addEventListener("click", async () => {
+  const pid = playerPid; if (!pid || !signups[pid]) return;
+  const r = editPicker.collect();
+  if (r.error) return flash("editMsg", r.error, false);
+  try {
+    await updateDoc(doc(db, "signups", pid), { days: r.days, slotsByDay: r.slotsByDay, flexByDay: r.flexByDay, editedAt: serverTimestamp() });
+    editLoaded = null; // reload from what was saved
+    flash("editMsg", "✓ Saved. Your new times are in.", true);
+  } catch (err) { flash("editMsg", "Couldn't save: " + (err.code === "permission-denied" ? "the site's database rules need updating; tell an admin." : err.message), false); }
+});
+$("editOptOut").addEventListener("click", async () => {
+  const pid = playerPid; if (!pid || !signups[pid]) return;
+  if (!confirm("Withdraw your sign-up completely? Your times, screenshots and any time you were given will be removed. You can sign up again while sign-ups are open.")) return;
+  try {
+    const b = writeBatch(db);
+    b.delete(doc(db, "signups", pid)); b.delete(doc(db, "details", pid));
+    for (let i = 0; i < 3; i++) b.delete(doc(db, "proofs", `${pid}_${i}`));
+    await b.commit();
+    flash("editMsg", "You've opted out. Your sign-up has been withdrawn.", true);
+  } catch (err) { flash("editMsg", "Couldn't opt out: " + (err.code === "permission-denied" ? "the site's database rules need updating; tell an admin." : err.message), false); }
 });
 
 $("proofInputs").innerHTML = PROOF_SLOTS.map((label, i) => `<div class="drop">
@@ -800,7 +912,10 @@ $("signupForm").addEventListener("submit", async e => {
     .map(d => [d, [...flexSlots.get(d)].filter(i => !pickedSlots.get(d).has(i)).sort((a, b) => a - b)]));
   const missingProof = proofFiles.findIndex(p => !p);
   if (missingProof >= 0) return flash("signupMsg", `All 3 screenshots are required (step 1). Missing: ${PROOF_SLOTS[missingProof].replace(" *", "")}.`, false);
-  if (signups[playerId]) return flash("signupMsg", "That player ID is already signed up. Ask an admin to change it.", false);
+  if (signups[playerId]) return flash("signupMsg", "That player ID is already signed up. To change your times, use \"Change my times or opt out\" at the top of this page.", false);
+  const pin = String(f.get("pin") || "");
+  if (pin.length < 6) return flash("signupMsg", "Make up an edit PIN of at least 6 characters (step 2).", false);
+  if (isAdmin) return flash("signupMsg", "You're logged in as admin. Log out (Admin tab) before signing up as a player.", false);
 
   $("btnSignup").disabled = true;
   try {
@@ -808,6 +923,16 @@ $("signupForm").addEventListener("submit", async e => {
     const images = [];
     for (let i = 0; i < 3; i++) if (proofFiles[i]) images.push({ i, label: PROOF_SLOTS[i].replace(" *", ""), data: await compressImage(proofFiles[i]) });
 
+    // The player's own login (player ID + edit PIN), so they can change their times or opt out later.
+    flash("signupMsg", "Setting up your edit PIN…", true);
+    try { await createUserWithEmailAndPassword(auth, playerEmail(playerId), pin); }
+    catch (err) {
+      if (err?.code === "auth/email-already-in-use") {
+        try { await signInWithEmailAndPassword(auth, playerEmail(playerId), pin); }
+        catch { throw Object.assign(new Error(), { userMsg: "This player ID already has an edit PIN from an earlier sign-up. Use that same PIN, or ask an admin to reset it." }); }
+      } else if (err?.code === "auth/weak-password") throw Object.assign(new Error(), { userMsg: "Your edit PIN must be at least 6 characters." });
+      else throw Object.assign(new Error(), { userMsg: "Couldn't set up your edit PIN: " + (err?.message || err) });
+    }
     flash("signupMsg", "Submitting…", true);
     const save = async (perDay, withDiscord, withFlex) => {
       const batch = writeBatch(db);
@@ -842,9 +967,9 @@ $("signupForm").addEventListener("submit", async e => {
     proofFiles.fill(null); document.querySelectorAll(".drop img").forEach(i => i.hidden = true); resetAi();
     flash("signupMsg", failed
       ? `You're signed up, but ${failed} screenshot(s) didn't upload. Send them to an admin.`
-      : "⚔️ You're signed up! Check the Schedule tab later for your time.", !failed);
+      : "⚔️ You're signed up! Check the Schedule tab later for your time. You can change your times or opt out at the top of this page with your player ID and edit PIN.", !failed);
   } catch (err) {
-    flash("signupMsg", err.message === "image too large" || err.message === "unreadable image"
+    flash("signupMsg", err.userMsg ? err.userMsg : err.message === "image too large" || err.message === "unreadable image"
       ? "One of the screenshots couldn't be read. Try a PNG or JPG."
       : "Sign-up failed. That ID may already be registered, or sign-ups just closed.", false);
   } finally { $("btnSignup").disabled = false; }
@@ -853,6 +978,7 @@ $("signupForm").addEventListener("submit", async e => {
 // ---------- roster ----------
 onSnapshot(collection(db, "signups"), snap => {
   signups = Object.fromEntries(snap.docs.map(d => [d.id, d.data()]));
+  signupsReady = !snap.metadata.fromCache;
   renderRoster(); renderSchedule();
 }, err => { $("roster").innerHTML = `<tr><td class="empty">Couldn't load roster: ${esc(err.message)}</td></tr>`; });
 
@@ -1003,9 +1129,23 @@ $("admDays").addEventListener("change", async e => {
   } catch (err) { alert("Couldn't save: " + err.message); renderAdminDays(); }
 });
 
+// When a player opts out, their schedule spots are left behind (only admins can change the schedule),
+// so an admin's page frees those spots automatically.
+const cleaning = new Set();
+function freeWithdrawnSpots() {
+  if (!isAdmin || !signupsReady) return;
+  for (const [day, slots] of Object.entries(schedules)) {
+    const gone = Object.entries(slots).filter(([k, v]) => !signups[v] && !cleaning.has(day + k));
+    if (!gone.length) continue;
+    gone.forEach(([k]) => cleaning.add(day + k));
+    setDoc(doc(db, "schedule", docId(day)), { day, slots: Object.fromEntries(gone.map(([k]) => [k, deleteField()])) }, { merge: true })
+      .catch(() => {}).finally(() => gone.forEach(([k]) => cleaning.delete(day + k)));
+  }
+}
 function renderRoster() {
   renderApproved();
   if (!isAdmin) return;
+  freeWithdrawnSpots();
   renderAdminDays();
   const everyone = Object.keys(signups);
   const n = f => everyone.filter(f).length;
@@ -1042,7 +1182,7 @@ function renderRoster() {
       ${SPEED_TYPES.map(t => `<td class="num">${fmtDur(d.speedups?.[t.key])}</td>`).join("")}
       <td class="num">${fmtAmount(d.truegold)}</td><td class="num">${fmtAmount(d.dust)}</td>
       <td><button class="btn small" data-proof>${s.proofs ? `🖼️ ${s.proofs}` : "view"}</button></td>
-      <td><span class="pill ${status === "approved" ? "confirmed" : status}">${status}</span>${s.notified ? ` <span class="pill">📨 messaged</span>` : ""}</td>
+      <td><span class="pill ${status === "approved" ? "confirmed" : status}">${status}</span>${s.notified ? ` <span class="pill">📨 messaged</span>` : ""}${s.editedAt ? ` <span class="pill" title="The player changed their days or times after signing up">✏️ changed times</span>` : ""}</td>
       <td style="white-space:nowrap">${actions}</td>
     </tr>`;
   }).join("");
@@ -1063,7 +1203,7 @@ $("roster").addEventListener("click", async e => {
         const taken = schedules[day] || {};
         const already = Object.entries(taken).find(([, v]) => v === pid);
         if (already) { notes.push(`${day}: already at ${slotUtc(+already[0].slice(1))}`); continue; }
-        let free = allTimesFor(pid, day).find(i => !taken["s" + i]);
+        let free = allTimesFor(pid, day).find(i => !signups[taken["s" + i]]);
         if (free != null) { free = await checkFlexible(pid, day, free); if (free == null) { notes.push(`${day}: not scheduled (cancelled), so assign them by hand`); continue; } }
         if (free == null) { notes.push(`${day}: ⚠️ all their picked times are taken, so assign them by hand on the Schedule tab`); continue; }
         b.set(doc(db, "schedule", docId(day)), { day, slots: { ["s" + free]: pid } }, { merge: true });
@@ -1119,6 +1259,7 @@ $("proofModal").addEventListener("click", e => { if (e.target.id === "proofModal
 
 // ---------- check my sign-up (public) ----------
 function renderCheck() {
+  renderEdit(false);
   const q = $("checkQuery").value.trim().toLowerCase();
   if (!q) { $("checkResult").innerHTML = ""; return; }
   const hits = Object.keys(signups).filter(p => p === q || String(signups[p].name || "").toLowerCase() === q);
@@ -1175,7 +1316,8 @@ function renderSchedule() {
   for (let i = 0; i < 48; i++) {
     const pid = slots["s" + i];
     const s = pid ? signups[pid] : null;
-    const name = pid ? (s ? s.name : "(removed)") : "";
+    const name = pid ? (s ? s.name : "(withdrawn)") : "";
+    if (!isAdmin && pid && !s) continue; // a player who opted out
     const mine = q && pid && (name.toLowerCase().includes(q) || pid === q);
     if (!isAdmin && !pid) continue;
     let assign = "";

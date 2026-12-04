@@ -234,6 +234,11 @@
         </table></div>
       </div>
       <div class="card admin-only">
+        <h3>Times by day</h3>
+        <p class="hint">Open a day to see every time players asked for. For each time, pick who gets it from the players who requested it (strongest speedups for that day first). Picking a player who is still waiting for review also approves them. Declined players are not listed.</p>
+        <div id="admDays"></div>
+      </div>
+      <div class="card admin-only">
         <h3>Event settings</h3>
         <div class="grid">
           <div><label>Event title</label><input id="admTitle" maxlength="60"></div>
@@ -846,9 +851,61 @@ function unschedule(batch, pid) {
   for (const [day, slots] of Object.entries(schedules))
     for (const [k, v] of Object.entries(slots)) if (v === pid) batch.set(doc(db, "schedule", docId(day)), { day, slots: { [k]: deleteField() } }, { merge: true });
 }
+// Admin "Times by day": a collapsible box per day; each requested time has a dropdown of the players who asked for it.
+const openAdmDays = new Set();
+function renderAdminDays() {
+  if (!isAdmin) return;
+  const ds = days();
+  if (!ds.length) { $("admDays").innerHTML = `<p class="hint">No days set up yet.</p>`; return; }
+  $("admDays").innerHTML = ds.map((d, di) => {
+    const metric = d.metric, slots = schedules[d.name] || {};
+    const requesters = Object.keys(signups).filter(p => signups[p].days?.includes(d.name) && !isDeclined(p));
+    const assignedAt = {}; for (const [k, v] of Object.entries(slots)) assignedAt[v] = +k.slice(1);
+    const rows = [];
+    for (let i = 0; i < 48; i++) {
+      const pid = slots["s" + i];
+      const asked = requesters.filter(p => slotsFor(p, d.name).includes(i)).sort((a, b) => score(b, metric) - score(a, metric));
+      if (!asked.length && !pid) continue;
+      const opts = asked.map(p => {
+        const elsewhere = assignedAt[p] != null && assignedAt[p] !== i ? ` (now at ${slotUtc(assignedAt[p])})` : "";
+        return `<option value="${esc(p)}" ${p === pid ? "selected" : ""}>${esc(signups[p].name)} · ${fmtDur(score(p, metric))}${isApproved(p) ? "" : " · waiting"}${elsewhere}</option>`;
+      });
+      if (pid && !asked.includes(pid)) opts.unshift(`<option value="${esc(pid)}" selected>${esc(signups[pid]?.name || "(removed player)")} · didn't request this time</option>`);
+      rows.push(`<tr><td><b>${slotUtc(i)}</b></td><td class="tz">${slotLocal(i)}</td><td class="num">${asked.length}</td>
+        <td><select data-di="${di}" data-slot="${i}"><option value="">— nobody —</option>${opts.join("")}</select></td></tr>`);
+    }
+    const filled = Object.keys(slots).length;
+    return `<details data-di="${di}" ${openAdmDays.has(d.name) ? "open" : ""} style="border:1px solid var(--line);border-radius:10px;margin-bottom:10px;background:var(--panel2)">
+      <summary style="padding:12px 14px;cursor:pointer"><b>${esc(d.name)}</b> <span class="tz">· ${requesters.length} players · ${rows.length} times requested · ${filled} assigned</span></summary>
+      <div class="scroll" style="padding:0 14px 14px">${rows.length
+        ? `<table><thead><tr><th>UTC</th><th>Your time</th><th class="num">Requests</th><th>Give this time to</th></tr></thead><tbody>${rows.join("")}</tbody></table>`
+        : `<p class="hint">No one has requested a time for this day yet.</p>`}</div>
+    </details>`;
+  }).join("");
+}
+$("admDays").addEventListener("toggle", e => {
+  const name = days()[+e.target.dataset.di]?.name; if (!name) return;
+  e.target.open ? openAdmDays.add(name) : openAdmDays.delete(name);
+}, true);
+$("admDays").addEventListener("change", async e => {
+  const sel = e.target.closest("select[data-slot]"); if (!sel || !isAdmin) return;
+  const day = days()[+sel.dataset.di]?.name, i = +sel.dataset.slot, pid = sel.value;
+  if (!day) return;
+  if (pid && !isApproved(pid) && !confirm(`${signups[pid].name} is still waiting for review. Approve them and give them ${slotUtc(i)} UTC on ${day}?`)) return renderAdminDays();
+  const update = { ["s" + i]: pid || deleteField() };
+  if (pid) for (const [k, v] of Object.entries(schedules[day] || {})) if (v === pid && k !== "s" + i) update[k] = deleteField();
+  try {
+    const b = writeBatch(db);
+    if (pid && !isApproved(pid)) b.set(doc(db, "signups", pid), { status: "approved" }, { merge: true });
+    b.set(doc(db, "schedule", docId(day)), { day, slots: update }, { merge: true });
+    await b.commit();
+  } catch (err) { alert("Couldn't save: " + err.message); renderAdminDays(); }
+});
+
 function renderRoster() {
   renderApproved();
   if (!isAdmin) return;
+  renderAdminDays();
   const everyone = Object.keys(signups);
   const n = f => everyone.filter(f).length;
   const filter = $("rosterFilter").value;
@@ -991,7 +1048,7 @@ $("checkQuery").addEventListener("input", () => renderCheck());
 onSnapshot(collection(db, "schedule"), snap => {
   schedules = {};
   snap.docs.forEach(d => { const x = d.data(); if (x.day) schedules[x.day] = x.slots || {}; });
-  renderSchedule(); renderApproved();
+  renderSchedule(); renderRoster();
 });
 $("schedDays").addEventListener("click", e => {
   const b = e.target.closest("[data-day]"); if (!b) return;

@@ -1,4 +1,4 @@
-# Kingshot Plan Board
+# JT's Kingshot Planner
 
 A free, fan-made planner for the mobile game **Kingshot**. It's a single HTML page: no install, no account, no server.
 

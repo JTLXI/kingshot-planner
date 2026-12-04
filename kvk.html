@@ -63,6 +63,7 @@
   .drop img { max-width: 100%; max-height: 140px; border-radius: 6px; display: block; margin: 8px auto 0; }
   .drop input { border: none; background: none; padding: 6px 0 0; color: var(--muted); font-size: 13px; }
   .drop input::file-selector-button { background: var(--gold); color: #2b1b05; border: 1px solid #fbe39a; border-radius: 7px; padding: 7px 12px; margin-right: 8px; font-weight: 700; cursor: pointer; }
+  input.ai-filled { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(232,184,74,.25); }
   .admin-only { display: none !important; }
   body.is-admin .admin-only { display: revert !important; }
   body.is-admin nav .admin-only { display: inline-block !important; }
@@ -111,7 +112,14 @@
       </div>
       <form id="signupForm" autocomplete="off" hidden>
         <div class="card">
-          <div class="step"><b>1</b><h3>Your governor</h3></div>
+          <div class="step"><b>1</b><h3>📸 Upload your 3 screenshots *</h3></div>
+          <p class="hint">Start here. Our AI reads your screenshots and fills in your name, ID, power, speedups and True Gold for you. Just check the numbers before you submit. Screenshots are read by Google's Gemini AI and only admins can view them.</p>
+          <div class="proofs" id="proofInputs"></div>
+          <div class="msg" id="aiMsg"></div>
+        </div>
+
+        <div class="card">
+          <div class="step"><b>2</b><h3>Your governor</h3></div>
           <div class="grid">
             <div><label>In-game name *</label><input name="name" maxlength="30" required></div>
             <div><label>Player ID (numbers only) *</label><input name="playerId" inputmode="numeric" pattern="[0-9]{3,15}" maxlength="15" required></div>
@@ -121,8 +129,8 @@
         </div>
 
         <div class="card">
-          <div class="step"><b>2</b><h3>Speedups &amp; items you'll use <span class="tz">(optional)</span></h3></div>
-          <p class="hint">You can skip this step: your screenshots in step 5 are enough. If you want to type them in anyway, use days and hours like <b>45d 6h</b>, or a number of days like <b>45.25</b>. Item amounts accept <b>12k</b> or <b>1.5m</b>.</p>
+          <div class="step"><b>3</b><h3>Speedups &amp; items you'll use</h3></div>
+          <p class="hint">These fill in automatically from your screenshots (highlighted boxes). Fix anything that looks wrong. Speedups are days and hours like <b>45d 6h</b>, or a number of days like <b>45.25</b>. Item amounts accept <b>12k</b> or <b>1.5m</b>.</p>
           <div class="grid">
             <div><label>⏩ General speedups</label><input data-dur="general" placeholder="0d 0h"></div>
             <div><label>⚔️ Troop training speedups</label><input data-dur="troop" placeholder="0d 0h"></div>
@@ -135,12 +143,12 @@
         </div>
 
         <div class="card">
-          <div class="step"><b>3</b><h3>Which days are you signing up for? *</h3></div>
+          <div class="step"><b>4</b><h3>Which days are you signing up for? *</h3></div>
           <div class="checks" id="dayChecks"></div>
         </div>
 
         <div class="card">
-          <div class="step"><b>4</b><h3>Times you can be online (UTC) *</h3></div>
+          <div class="step"><b>5</b><h3>Times you can be online (UTC) *</h3></div>
           <p class="hint">Pick every 30-minute slot that works for you. Admins will give you one specific slot. More choices = better chance of a good slot.</p>
           <div class="row" style="margin:0 0 10px">
             <button type="button" class="btn small" data-slots="all">Select all</button>
@@ -148,12 +156,6 @@
             <span class="tz" id="slotCount">0 selected</span>
           </div>
           <div class="slots" id="slotGrid"></div>
-        </div>
-
-        <div class="card">
-          <div class="step"><b>5</b><h3>Proof screenshots *</h3></div>
-          <p class="hint">All 3 screenshots are required to sign up. Admins read your speedups and items from them. Only admins can see them. Images are shrunk automatically before upload.</p>
-          <div class="proofs" id="proofInputs"></div>
         </div>
 
         <div class="card">
@@ -314,13 +316,41 @@ if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
   throw new Error("Firebase not configured");
 }
 
-const V = "10.12.2";
+const V = "13.4.0";
 const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
 const { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
 const { getFirestore, collection, doc, onSnapshot, setDoc, getDoc, deleteDoc, writeBatch, serverTimestamp, deleteField } =
   await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
 
+// Screenshot auto-fill: Gemini via Firebase AI Logic, protected by App Check (reCAPTCHA Enterprise).
+// The site key is public; it only works on the domains listed for it in Google Cloud.
+const RECAPTCHA_SITE_KEY = "6LeauT4uAAAAAFkjjESQPtItPITMC2ZwW2OwL34t";
+const AI_MODEL = "gemini-flash-latest";
+
 const app = initializeApp(firebaseConfig);
+let aiModel = null; // stays null if AI can't load; the form still works by typing
+try {
+  const { initializeAppCheck, ReCaptchaEnterpriseProvider } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app-check.js`);
+  initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true });
+  const { getAI, getGenerativeModel, GoogleAIBackend, Schema } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-ai.js`);
+  const category = Schema.enumString({ enum: ["general", "troop", "construction", "research", "master"] });
+  aiModel = getGenerativeModel(getAI(app, { backend: new GoogleAIBackend() }), {
+    model: AI_MODEL,
+    generationConfig: {
+      responseMimeType: "application/json",
+      responseSchema: Schema.object({
+        properties: {
+          governorName: Schema.string(), playerId: Schema.string(), allianceTag: Schema.string(), power: Schema.integer(),
+          speedupItems: Schema.array({ items: Schema.object({ properties: { category, minutesEach: Schema.integer(), count: Schema.integer() } }) }),
+          speedupTotals: Schema.array({ items: Schema.object({ properties: { category, minutes: Schema.integer() } }) }),
+          trueGold: Schema.integer(), trueGoldDust: Schema.integer(),
+        },
+        optionalProperties: ["governorName", "playerId", "allianceTag", "power", "speedupItems", "speedupTotals", "trueGold", "trueGoldDust"],
+      }),
+    },
+  });
+} catch (err) { console.warn("Screenshot auto-fill unavailable:", err); }
+
 const auth = getAuth(app);
 const db = getFirestore(app);
 $("app").hidden = false;
@@ -463,7 +493,98 @@ $("proofInputs").addEventListener("change", e => {
   proofFiles[i] = f;
   const img = $("prev" + i);
   if (f) { img.src = URL.createObjectURL(f); img.hidden = false; } else img.hidden = true;
+  aiResults[i] = null;
+  if (f) readProof(+i, f); else applyAi();
 });
+
+// ---------- AI auto-fill from screenshots ----------
+const AI_PROMPT = `You read screenshots from the mobile strategy game Kingshot to fill in a KvK event sign-up form.
+Only report values you can clearly see in this image. Leave out any field that is not visible. Never guess or invent numbers.
+- Profile screen: governorName (exact in-game name), playerId (the governor ID, digits only), allianceTag (the short alliance tag, without brackets), power (full integer, e.g. 45.2M = 45200000).
+- Speedup items (backpack / inventory): add one speedupItems entry for EVERY speedup item shown, with its category, the duration of ONE item in minutes (1 hour = 60, 1 day = 1440) and the quantity owned. Categories: general (universal speedups usable for anything), troop (training), construction (building), research, master. Read quantities carefully, including k/m suffixes.
+- If the screen shows a total time per speedup category instead of individual items, put those totals in speedupTotals (minutes).
+- trueGold and trueGoldDust: owned amounts as integers.`;
+const aiResults = [null, null, null];
+const aiRuns = [0, 0, 0];
+const aiFilled = new Set();
+let aiPending = 0, aiFailed = 0;
+
+function showAiStatus() {
+  if (!aiModel) return;
+  if (aiPending) return flash("aiMsg", `🤖 Reading your screenshot${aiPending > 1 ? "s" : ""}…`, true);
+  if (aiFailed) return flash("aiMsg", "Couldn't read a screenshot automatically. You can type your numbers in steps 2 and 3 instead.", false);
+  if (aiFilled.size) return flash("aiMsg", `✅ Filled in ${aiFilled.size} box${aiFilled.size > 1 ? "es" : ""} from your screenshots. Check the highlighted boxes below.`, true);
+  $("aiMsg").textContent = "";
+}
+
+async function readProof(i, file) {
+  if (!aiModel) return;
+  const run = ++aiRuns[i];
+  aiPending++; showAiStatus();
+  try {
+    const data = (await compressImage(file)).split(",")[1];
+    const res = await aiModel.generateContent([
+      { text: `${AI_PROMPT}\nThe player uploaded this image as their "${PROOF_SLOTS[i].replace(" *", "")}".` },
+      { inlineData: { mimeType: "image/jpeg", data } },
+    ]);
+    if (run === aiRuns[i]) aiResults[i] = JSON.parse(res.response.text());
+  } catch (err) {
+    console.warn("Screenshot read failed:", err);
+    if (run === aiRuns[i]) aiFailed++;
+  } finally {
+    aiPending--;
+    applyAi();
+  }
+}
+
+const durText = min => {
+  const d = Math.floor(min / 1440), h = Math.floor((min % 1440) / 60), m = min % 60;
+  return [d && `${d}d`, h && `${h}h`, m && `${m}m`].filter(Boolean).join(" ") || "0";
+};
+// Merge what the AI read from all screenshots, and fill only boxes the player hasn't typed in themselves.
+function applyAi() {
+  const form = $("signupForm");
+  const firstOf = (key, order, ok) => { for (const i of order) { const v = aiResults[i]?.[key]; if (v != null && ok(v)) return v; } };
+  const name = firstOf("governorName", [2, 0, 1], v => String(v).trim().length > 0);
+  const pid = firstOf("playerId", [2, 0, 1], v => /^[0-9]{3,15}$/.test(String(v).replace(/\D/g, "")));
+  const tag = firstOf("allianceTag", [2, 0, 1], v => String(v).trim().length > 0);
+  const power = firstOf("power", [2, 0, 1], v => Number.isInteger(v) && v > 0);
+  const tg = firstOf("trueGold", [1, 0, 2], v => Number.isInteger(v) && v >= 0);
+  const dust = firstOf("trueGoldDust", [1, 0, 2], v => Number.isInteger(v) && v >= 0);
+  // per screenshot: add up items per category (or use a shown total); across screenshots take the largest, so nothing counts twice
+  const speed = {};
+  for (const r of aiResults) {
+    if (!r) continue;
+    const items = {}, totals = {};
+    for (const it of r.speedupItems || []) if (it.minutesEach > 0 && it.count > 0) items[it.category] = (items[it.category] || 0) + it.minutesEach * it.count;
+    for (const t of r.speedupTotals || []) if (t.minutes > 0) totals[t.category] = Math.max(totals[t.category] || 0, t.minutes);
+    for (const k of new Set([...Object.keys(items), ...Object.keys(totals)])) speed[k] = Math.max(speed[k] || 0, items[k] ?? totals[k]);
+  }
+
+  const put = (inp, val) => {
+    if (!inp) return;
+    if (val == null) { if (aiFilled.has(inp)) { inp.value = ""; inp.classList.remove("ai-filled"); aiFilled.delete(inp); } return; }
+    if (inp.value.trim() && !aiFilled.has(inp)) return; // the player typed this one; leave it alone
+    inp.value = val; inp.classList.add("ai-filled"); aiFilled.add(inp);
+  };
+  put(form.elements.namedItem("name"), name != null ? String(name).trim().slice(0, 30) : null);
+  put(form.elements.namedItem("playerId"), pid != null ? String(pid).replace(/\D/g, "") : null);
+  put(form.elements.namedItem("alliance"), tag != null ? String(tag).replace(/[\[\]]/g, "").trim().slice(0, 10) : null);
+  put(form.elements.namedItem("power"), power ?? null);
+  put(form.elements.namedItem("truegold"), tg ?? null);
+  put(form.elements.namedItem("dust"), dust ?? null);
+  for (const inp of document.querySelectorAll("[data-dur]")) put(inp, speed[inp.dataset.dur] ? durText(Math.round(speed[inp.dataset.dur])) : null);
+  if (!aiPending) aiFailed = aiResults.some((r, i) => proofFiles[i] && !r) ? aiFailed : 0;
+  showAiStatus();
+}
+$("signupForm").addEventListener("input", e => {
+  if (aiFilled.delete(e.target)) e.target.classList.remove("ai-filled");
+});
+function resetAi() {
+  aiResults.fill(null); aiRuns.forEach((_, i) => aiRuns[i]++);
+  for (const inp of aiFilled) inp.classList.remove("ai-filled");
+  aiFilled.clear(); aiFailed = 0; $("aiMsg").textContent = "";
+}
 
 // shrink an image to a JPEG data URL small enough for one database record
 function loadImage(file) {
@@ -508,10 +629,10 @@ $("signupForm").addEventListener("submit", async e => {
   if (!/^[0-9]{3,15}$/.test(playerId)) return flash("signupMsg", "Player ID should be 3–15 digits.", false);
   if (!Number.isFinite(power) || !power) return flash("signupMsg", "Enter your power, like 45200000 or 45.2m.", false);
   if (!Number.isFinite(truegold) || !Number.isFinite(dust)) return flash("signupMsg", "True Gold amounts should be numbers, like 1200 or 12k.", false);
-  if (!chosenDays.length) return flash("signupMsg", "Pick at least one day (step 3).", false);
-  if (!pickedSlots.size) return flash("signupMsg", "Pick at least one time slot (step 4).", false);
+  if (!chosenDays.length) return flash("signupMsg", "Pick at least one day (step 4).", false);
+  if (!pickedSlots.size) return flash("signupMsg", "Pick at least one time slot (step 5).", false);
   const missingProof = proofFiles.findIndex(p => !p);
-  if (missingProof >= 0) return flash("signupMsg", `All 3 screenshots are required (step 5). Missing: ${PROOF_SLOTS[missingProof].replace(" *", "")}.`, false);
+  if (missingProof >= 0) return flash("signupMsg", `All 3 screenshots are required (step 1). Missing: ${PROOF_SLOTS[missingProof].replace(" *", "")}.`, false);
   if (signups[playerId]) return flash("signupMsg", "That player ID is already signed up. Ask an admin to change it.", false);
 
   $("btnSignup").disabled = true;
@@ -540,7 +661,7 @@ $("signupForm").addEventListener("submit", async e => {
       catch { failed++; }
     }
     e.target.reset(); pickedSlots.clear(); syncSlots();
-    proofFiles.fill(null); document.querySelectorAll(".drop img").forEach(i => i.hidden = true);
+    proofFiles.fill(null); document.querySelectorAll(".drop img").forEach(i => i.hidden = true); resetAi();
     flash("signupMsg", failed
       ? `You're signed up, but ${failed} screenshot(s) didn't upload. Send them to an admin.`
       : "⚔️ You're signed up! Check the Schedule tab later for your time.", !failed);

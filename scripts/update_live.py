@@ -2,7 +2,7 @@
 Downloads where every player's city is in a kingdom, so the map can show the real server and block the tiles
 they sit on. Data: the MightPulse API (https://api.mightpulse.com, player positions only; no banners or HQs).
 
-Runs every 6 hours from GitHub Actions (.github/workflows/live.yml). The API key lives only in the
+Runs every 6 hours from GitHub Actions (.github/workflows/live.yml); each kingdom is refreshed about once a day. The API key lives only in the
 repository secret MIGHTPULSE_API_KEY; it is never put in the website. By hand:
     set MIGHTPULSE_API_KEY=kss_...   then   python scripts/update_live.py 1630
 
@@ -29,6 +29,7 @@ UA = "kingshot-planner-live-map/1.0"
 STORED_OK = 6 * 3600     # stored data up to 6 hours old is fine: don't make MightPulse refresh players for us
 RESERVE = 300            # leave this many of the day's requests unused
 MAX_ALLIANCES = 40
+REFRESH_HOURS = 20       # a kingdom costs ~1 request per player, so each one is refreshed about once a day
 
 
 class OutOfRequests(Exception):
@@ -165,6 +166,11 @@ def main() -> int:
         except Exception:
             return ""
     kingdoms.sort(key=age)
+    cutoff = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=REFRESH_HOURS)).isoformat()
+    kingdoms = [k for k in kingdoms if age(k) < cutoff or k in sys.argv[1:]]
+    if not kingdoms:
+        print("every kingdom was refreshed in the last day")
+        return 0
 
     api = Api(key)
     done = 0

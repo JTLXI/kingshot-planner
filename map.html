@@ -529,8 +529,9 @@ function draw() {
   }
   if (opts.names && s >= 7) for (const i of liveVis) {
     const p = live.players[i], c = toScreen(p[0] + 1, toRow(p[1], 2) + 1), px = 2 * s * k * 2;
-    fitText(p[2], c.x, c.y - (p[3] ? 6 : 0), px * .95, "#fff", 12);
-    if (p[3]) fitText(`[${p[3]}]`, c.x, c.y + 7, px * .9, "#cfe3ff", 10);
+    const full = s >= 14;
+    if (full) fitText(p[2], c.x, c.y - (p[3] ? 6 : 0), px * .95, "#fff", 12);
+    if (p[3]) fitText(`[${p[3]}]`, c.x, full ? c.y + 7 : c.y, px * .9, "#cfe3ff", 10);
   }
   const times = marchTimes();
   for (const o of vis) {

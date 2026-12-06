@@ -4,7 +4,7 @@ A free, fan-made KvK sign-up site for the mobile game **Kingshot**, hosted on Gi
 
 ## Kingdoms
 
-Every kingdom has its own sign-ups, schedule, settings and map (Firestore `kingdoms/{number}/…`), opened with `?k=123`.
+Every kingdom has its own sign-ups, schedule and settings (Firestore `kingdoms/{number}/…`), opened with `?k=123`.
 A kingdom's leaders set it up on the start page by picking an **admin key**; that key is the password of a Firebase Auth account
 named `kingdom-{number}@kingshot-planner-7272e.firebaseapp.com`. The site owner (`ADMIN_EMAIL`) is an admin of every kingdom.
 To reset a lost key, delete that kingdom's account in Firebase Authentication; its leaders can then set the kingdom up again

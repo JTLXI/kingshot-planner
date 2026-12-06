@@ -48,3 +48,9 @@ tbody tr:hover td { background: rgba(108, 182, 255, .05); }
 .bar > div { background: linear-gradient(90deg, #3fae78, var(--good)); }
 .bar > div.partial { background: var(--gold); }
 footer { opacity: .8; }
+
+/* site tabs: shown at the top of every page, before choosing a kingdom or signing in */
+.sitetabs { display: flex; gap: 4px; margin-left: auto; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: rgba(15, 26, 49, .7); }
+.sitetabs a { color: var(--muted); text-decoration: none; padding: 7px 14px; border-radius: 7px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.sitetabs a:hover { color: var(--text); background: rgba(108, 182, 255, .12); }
+.sitetabs a.active { color: #1b1405; background: var(--accent); }

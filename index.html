@@ -103,7 +103,7 @@
 <body>
 <header>
   <h1>⚔️ KvK <span>Sign-ups</span> <small id="kdLabel" class="kdlabel" translate="no"></small></h1>
-  <a class="btn small" href="map.html" id="headMap" style="margin-left:auto">🗺️ Free map</a>
+  <div class="sitetabs"><a class="active" href="./" id="headSignups">⚔️ KvK Sign-ups</a><a href="map.html" id="headMap">🗺️ Map</a></div>
   <div class="langbox" translate="no"><span aria-hidden="true">🌐</span> <select id="langSel" aria-label="Language"></select> <span id="langMsg" class="tz"></span></div>
 </header>
 
@@ -995,7 +995,7 @@ async function openKingdom() {
   }
   $("kdLabel").innerHTML = `Kingdom #${KID}<a href="./">change</a>`;
   $("mapLink").href = kingdomUrl(KID, "map.html");
-  $("headMap").href = kingdomUrl(KID, "map.html");
+  $("headMap").href = kingdomUrl(KID, "map.html"); $("headSignups").href = kingdomUrl(KID);
   const st = kingdomStatus(KID);
   if (!st.ok) {
     $("kdMissing").hidden = false;

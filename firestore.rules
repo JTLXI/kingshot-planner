@@ -113,7 +113,7 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time);
       }
 
-      // Event settings, the published schedule and the alliance map: public to read, admin-only to change.
+      // Event settings and the published schedule: public to read, admin-only to change.
       match /settings/{doc} {
         allow read: if true;
         allow write: if isAdmin(kid);
@@ -122,10 +122,16 @@ service cloud.firestore {
         allow read: if true;
         allow write: if isAdmin(kid);
       }
-      match /maps/{doc} {
-        allow read: if true;
-        allow write: if isAdmin(kid);
-      }
+    }
+
+    // ---------------- personal maps ----------------
+    // Everyone's own alliance map: only the signed-in owner can read or change it.
+    match /users/{uid}/maps/{mapId} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow write: if request.auth != null && request.auth.uid == uid && mapId == 'main'
+        && request.resource.data.keys().hasOnly(['alliances', 'objects', 'speed', 'updatedAt'])
+        && request.resource.data.objects is list && request.resource.data.objects.size() <= 5000
+        && request.resource.data.alliances is list && request.resource.data.alliances.size() <= 50;
     }
 
     // ---------------- before kingdoms ----------------

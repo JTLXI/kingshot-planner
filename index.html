@@ -122,6 +122,11 @@
     <div class="kdlist" id="kdList"></div>
   </div>
   <div class="card">
+    <h3>🗺️ Free alliance map</h3>
+    <p class="hint" style="margin-bottom:10px">Plan HQs, banners, cities and bear-trap hives on the real kingdom map. Everyone gets their own map, saved in your browser, or in your account if you sign in with an email.</p>
+    <a class="btn" href="map.html">Open the map</a>
+  </div>
+  <div class="card">
     <h3>👑 Set up sign-ups for your kingdom</h3>
     <p class="hint">For kingdom leaders. Pick an <b>admin key</b> (a password) for your kingdom and share it only with the people who will run sign-ups. It can't be recovered if it's lost, so keep it somewhere safe.</p>
     <form id="claimForm">
@@ -360,7 +365,7 @@
       </div>
       <div class="card" id="ownerCard" hidden>
         <h3>🛡️ Site owner</h3>
-        <p class="hint">Copy the sign-ups, schedule, event settings, screenshots and map from before the site had kingdoms into <b id="ownerKd"></b>. Anything already in this kingdom with the same player ID is overwritten. The old copy is left where it is.</p>
+        <p class="hint">Copy the sign-ups, schedule, event settings and screenshots from before the site had kingdoms into <b id="ownerKd"></b>. Anything already in this kingdom with the same player ID is overwritten. The old copy is left where it is.</p>
         <div class="row" style="margin:0"><button class="btn" id="migrateBtn">Copy old sign-ups into this kingdom</button></div>
         <div class="msg" id="migrateMsg"></div>
       </div>
@@ -682,17 +687,16 @@ $("keyForm").addEventListener("submit", async e => {
 });
 $("migrateBtn").addEventListener("click", async () => {
   if (!isOwner()) return;
-  if (!confirm(`Copy the old sign-ups, schedule, settings, screenshots and map into Kingdom #${KID}?`)) return;
+  if (!confirm(`Copy the old sign-ups, schedule, settings and screenshots into Kingdom #${KID}?`)) return;
   $("migrateBtn").disabled = true; flash("migrateMsg", "Copying…", true);
   try {
     const [s, d, sch] = await Promise.all(["signups", "details", "schedule"].map(c => getDocs(collection(db, c))));
-    const [set, mp] = await Promise.all([getDoc(doc(db, "settings", "kvk")), getDoc(doc(db, "maps", "main"))]);
+    const set = await getDoc(doc(db, "settings", "kvk"));
     const writes = [];
     s.forEach(x => writes.push([kdoc("signups", x.id), x.data()]));
     d.forEach(x => writes.push([kdoc("details", x.id), x.data()]));
     sch.forEach(x => writes.push([kdoc("schedule", x.id), x.data()]));
     if (set.exists()) writes.push([kdoc("settings", "kvk"), set.data()]);
-    if (mp.exists()) writes.push([kdoc("maps", "main"), mp.data()]);
     for (let i = 0; i < writes.length; i += 400) {
       const b = writeBatch(db); for (const [ref, v] of writes.slice(i, i + 400)) b.set(ref, v); await b.commit();
     }
@@ -702,7 +706,7 @@ $("migrateBtn").addEventListener("click", async () => {
       if (p?.exists()) { await setDoc(kdoc("proofs", p.id), p.data()); shots++; }
       flash("migrateMsg", `Copying screenshots… ${shots}`, true);
     }
-    flash("migrateMsg", `Done: copied ${s.size} sign-ups, ${sch.size} schedule days, ${shots} screenshots${set.exists() ? ", the event settings" : ""}${mp.exists() ? " and the map" : ""}.`, true);
+    flash("migrateMsg", `Done: copied ${s.size} sign-ups, ${sch.size} schedule days, ${shots} screenshots${set.exists() ? " and the event settings" : ""}.`, true);
   } catch (err) { console.error(err); flash("migrateMsg", "Copy stopped: " + (err.code || err.message), false); }
   $("migrateBtn").disabled = false;
 });

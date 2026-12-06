@@ -71,7 +71,7 @@
 </head>
 <body>
 <header>
-  <h1>🗺️ Alliance <span>Map</span> <small id="kdLabel" style="font:14px system-ui,sans-serif;color:var(--muted)"></small></h1>
+  <h1>🗺️ Alliance <span>Map</span></h1>
   <nav><a href="./" id="backLink">⚔️ KvK Sign-ups</a></nav>
 </header>
 
@@ -132,6 +132,7 @@
     <!-- admin: seating -->
     <div class="box admin-only">
       <h3>💺 Seat sign-ups <span id="seatCount" class="saved" style="float:right"></span></h3>
+      <div class="row" style="margin:0 0 4px"><label for="seatKid" class="hint" style="margin:0;flex:1">Sign-ups from kingdom #</label><input id="seatKid" inputmode="numeric" maxlength="6" placeholder="e.g. 1630" style="width:100px"></div>
       <label class="chk"><input id="onlyApproved" type="checkbox"> Approved players only</label>
       <label class="chk"><input id="hideSeated" type="checkbox" checked> Hide players already seated</label>
       <div id="seatList" class="names"></div>
@@ -158,16 +159,29 @@
       </div>
     </div>
 
-    <!-- admin login -->
+    <!-- your map: account + files -->
     <div class="box">
-      <div class="player-only">
-        <h3>👑 Admin</h3>
-        <div class="row" style="margin:0"><input id="adminKey" type="password" placeholder="Admin key" style="flex:1"><button class="btn" id="loginBtn">Sign in</button></div>
-        <div id="loginMsg" class="hint"></div>
+      <h3>💾 Your map</h3>
+      <div id="acctOut">
+        <p class="hint" style="margin:0 0 6px">This map is yours: it's saved in this browser. Sign in with an email to keep it on every device.</p>
+        <form id="acctForm">
+          <input id="acctEmail" type="email" placeholder="Email" autocomplete="email" required>
+          <input id="acctPass" type="password" placeholder="Password (6+ characters)" autocomplete="current-password" minlength="6" required style="margin-top:6px">
+          <div class="row"><button class="btn" type="submit">Sign in</button><button class="btn" type="button" id="acctNew">Create account</button><button class="btn" type="button" id="acctReset" style="border:none;background:none;padding:6px 2px;text-decoration:underline">Forgot password?</button></div>
+        </form>
       </div>
-      <div class="admin-only"><div class="row" style="margin:0"><span class="hint" style="flex:1;margin:0">Signed in as admin</span><button class="btn" id="logoutBtn">Sign out</button></div></div>
+      <div id="acctIn" hidden>
+        <div class="row" style="margin:0"><span class="hint" style="flex:1;margin:0">Signed in as <b id="acctWho"></b>. Your map is saved to your account.</span><button class="btn" id="acctOutBtn">Sign out</button></div>
+      </div>
+      <div id="acctMsg" class="hint"></div>
+      <div class="row">
+        <button class="btn" id="fileSave" title="Download this map as a file (to keep or send to someone)">⬇ Download</button>
+        <button class="btn" id="fileOpen" title="Open a map file">⬆ Open file</button>
+        <button class="btn danger" id="mapNew" title="Start a new, empty map">🗑 Start over</button>
+        <input type="file" id="fileIn" accept=".json,application/json" hidden>
+      </div>
     </div>
-    <p class="hint" style="text-align:center">Map data from the community ksmapper dataset. Not affiliated with Century Games.</p>
+    <p class="hint" style="text-align:center">Free for everyone. Map data from the community ksmapper dataset. Not affiliated with Century Games.</p>
   </aside>
 
   <div id="stage">
@@ -183,16 +197,14 @@
 <datalist id="signupNames"></datalist>
 
 <script type="module">
-import { firebaseConfig, ADMIN_EMAIL, kingdomAdminEmail } from "./firebase-config.js";
+import { firebaseConfig } from "./firebase-config.js";
 import { GRID, RINGS, CASTLE, TURRETS, STRUCTURES, TERRAIN_B64, NODES_B64 } from "./map-data.js";
 
 const $ = id => document.getElementById(id);
-// which kingdom's map (?k=123); without one, the sign-ups page lets you pick
-const KID = String(new URLSearchParams(location.search).get("k") || "").replace(/\D/g, "").replace(/^0+/, "").slice(0, 6);
-if (!KID) { location.replace("./"); await new Promise(() => {}); }
-document.title = `Kingdom #${KID} Map · JT's Kingshot Planner`;
-$("kdLabel").textContent = `Kingdom #${KID}`;
-$("backLink").href = `./?k=${KID}`;
+// Everyone gets their own map. ?k=123 only picks which kingdom's sign-ups can be seated on it.
+const cleanKid = v => String(v || "").replace(/\D/g, "").replace(/^0+/, "").slice(0, 6);
+const urlKid = cleanKid(new URLSearchParams(location.search).get("k"));
+if (urlKid) $("backLink").href = `./?k=${urlKid}`;
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let toastTimer;
 function toast(text) { const t = $("toast"); t.textContent = text; t.style.opacity = 1; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.opacity = 0, 3200); }
@@ -918,7 +930,7 @@ function renderSeats() {
   $("seatCount").textContent = `${pool.filter(p => seated.has(p.name)).length}/${pool.length} seated`;
   $("seatList").innerHTML = list.length ? list.map(p => `<button class="btn${p.name === pendingName ? " on" : ""}" data-name="${esc(p.name)}">
       <span>${esc(p.name)}${seated.has(p.name) ? " ✓" : ""}</span><small>${esc(p.alliance ? "[" + p.alliance + "] " : "")}${APPROVED.has(p.status) ? "approved" : esc(p.status || "")}</small></button>`).join("")
-    : `<p class="hint">${signups.length ? "Everyone here is seated." : "No sign-ups yet."}</p>`;
+    : `<p class="hint">${signups.length ? "Everyone here is seated." : $("seatKid").value ? "No sign-ups in this kingdom yet." : "Type a kingdom number to list its sign-ups. You can also type any name on a city."}</p>`;
   $("signupNames").innerHTML = signups.map(p => `<option value="${esc(p.name)}">`).join("");
 }
 $("seatList").onclick = e => {
@@ -948,79 +960,170 @@ document.addEventListener("keydown", e => {
   }
 });
 window.addEventListener("resize", resize);
-window.addEventListener("beforeunload", e => { if (dirty) { saveNow(); e.preventDefault(); } });
+window.addEventListener("pagehide", () => { if (dirty) saveNow(); }); // saves to this browser right away
 
-// ======================= Firebase =======================
-let isAdmin = false, db, saveNow = () => {};
+// ======================= saving =======================
+// Everyone has their own map: it's kept in this browser, and in their account when they sign in with an email.
+let isAdmin = true; // everyone can edit their own map
+document.body.classList.add("is-admin");
+const LOCAL_KEY = "kvk-map-v1";
+const pack = () => ({
+  alliances: layout.alliances.map(({ id, name, color }) => ({ id, name, color })),
+  objects: layout.objects.map(({ t, x, y, a, n }) => ({ t, x, y, a, n: n || "" })),
+  speed: layout.speed || 60,
+});
+function unpack(d) {
+  const keepSel = selected && { x: selected.x, y: selected.y }, keepMulti = [...multi].map(p => ({ x: p.x, y: p.y }));
+  layout = {
+    alliances: (d?.alliances || []).filter(a => a && a.id).map(({ id, name, color }) => ({ id: String(id), name: String(name || "Alliance").slice(0, 30), color: /^#[0-9a-f]{6}$/i.test(color) ? color : COLORS[0] })),
+    objects: (d?.objects || []).filter(o => o && TYPES[o.t] && Number.isInteger(o.x) && Number.isInteger(o.y))
+      .map(({ t, x, y, a, n }) => ({ t, x, y, a: String(a || ""), n: String(n || "").slice(0, 30), id: 0 })),
+    speed: +d?.speed || 60,
+  };
+  rebuildIndex();
+  selected = keepSel ? objAt(keepSel.x, keepSel.y) || null : null;
+  multi = new Set(keepMulti.map(p => objAt(p.x, p.y)).filter(Boolean));
+  if (!alliance(active)) active = layout.alliances[0]?.id || null;
+  terrDirty = true; renderSide(); requestDraw();
+}
+function saveLocal(data = pack()) {
+  try { localStorage.setItem(LOCAL_KEY, JSON.stringify(data)); return true; } catch { return false; }
+}
+let cloud = null; // set while signed in: data => Promise
+let saveNow = async () => {
+  clearTimeout(saveTimer); if (!dirty) return;
+  dirty = false;
+  const data = pack();
+  if (!saveLocal(data)) setSaved("Not saved: this browser's storage is full", true);
+  if (!cloud) { setSaved("Saved on this device ✓"); return; }
+  setSaved("Saving…");
+  try { await cloud(data); if (!dirty) setSaved("Saved to your account ✓"); }
+  catch (err) { console.error(err); setSaved("Saved on this device only: " + (err.code || err.message), true); }
+};
+try { const d = JSON.parse(localStorage.getItem(LOCAL_KEY) || "null"); if (d) unpack(d); } catch {}
+if (!layout.alliances.length) addAlliance(); // a fresh map starts with one alliance ready to place
+renderSide();
+
+// files: download / open / start over
+$("fileSave").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ kingshotMap: 1, ...pack() }, null, 1)], { type: "application/json" }));
+  a.download = `kingshot-map-${new Date().toISOString().slice(0, 10)}.json`; a.click(); URL.revokeObjectURL(a.href);
+};
+$("fileOpen").onclick = () => $("fileIn").click();
+$("fileIn").onchange = async () => {
+  const f = $("fileIn").files[0]; $("fileIn").value = ""; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!Array.isArray(d.objects)) throw new Error("not a map file");
+    if (layout.objects.length && !confirm("Replace your current map with this file? (Ctrl+Z can undo)")) return;
+    remember(); selected = null; multi.clear(); unpack(d); changed(); fitAll(); toast("Map opened");
+  } catch { toast("That file isn't a map from this site"); }
+};
+$("mapNew").onclick = () => {
+  if (!confirm("Start over with an empty map? (Ctrl+Z can undo)")) return;
+  remember(); selected = null; multi.clear(); unpack({}); addAlliance(); changed(); fitAll();
+};
+
 resize(); fitAll();
 await loadTerrain().catch(e => { console.error(e); toast("Couldn't load the terrain"); });
 $("status").textContent = "Move the mouse over the map to see coordinates";
 requestDraw();
 
-if (!firebaseConfig.apiKey) { renderSide(); toast("Firebase isn't set up, so the map can't be saved"); }
+// ======================= Firebase: account + sign-ups =======================
+if (!firebaseConfig.apiKey) setSaved("Saved on this device ✓");
 else {
   const V = "13.4.0";
   const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
-  const { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
-  const { getFirestore, doc, collection, onSnapshot, setDoc, serverTimestamp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
+  const { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut } =
+    await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
+  const { getFirestore, doc, collection, onSnapshot, setDoc, getDoc, serverTimestamp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
   const app = initializeApp(firebaseConfig), auth = getAuth(app);
-  db = getFirestore(app);
-  const mapRef = doc(db, "kingdoms", KID, "maps", "main");
+  const db = getFirestore(app);
 
-  saveNow = async () => {
-    clearTimeout(saveTimer); if (!isAdmin || !dirty) return;
-    dirty = false; setSaved("Saving…");
-    try {
-      await setDoc(mapRef, {
-        alliances: layout.alliances.map(({ id, name, color }) => ({ id, name, color })),
-        objects: layout.objects.map(({ t, x, y, a, n }) => ({ t, x, y, a, n: n || "" })),
-        speed: layout.speed || 60, updatedAt: serverTimestamp(),
-      });
-      if (!dirty) setSaved("Saved ✓");
-    } catch (err) {
-      dirty = true; console.error(err);
-      setSaved(err.code === "permission-denied" ? "Not saved: database rules need updating" : "Not saved: " + (err.code || err.message), true);
-    }
-  };
-
-  let first = true;
-  onSnapshot(mapRef, snap => {
-    if (snap.metadata.hasPendingWrites || (isAdmin && (dirty || drag))) return;
-    const d = snap.data() || {};
-    layout = { alliances: d.alliances || [], objects: (d.objects || []).filter(o => TYPES[o.t]).map(o => ({ ...o, id: 0 })), speed: d.speed || 60 };
-    const keepSel = selected && { x: selected.x, y: selected.y };
-    rebuildIndex();
-    selected = keepSel ? objAt(keepSel.x, keepSel.y) || null : null;
-    multi = new Set([...multi].map(p => objAt(p.x, p.y)).filter(Boolean));
-    if (!alliance(active)) active = layout.alliances[0]?.id || null;
-    terrDirty = true; renderSide();
-    if (first) { first = false; fitAll(); }
-    requestDraw();
-  }, err => { console.error(err); toast(err.code === "permission-denied" ? "The map isn't shared yet (database rules need updating)" : "Couldn't load the map"); });
-
-  onSnapshot(collection(db, "kingdoms", KID, "signups"), snap => {
-    signups = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-      .filter(p => p.name && p.status !== "withdrawn" && p.status !== "declined")
-      .sort((a, b) => (b.power || 0) - (a.power || 0));
-    renderSeats();
-  }, err => console.warn("sign-ups unavailable", err));
-
-  onAuthStateChanged(auth, user => {
-    isAdmin = !!user && (user.email === ADMIN_EMAIL || user.email === kingdomAdminEmail(KID));
-    document.body.classList.toggle("is-admin", isAdmin);
-    if (!isAdmin) { setTool("select"); setPending(null); }
-    renderSide(); requestDraw();
+  // ---- account ----
+  const say = (t, err) => { $("acctMsg").textContent = t; $("acctMsg").style.color = err ? "var(--bad)" : ""; };
+  const authError = err => ({
+    "auth/invalid-credential": "Wrong email or password.", "auth/wrong-password": "Wrong email or password.",
+    "auth/user-not-found": "No account with that email yet. Click Create account.", "auth/invalid-email": "That email doesn't look right.",
+    "auth/email-already-in-use": "That email already has an account. Click Sign in instead.", "auth/weak-password": "Use at least 6 characters for the password.",
+    "auth/too-many-requests": "Too many tries. Wait a few minutes and try again.", "auth/missing-password": "Type a password.",
+  }[err.code] || "Something went wrong: " + (err.code || err.message));
+  $("acctForm").addEventListener("submit", async e => {
+    e.preventDefault(); say("Signing in…");
+    try { await signInWithEmailAndPassword(auth, $("acctEmail").value.trim(), $("acctPass").value); $("acctPass").value = ""; say(""); }
+    catch (err) { say(authError(err), true); }
   });
-  $("loginBtn").onclick = async () => {
-    $("loginMsg").textContent = "Signing in…";
-    const key = $("adminKey").value;
-    for (const email of [kingdomAdminEmail(KID), ADMIN_EMAIL]) {
-      try { await signInWithEmailAndPassword(auth, email, key); $("adminKey").value = ""; $("loginMsg").textContent = ""; return; } catch {}
-    }
-    $("loginMsg").textContent = "Wrong admin key.";
+  $("acctNew").onclick = async () => {
+    if (!$("acctForm").reportValidity()) return;
+    say("Creating your account…");
+    try { await createUserWithEmailAndPassword(auth, $("acctEmail").value.trim(), $("acctPass").value); $("acctPass").value = ""; say(""); }
+    catch (err) { say(authError(err), true); }
   };
-  $("adminKey").addEventListener("keydown", e => { if (e.key === "Enter") $("loginBtn").click(); });
-  $("logoutBtn").onclick = async () => { await saveNow(); signOut(auth); };
+  $("acctReset").onclick = async () => {
+    const email = $("acctEmail").value.trim();
+    if (!email) return say("Type your email first, then click Forgot password.", true);
+    try { await sendPasswordResetEmail(auth, email); say(`If ${email} has an account, an email to reset the password is on its way.`); }
+    catch (err) { say(authError(err), true); }
+  };
+  $("acctOutBtn").onclick = async () => { await saveNow(); await signOut(auth); say("Signed out. The map stays saved on this device."); };
+
+  let unsubMap = null;
+  onAuthStateChanged(auth, async user => {
+    if (unsubMap) { unsubMap(); unsubMap = null; }
+    cloud = null;
+    $("acctOut").hidden = !!user; $("acctIn").hidden = !user;
+    if (!user) { setSaved("Saved on this device ✓"); return; }
+    const m = /^kingdom-(\d+)@/.exec(user.email || "");
+    $("acctWho").textContent = m ? `Kingdom #${m[1]} admin` : user.email;
+    const ref = doc(db, "users", user.uid, "maps", "main");
+    try {
+      await saveNow();
+      const snap = await getDoc(ref), d = snap.data();
+      const mine = pack(), hasLocal = mine.objects.length > 0;
+      if (d && (d.objects?.length || 0) > 0) {
+        // the account's map is the one that counts; this device's map is kept as a backup file in the browser
+        if (hasLocal) try { localStorage.setItem(LOCAL_KEY + "-backup", JSON.stringify(mine)); } catch {}
+        selected = null; multi.clear(); history.length = 0; unpack(d); saveLocal(); fitAll();
+        toast("Opened the map saved in your account");
+      } else {
+        await setDoc(ref, { ...mine, updatedAt: serverTimestamp() });
+        if (hasLocal) toast("Your map is now saved to your account");
+      }
+      cloud = data => setDoc(ref, { ...data, updatedAt: serverTimestamp() });
+      setSaved("Saved to your account ✓");
+      // stay in step with the same account open on another device or tab
+      unsubMap = onSnapshot(ref, s => {
+        if (s.metadata.hasPendingWrites || dirty || drag || !s.exists()) return;
+        const d = s.data(); delete d.updatedAt;
+        const incoming = JSON.stringify({ alliances: (d.alliances || []).map(({ id, name, color }) => ({ id, name, color })),
+          objects: (d.objects || []).map(({ t, x, y, a, n }) => ({ t, x, y, a, n: n || "" })), speed: d.speed || 60 });
+        if (incoming === JSON.stringify(pack())) return; // our own save coming back
+        unpack(d); saveLocal();
+      });
+    } catch (err) {
+      console.error(err);
+      setSaved("Saved on this device only (your account couldn't be reached)", true);
+    }
+  });
+
+  // ---- sign-ups to seat (any kingdom's sign-up list is public) ----
+  let unsubSignups = null;
+  function watchSignups(kid) {
+    if (unsubSignups) { unsubSignups(); unsubSignups = null; }
+    signups = []; renderSeats();
+    if (!kid) return;
+    try { localStorage.setItem("kvk-map-kingdom", kid); } catch {}
+    unsubSignups = onSnapshot(collection(db, "kingdoms", kid, "signups"), snap => {
+      signups = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .filter(p => p.name && p.status !== "withdrawn" && p.status !== "declined")
+        .sort((a, b) => (b.power || 0) - (a.power || 0));
+      renderSeats();
+    }, err => { console.warn("sign-ups unavailable", err); renderSeats(); });
+  }
+  $("seatKid").value = urlKid || cleanKid(localStorage.getItem("kvk-map-kingdom")) || cleanKid(localStorage.getItem("kvk-kingdom"));
+  $("seatKid").addEventListener("change", () => { $("seatKid").value = cleanKid($("seatKid").value); watchSignups($("seatKid").value); });
+  watchSignups($("seatKid").value);
 }
 </script>
 </body>

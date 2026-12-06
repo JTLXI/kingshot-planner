@@ -1,0 +1,48 @@
+# Every 6 hours: download where every player's city is (MightPulse API) for the kingdoms that use the site,
+# so the map's "Real server" layer shows them. Needs the repository secret MIGHTPULSE_API_KEY.
+name: Update live server map
+
+on:
+  schedule:
+    - cron: "41 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      kingdoms:
+        description: "Extra kingdom numbers, comma separated (optional)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: live-map
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download player positions
+        env:
+          MIGHTPULSE_API_KEY: ${{ secrets.MIGHTPULSE_API_KEY }}
+          LIVE_KINGDOMS: "1630,${{ github.event.inputs.kingdoms }}"
+        run: python scripts/update_live.py
+      - name: Save and publish if it changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -A live
+          if git diff --cached --quiet; then echo "Nothing new."; exit 0; fi
+          git config user.name "live-map-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update live server map"
+          git pull --rebase -q
+          git push
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" || true

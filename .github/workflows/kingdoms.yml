@@ -1,0 +1,41 @@
+# Once a day: read which Kingshot kingdoms have opened and update kingdoms.json,
+# so new kingdoms appear on the site and unlock the day after their first castle battle.
+name: Update kingdom list
+
+on:
+  schedule:
+    - cron: "17 1 * * *" # every day at 01:17 UTC
+  workflow_dispatch: {}   # "Run workflow" button in the Actions tab
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: kingdoms
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Update kingdoms.json
+        run: python scripts/update_kingdoms.py
+      - name: Save and publish if it changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- kingdoms.json; then echo "No new kingdoms."; exit 0; fi
+          git config user.name "kingdom-list-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add kingdoms.json
+          git commit -m "Update kingdom list"
+          git pull --rebase -q
+          git push
+          # pushes made by this job don't always start a Pages build, so ask for one
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" || true

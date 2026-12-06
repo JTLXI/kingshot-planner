@@ -18,6 +18,9 @@
   nav button { background: none; border: none; color: var(--muted); padding: 10px 14px; font-size: 15px; cursor: pointer; border-bottom: 3px solid transparent; }
   nav a.navlink { color: var(--muted); padding: 10px 14px; font-size: 15px; text-decoration: none; border-bottom: 3px solid transparent; font-family: "Cinzel", Georgia, serif; font-weight: 600; letter-spacing: .5px; }
   nav a.navlink:hover { color: var(--text); }
+  .kdlabel { font-size: 14px; font-family: system-ui, sans-serif; letter-spacing: 0; margin-left: 6px; }
+  .kdlabel a { color: var(--muted); font-size: 12.5px; margin-left: 6px; }
+  .kdlist { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   main { max-width: 1250px; margin: 0 auto; padding: 20px; }
   section.tab { display: none; } section.tab.active { display: block; }
   h2 { font-size: 22px; margin: 0 0 4px; }
@@ -98,7 +101,7 @@
 </head>
 <body>
 <header>
-  <h1>⚔️ KvK <span>Sign-ups</span></h1>
+  <h1>⚔️ KvK <span>Sign-ups</span> <small id="kdLabel" class="kdlabel" translate="no"></small></h1>
   <div class="langbox" translate="no"><span aria-hidden="true">🌐</span> <select id="langSel" aria-label="Language"></select> <span id="langMsg" class="tz"></span></div>
 </header>
 
@@ -107,13 +110,51 @@
   <p class="hint" style="margin:0">The site owner still needs to add the Firebase settings to <code>firebase-config.js</code>.</p>
 </div>
 
+<main id="kingdomPick" hidden style="max-width:760px">
+  <div class="card">
+    <h2>Choose your kingdom</h2>
+    <p class="hint">Every kingdom has its own sign-ups, schedule and map. Type your kingdom number (it's on your profile in-game), or pick it from the list.</p>
+    <form class="row" id="pickForm" style="margin:0">
+      <input id="pickNum" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="Kingdom number, e.g. 123" style="max-width:240px">
+      <button class="btn primary" type="submit">Open</button>
+    </form>
+    <div class="msg" id="pickMsg"></div>
+    <div class="kdlist" id="kdList"></div>
+  </div>
+  <div class="card">
+    <h3>👑 Set up sign-ups for your kingdom</h3>
+    <p class="hint">For kingdom leaders. Pick an <b>admin key</b> (a password) for your kingdom and share it only with the people who will run sign-ups. It can't be recovered if it's lost, so keep it somewhere safe.</p>
+    <form id="claimForm">
+      <div class="grid">
+        <div><label for="claimNum">Kingdom number</label><input id="claimNum" inputmode="numeric" pattern="[0-9]*" maxlength="6" required></div>
+        <div><label for="claimKey">Admin key (8+ characters)</label><input id="claimKey" type="password" minlength="8" autocomplete="new-password" required></div>
+        <div><label for="claimKey2">Type the key again</label><input id="claimKey2" type="password" minlength="8" autocomplete="new-password" required></div>
+      </div>
+      <div class="row"><button class="btn primary" type="submit">Set up my kingdom</button></div>
+      <div class="msg" id="claimMsg"></div>
+    </form>
+  </div>
+</main>
+
+<main id="kdMissing" hidden style="max-width:760px">
+  <div class="card">
+    <h2 id="kdMissingTitle">This kingdom isn't set up yet</h2>
+    <p class="hint">No one has set up sign-ups for this kingdom on this site yet. If you're one of its leaders, you can set it up with an admin key.</p>
+    <div class="row"><a class="btn primary" id="kdSetupLink" href="./?pick=1">Set it up</a><a class="btn" href="./?pick=1">Choose another kingdom</a></div>
+    <div id="kdOwnerBox" hidden style="margin-top:14px">
+      <p class="hint" style="margin:0">You're signed in as the site owner.</p>
+      <div class="row"><button class="btn" id="kdOwnerCreate">Create this kingdom (no admin key yet)</button></div>
+    </div>
+  </div>
+</main>
+
 <div id="app" hidden>
   <nav id="tabs">
     <button data-tab="signup" class="active">📝 Sign Up</button>
     <button data-tab="schedule">🕒 Schedule</button>
     <button data-tab="roster">✅ Approved</button>
     <button data-tab="admin" class="admin-only">👑 Admin</button>
-    <a href="map.html" class="navlink">🗺️ Map</a>
+    <a href="map.html" class="navlink" id="mapLink">🗺️ Map</a>
   </nav>
   <main>
     <div class="card">
@@ -307,6 +348,22 @@
         </div>
         <div class="msg" id="admMsg"></div>
       </div>
+      <div class="card admin-only" id="keyCard">
+        <h3>🔑 Kingdom admin key</h3>
+        <p class="hint" id="keyHint">Change the key your kingdom's admins use to unlock this page. Everyone who uses the old key will need the new one.</p>
+        <form class="row" id="keyForm" style="margin:0">
+          <input id="newKey" type="password" minlength="8" placeholder="New key (8+ characters)" autocomplete="new-password" style="max-width:220px" required>
+          <input id="newKey2" type="password" minlength="8" placeholder="Type it again" autocomplete="new-password" style="max-width:220px" required>
+          <button class="btn" type="submit">Change key</button>
+        </form>
+        <div class="msg" id="keyMsg"></div>
+      </div>
+      <div class="card" id="ownerCard" hidden>
+        <h3>🛡️ Site owner</h3>
+        <p class="hint">Copy the sign-ups, schedule, event settings, screenshots and map from before the site had kingdoms into <b id="ownerKd"></b>. Anything already in this kingdom with the same player ID is overwritten. The old copy is left where it is.</p>
+        <div class="row" style="margin:0"><button class="btn" id="migrateBtn">Copy old sign-ups into this kingdom</button></div>
+        <div class="msg" id="migrateMsg"></div>
+      </div>
     </section>
 
     <div class="card" id="loginCard">
@@ -339,7 +396,7 @@
 <footer>Fan-made tool. Not affiliated with or endorsed by Century Games.</footer>
 
 <script type="module">
-import { firebaseConfig, ADMIN_EMAIL } from "./firebase-config.js";
+import { firebaseConfig, ADMIN_EMAIL, kingdomAdminEmail } from "./firebase-config.js";
 
 // ---------- helpers ----------
 const $ = id => document.getElementById(id);
@@ -419,8 +476,8 @@ if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
 
 const V = "13.4.0";
 const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
-const { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
-const { getFirestore, collection, doc, onSnapshot, setDoc, getDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp, deleteField } =
+const { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword, updatePassword } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
+const { getFirestore, collection, doc, onSnapshot, setDoc, getDoc, getDocs, updateDoc, deleteDoc, writeBatch, serverTimestamp, deleteField } =
   await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
 
 // Screenshot auto-fill: Gemini via Firebase AI Logic, protected by App Check (reCAPTCHA Enterprise).
@@ -486,7 +543,20 @@ try {
 
 const auth = getAuth(app);
 const db = getFirestore(app);
-$("app").hidden = false;
+
+// ---------- kingdom ----------
+// Every kingdom has its own sign-ups, schedule, settings and map under kingdoms/{number}/…
+// The page picks the kingdom from ?k=123 (or the last one you opened).
+const params = new URLSearchParams(location.search);
+const cleanKid = v => String(v || "").replace(/\D/g, "").replace(/^0+/, "").slice(0, 6);
+const KID = cleanKid(params.get("k"));
+const kdoc = (...path) => doc(db, "kingdoms", KID, ...path);
+const kcol = (...path) => collection(db, "kingdoms", KID, ...path);
+function kingdomUrl(kid, page = "./") {
+  const p = new URLSearchParams(location.search); p.set("k", kid); p.delete("pick"); p.delete("claim");
+  return `${page}?${p}`;
+}
+let kingdomOpen = false;
 
 // ---------- state ----------
 let isAdmin = false;
@@ -566,13 +636,24 @@ $("tabs").addEventListener("click", e => {
 });
 
 // ---------- auth ----------
-onAuthStateChanged(auth, user => {
-  isAdmin = !!user && user.email === ADMIN_EMAIL;
+let authUser = null;
+const isOwner = () => authUser?.email === ADMIN_EMAIL;
+onAuthStateChanged(auth, user => { authUser = user; applyAuth(); });
+function applyAuth() {
+  const user = authUser;
+  if (!kingdomOpen) { $("kdOwnerBox").hidden = !isOwner(); return; }
+  isAdmin = !!user && (user.email === ADMIN_EMAIL || user.email === kingdomAdminEmail(KID));
+  $("ownerCard").hidden = !(isAdmin && isOwner());
+  const kingdomKey = isAdmin && !isOwner();
+  $("keyForm").hidden = !kingdomKey;
+  $("keyHint").textContent = kingdomKey
+    ? "Change the key your kingdom's admins use to unlock this page. Everyone who uses the old key will need the new one."
+    : "You're signed in as the site owner. To change this kingdom's key, sign out and sign in with the kingdom's key.";
   renderEdit();
   document.body.classList.toggle("is-admin", isAdmin);
   $("loginCard").hidden = isAdmin;
   if (isAdmin && !unsubDetails) {
-    unsubDetails = onSnapshot(collection(db, "details"), snap => {
+    unsubDetails = onSnapshot(kcol("details"), snap => {
       details = Object.fromEntries(snap.docs.map(d => [d.id, d.data()]));
       renderRoster(); renderSchedule();
     });
@@ -580,11 +661,50 @@ onAuthStateChanged(auth, user => {
   if (!isAdmin && document.querySelector("#tabs .active")?.dataset.tab === "admin") document.querySelector('#tabs [data-tab="signup"]').click();
   draftDays = null;
   renderSettings(); renderRoster(); renderSchedule();
-});
+}
 $("loginForm").addEventListener("submit", async e => {
   e.preventDefault(); $("loginMsg").textContent = "";
-  try { await signInWithEmailAndPassword(auth, ADMIN_EMAIL, $("adminKey").value); $("adminKey").value = ""; }
+  const key = $("adminKey").value;
+  // the kingdom's own key first, then the site owner's
+  try { await signInWithEmailAndPassword(auth, kingdomAdminEmail(KID), key); $("adminKey").value = ""; return; } catch {}
+  try { await signInWithEmailAndPassword(auth, ADMIN_EMAIL, key); $("adminKey").value = ""; }
   catch { flash("loginMsg", "Wrong admin key.", false); }
+});
+$("keyForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const k1 = $("newKey").value, k2 = $("newKey2").value;
+  if (k1.length < 8) return flash("keyMsg", "Use at least 8 characters.", false);
+  if (k1 !== k2) return flash("keyMsg", "The two keys don't match.", false);
+  try { await updatePassword(auth.currentUser, k1); $("newKey").value = $("newKey2").value = ""; flash("keyMsg", "Key changed. Share the new key with your other admins.", true); }
+  catch (err) {
+    flash("keyMsg", err.code === "auth/requires-recent-login" ? "For safety, sign out and sign in again with the old key, then change it." : "Couldn't change the key: " + (err.code || err.message), false);
+  }
+});
+$("migrateBtn").addEventListener("click", async () => {
+  if (!isOwner()) return;
+  if (!confirm(`Copy the old sign-ups, schedule, settings, screenshots and map into Kingdom #${KID}?`)) return;
+  $("migrateBtn").disabled = true; flash("migrateMsg", "Copying…", true);
+  try {
+    const [s, d, sch] = await Promise.all(["signups", "details", "schedule"].map(c => getDocs(collection(db, c))));
+    const [set, mp] = await Promise.all([getDoc(doc(db, "settings", "kvk")), getDoc(doc(db, "maps", "main"))]);
+    const writes = [];
+    s.forEach(x => writes.push([kdoc("signups", x.id), x.data()]));
+    d.forEach(x => writes.push([kdoc("details", x.id), x.data()]));
+    sch.forEach(x => writes.push([kdoc("schedule", x.id), x.data()]));
+    if (set.exists()) writes.push([kdoc("settings", "kvk"), set.data()]);
+    if (mp.exists()) writes.push([kdoc("maps", "main"), mp.data()]);
+    for (let i = 0; i < writes.length; i += 400) {
+      const b = writeBatch(db); for (const [ref, v] of writes.slice(i, i + 400)) b.set(ref, v); await b.commit();
+    }
+    let shots = 0; // screenshots are big, so one at a time
+    for (const x of s.docs) for (let i = 0; i < 3; i++) {
+      const p = await getDoc(doc(db, "proofs", `${x.id}_${i}`)).catch(() => null);
+      if (p?.exists()) { await setDoc(kdoc("proofs", p.id), p.data()); shots++; }
+      flash("migrateMsg", `Copying screenshots… ${shots}`, true);
+    }
+    flash("migrateMsg", `Done: copied ${s.size} sign-ups, ${sch.size} schedule days, ${shots} screenshots${set.exists() ? ", the event settings" : ""}${mp.exists() ? " and the map" : ""}.`, true);
+  } catch (err) { console.error(err); flash("migrateMsg", "Copy stopped: " + (err.code || err.message), false); }
+  $("migrateBtn").disabled = false;
 });
 $("admLogout").addEventListener("click", () => signOut(auth));
 
@@ -783,8 +903,67 @@ $("langSel").addEventListener("change", e => {
 new MutationObserver(scheduleScan).observe(document.body, { childList: true, subtree: true, characterData: true });
 // pop-up messages (confirm / alert / prompt) are translated too, once their text has been translated
 for (const k of ["alert", "confirm", "prompt"]) { const orig = window[k].bind(window); window[k] = (msg, ...rest) => orig(typeof msg === "string" ? tr(msg) : msg, ...rest); }
+
+// ---------- kingdom picker / gate ----------
+$("pickForm").addEventListener("submit", e => {
+  e.preventDefault(); const kid = cleanKid($("pickNum").value);
+  if (!kid) return flash("pickMsg", "Type your kingdom number.", false);
+  location.href = kingdomUrl(kid);
+});
+$("claimForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const kid = cleanKid($("claimNum").value), k1 = $("claimKey").value, k2 = $("claimKey2").value;
+  if (!kid) return flash("claimMsg", "Type your kingdom number.", false);
+  if (k1.length < 8) return flash("claimMsg", "Use at least 8 characters for the key.", false);
+  if (k1 !== k2) return flash("claimMsg", "The two keys don't match.", false);
+  flash("claimMsg", "Setting up…", true);
+  try {
+    await createUserWithEmailAndPassword(auth, kingdomAdminEmail(kid), k1);
+  } catch (err) {
+    if (err.code !== "auth/email-already-in-use") return flash("claimMsg", "Couldn't set it up: " + (err.code || err.message), false);
+    // already has a key: only carry on if this is that key (e.g. a set-up that was interrupted)
+    try { await signInWithEmailAndPassword(auth, kingdomAdminEmail(kid), k1); }
+    catch { return flash("claimMsg", `Kingdom #${kid} is already set up. Ask its leaders for the admin key.`, false); }
+  }
+  try { await setDoc(doc(db, "kingdoms", kid), { createdAt: serverTimestamp() }, { merge: true }); }
+  catch (err) { return flash("claimMsg", "Couldn't save the kingdom: " + (err.code || err.message), false); }
+  location.href = kingdomUrl(kid);
+});
+$("kdOwnerCreate").addEventListener("click", async () => {
+  try { await setDoc(doc(db, "kingdoms", KID), { createdAt: serverTimestamp() }, { merge: true }); location.reload(); }
+  catch (err) { alert("Couldn't create it: " + (err.code || err.message)); }
+});
+
+async function openKingdom() {
+  if (!KID) {
+    const last = cleanKid(localStorage.getItem("kvk-kingdom"));
+    if (last && !params.has("pick") && !params.has("claim")) { location.replace(kingdomUrl(last)); return false; }
+    $("kingdomPick").hidden = false;
+    const pre = cleanKid(params.get("claim"));
+    if (pre) { $("claimNum").value = pre; $("claimForm").scrollIntoView(); }
+    getDocs(collection(db, "kingdoms")).then(snap => {
+      const ids = snap.docs.map(d => d.id).filter(id => /^\d+$/.test(id)).sort((a, b) => a - b);
+      $("kdList").innerHTML = ids.map(id => `<a class="btn small" href="${esc(kingdomUrl(id))}" translate="no">#${id}</a>`).join("");
+    }).catch(err => console.warn("kingdom list unavailable", err));
+    return false;
+  }
+  $("kdLabel").innerHTML = `Kingdom #${KID}<a href="./?pick=1">change</a>`;
+  $("mapLink").href = kingdomUrl(KID, "map.html");
+  let exists = false;
+  try { exists = (await getDoc(doc(db, "kingdoms", KID))).exists(); } catch (err) { console.warn(err); }
+  if (!exists) {
+    $("kdMissing").hidden = false;
+    $("kdMissingTitle").textContent = `Kingdom #${KID} isn't set up yet`;
+    $("kdSetupLink").href = `./?claim=${KID}`;
+    return false;
+  }
+  localStorage.setItem("kvk-kingdom", KID);
+  $("app").hidden = false;
+  return true;
+}
+if (!(await openKingdom())) { applyAuth(); setLang(lang); await new Promise(() => {}); } // stop here: the picker or "not set up" page is showing
 // ---------- settings ----------
-onSnapshot(doc(db, "settings", "kvk"), snap => {
+onSnapshot(kdoc("settings", "kvk"), snap => {
   settings = { title: "KvK", date: "", open: false, days: [], metrics: {}, ...(snap.data() || {}) };
   if (!currentDay || !settings.days.includes(currentDay)) currentDay = settings.days[0] || null;
   renderSettings(); renderDayChecks(); renderSchedule(); renderRoster();
@@ -838,7 +1017,7 @@ $("admSave").addEventListener("click", async () => {
   if (!list.length) return flash("admMsg", "Add at least one day.", false);
   if (new Set(list.map(d => d.name)).size !== list.length) return flash("admMsg", "Day names must be different.", false);
   try {
-    await setDoc(doc(db, "settings", "kvk"), {
+    await setDoc(kdoc("settings", "kvk"), {
       title: $("admTitle").value.trim() || "KvK",
       date: $("admDate").value.trim(),
       open: $("admOpen").value === "true",
@@ -1044,7 +1223,7 @@ $("editSave").addEventListener("click", async () => {
   const r = editPicker.collect();
   if (r.error) return flash("editMsg", r.error, false);
   try {
-    await updateDoc(doc(db, "signups", pid), { days: r.days, slotsByDay: r.slotsByDay, flexByDay: r.flexByDay, editedAt: serverTimestamp() });
+    await updateDoc(kdoc("signups", pid), { days: r.days, slotsByDay: r.slotsByDay, flexByDay: r.flexByDay, editedAt: serverTimestamp() });
     editLoaded = null; // reload from what was saved
     flash("editMsg", "✓ Saved. Your new times are in.", true);
   } catch (err) { flash("editMsg", "Couldn't save: " + (err.code === "permission-denied" ? "the site's database rules need updating; tell an admin." : err.message), false); }
@@ -1053,7 +1232,7 @@ $("editOptOut").addEventListener("click", async () => {
   const pid = editPid; if (!pid || !signups[pid]) return;
   if (!confirm("Withdraw your sign-up? You'll be taken off the schedule and won't be considered for a time.")) return;
   try {
-    await updateDoc(doc(db, "signups", pid), { status: "withdrawn", editedAt: serverTimestamp() });
+    await updateDoc(kdoc("signups", pid), { status: "withdrawn", editedAt: serverTimestamp() });
     flash("editMsg", "You've opted out. Your sign-up has been withdrawn.", true);
   } catch (err) { flash("editMsg", "Couldn't opt out: " + (err.code === "permission-denied" ? "the site's database rules need updating; tell an admin." : err.message), false); }
 });
@@ -1368,7 +1547,7 @@ $("signupForm").addEventListener("submit", async e => {
     flash("signupMsg", "Submitting…", true);
     const save = async (perDay, withDiscord, withFlex, withStats) => {
       const batch = writeBatch(db);
-      batch.set(doc(db, "signups", playerId), {
+      batch.set(kdoc("signups", playerId), {
         name: String(f.get("name")).trim().slice(0, 30), playerId,
         alliance: String(f.get("alliance")).trim().slice(0, 10), power,
         days: chosenDays, status: "pending", proofs: images.length, createdAt: serverTimestamp(),
@@ -1377,7 +1556,7 @@ $("signupForm").addEventListener("submit", async e => {
         // public copy of the totals, so every player can see the rankings (must match the private copy)
         ...(withStats ? { stats: { speedups, truegold, dust } } : {}),
       });
-      batch.set(doc(db, "details", playerId), {
+      batch.set(kdoc("details", playerId), {
         speedups, truegold, dust, slots: allSlots,
         notes: String(f.get("notes")).trim().slice(0, 200), createdAt: serverTimestamp(),
         ...(withDiscord && discord ? { discord } : {}),
@@ -1394,7 +1573,7 @@ $("signupForm").addEventListener("submit", async e => {
     let failed = 0;
     for (const im of images) {
       flash("signupMsg", `Uploading screenshot ${im.i + 1}…`, true);
-      try { await setDoc(doc(db, "proofs", `${playerId}_${im.i}`), { data: im.data, label: im.label, createdAt: serverTimestamp() }); }
+      try { await setDoc(kdoc("proofs", `${playerId}_${im.i}`), { data: im.data, label: im.label, createdAt: serverTimestamp() }); }
       catch { failed++; }
     }
     e.target.reset(); pickedSlots.clear(); flexSlots.clear(); pickMode.clear(); renderDayChecks();
@@ -1410,7 +1589,7 @@ $("signupForm").addEventListener("submit", async e => {
 });
 
 // ---------- roster ----------
-onSnapshot(collection(db, "signups"), snap => {
+onSnapshot(kcol("signups"), snap => {
   signups = Object.fromEntries(snap.docs.map(d => [d.id, d.data()]));
   signupsReady = !snap.metadata.fromCache;
   refreshProtect(); // keep player names untranslated
@@ -1482,7 +1661,7 @@ async function copyText(text) {
 // take a player out of every day's schedule (inside a batch)
 function unschedule(batch, pid) {
   for (const [day, slots] of Object.entries(schedules))
-    for (const [k, v] of Object.entries(slots)) if (v === pid) batch.set(doc(db, "schedule", docId(day)), { day, slots: { [k]: deleteField() } }, { merge: true });
+    for (const [k, v] of Object.entries(slots)) if (v === pid) batch.set(kdoc("schedule", docId(day)), { day, slots: { [k]: deleteField() } }, { merge: true });
 }
 // Admin "Times by day": a collapsible box per day; each requested time has a dropdown of the players who asked for it.
 const openAdmDays = new Set();
@@ -1575,8 +1754,8 @@ $("admDays").addEventListener("change", async e => {
   if (pid) for (const [k, v] of Object.entries(schedules[day] || {})) if (v === pid && k !== "s" + i) update[k] = deleteField();
   try {
     const b = writeBatch(db);
-    if (pid && !isApproved(pid)) b.set(doc(db, "signups", pid), { status: "approved" }, { merge: true });
-    b.set(doc(db, "schedule", docId(day)), { day, slots: update }, { merge: true });
+    if (pid && !isApproved(pid)) b.set(kdoc("signups", pid), { status: "approved" }, { merge: true });
+    b.set(kdoc("schedule", docId(day)), { day, slots: update }, { merge: true });
     await b.commit();
   } catch (err) { alert("Couldn't save: " + err.message); renderAdminDays(); }
 });
@@ -1590,7 +1769,7 @@ function freeWithdrawnSpots() {
     const gone = Object.entries(slots).filter(([k, v]) => (!signups[v] || isWithdrawn(v)) && !cleaning.has(day + k));
     if (!gone.length) continue;
     gone.forEach(([k]) => cleaning.add(day + k));
-    setDoc(doc(db, "schedule", docId(day)), { day, slots: Object.fromEntries(gone.map(([k]) => [k, deleteField()])) }, { merge: true })
+    setDoc(kdoc("schedule", docId(day)), { day, slots: Object.fromEntries(gone.map(([k]) => [k, deleteField()])) }, { merge: true })
       .catch(() => {}).finally(() => gone.forEach(([k]) => cleaning.delete(day + k)));
   }
 }
@@ -1606,7 +1785,7 @@ function publishStats() {
     const stats = { speedups: d.speedups || {}, truegold: d.truegold || 0, dust: d.dust || 0 };
     if (sameJson(s.stats, stats)) continue;
     publishing.add(pid);
-    updateDoc(doc(db, "signups", pid), { stats }).catch(() => {}).finally(() => publishing.delete(pid));
+    updateDoc(kdoc("signups", pid), { stats }).catch(() => {}).finally(() => publishing.delete(pid));
   }
 }
 function renderRoster() {
@@ -1667,11 +1846,11 @@ $("roster").addEventListener("click", async e => {
   }
   try {
     if (btn.matches("[data-restore]")) {
-      await setDoc(doc(db, "signups", pid), { status: "pending" }, { merge: true });
+      await setDoc(kdoc("signups", pid), { status: "pending" }, { merge: true });
     } else if (btn.matches("[data-approve]")) {
       // Approve, and put them on each day's schedule at the first of their picked times that's still free.
       const b = writeBatch(db);
-      b.set(doc(db, "signups", pid), { status: "approved" }, { merge: true });
+      b.set(kdoc("signups", pid), { status: "approved" }, { merge: true });
       const notes = [];
       for (const day of signups[pid].days || []) {
         if (!days().some(d => d.name === day)) continue;
@@ -1681,7 +1860,7 @@ $("roster").addEventListener("click", async e => {
         let free = allTimesFor(pid, day).find(i => !signups[taken["s" + i]]);
         if (free != null) { free = await checkFlexible(pid, day, free); if (free == null) { notes.push(`${day}: not scheduled (cancelled), so assign them by hand`); continue; } }
         if (free == null) { notes.push(`${day}: ⚠️ all their picked times are taken, so assign them by hand on the Schedule tab`); continue; }
-        b.set(doc(db, "schedule", docId(day)), { day, slots: { ["s" + free]: pid } }, { merge: true });
+        b.set(kdoc("schedule", docId(day)), { day, slots: { ["s" + free]: pid } }, { merge: true });
         notes.push(`${day}: ${slotUtc(free)} UTC`);
       }
       await b.commit();
@@ -1689,7 +1868,7 @@ $("roster").addEventListener("click", async e => {
     } else if (btn.matches("[data-decline]")) {
       if (!confirm(`Decline ${name}? They'll be taken off the schedule and won't show on the Approved tab.`)) return;
       const b = writeBatch(db);
-      b.set(doc(db, "signups", pid), { status: "declined" }, { merge: true });
+      b.set(kdoc("signups", pid), { status: "declined" }, { merge: true });
       unschedule(b, pid);
       await b.commit();
       const discord = details[pid]?.discord;
@@ -1699,14 +1878,14 @@ $("roster").addEventListener("click", async e => {
         `\n\nAfter you've messaged them, use "📋 Copy decline message" again any time; it also marks them as messaged.`);
     } else if (btn.matches("[data-msg]")) {
       await copyText(declineMessage(pid));
-      await setDoc(doc(db, "signups", pid), { notified: true }, { merge: true });
+      await setDoc(kdoc("signups", pid), { notified: true }, { merge: true });
       const discord = details[pid]?.discord;
       alert(`Decline message copied.${discord ? ` Send it to ${discord} on Discord.` : ` No Discord username; message them in-game (ID ${pid}).`} Marked as messaged.`);
     } else if (btn.matches("[data-del]")) {
       if (!confirm(`Remove ${name}'s sign-up and screenshots completely? This can't be undone.`)) return;
       const b = writeBatch(db);
-      b.delete(doc(db, "signups", pid)); b.delete(doc(db, "details", pid));
-      for (let i = 0; i < 3; i++) b.delete(doc(db, "proofs", `${pid}_${i}`));
+      b.delete(kdoc("signups", pid)); b.delete(kdoc("details", pid));
+      for (let i = 0; i < 3; i++) b.delete(kdoc("proofs", `${pid}_${i}`));
       unschedule(b, pid);
       await b.commit();
     }
@@ -1721,7 +1900,7 @@ async function openProof(pid) {
      ${d.discord ? `<span>Discord: <b>${esc(d.discord)}</b></span>` : ""}${(s.days || []).map(day => `<span>${esc(day)}: ${timesText(pid, day)}</span>`).join("")}${d.notes ? `<span>Notes: ${esc(d.notes)}</span>` : ""}`;
   $("proofImgs").innerHTML = `<p class="hint">Loading screenshots…</p>`;
   $("proofModal").classList.add("show");
-  const shots = await Promise.all([0, 1, 2].map(i => getDoc(doc(db, "proofs", `${pid}_${i}`)).catch(() => null)));
+  const shots = await Promise.all([0, 1, 2].map(i => getDoc(kdoc("proofs", `${pid}_${i}`)).catch(() => null)));
   const html = shots.filter(x => x?.exists()).map(x => {
     const p = x.data();
     return String(p.data).startsWith("data:image/")
@@ -1768,7 +1947,7 @@ function renderCheck() {
 $("checkQuery").addEventListener("input", () => renderCheck());
 
 // ---------- schedule ----------
-onSnapshot(collection(db, "schedule"), snap => {
+onSnapshot(kcol("schedule"), snap => {
   schedules = {};
   snap.docs.forEach(d => { const x = d.data(); if (x.day) schedules[x.day] = x.slots || {}; });
   renderSchedule(); renderRoster();
@@ -1829,7 +2008,7 @@ $("schedBody").addEventListener("change", async e => {
   if (!confirmTimeChange(currentDay, i, pid)) return renderSchedule();
   const update = { ["s" + i]: pid || deleteField() };
   if (pid) for (const [k, v] of Object.entries(schedules[currentDay] || {})) if (v === pid && k !== "s" + i) update[k] = deleteField();
-  try { await setDoc(doc(db, "schedule", docId(currentDay)), { day: currentDay, slots: update }, { merge: true }); }
+  try { await setDoc(kdoc("schedule", docId(currentDay)), { day: currentDay, slots: update }, { merge: true }); }
   catch (err) { alert("Couldn't save: " + err.message); }
 });
 $("btnAuto").addEventListener("click", async () => {
@@ -1849,13 +2028,13 @@ $("btnAuto").addEventListener("click", async () => {
   }
   const missed = order.length - placed.size;
   try {
-    await setDoc(doc(db, "schedule", docId(currentDay)), { day: currentDay, slots: taken });
+    await setDoc(kdoc("schedule", docId(currentDay)), { day: currentDay, slots: taken });
     alert(`Assigned ${Object.keys(taken).length} players.${missed ? ` ${missed} couldn't get any of their picked times; assign them by hand.` : ""}`);
   } catch (err) { alert("Couldn't save: " + err.message); }
 });
 $("btnClearDay").addEventListener("click", async () => {
   if (!currentDay || !confirm(`Clear every slot for ${currentDay}?`)) return;
-  try { await setDoc(doc(db, "schedule", docId(currentDay)), { day: currentDay, slots: {} }); }
+  try { await setDoc(kdoc("schedule", docId(currentDay)), { day: currentDay, slots: {} }); }
   catch (err) { alert("Couldn't clear: " + err.message); }
 });
 
@@ -1877,6 +2056,9 @@ $("admCsv").addEventListener("click", () => {
 });
 // start in the saved (or browser) language, now that everything on the page exists
 setLang(lang);
+kingdomOpen = true;
+$("ownerKd").textContent = `Kingdom #${KID}`;
+applyAuth();
 </script>
 </body>
 </html>

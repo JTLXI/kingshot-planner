@@ -12,3 +12,7 @@ export const firebaseConfig = {
 // The email of the admin account you create in Firebase Authentication.
 // Admins only type the password (the "admin key") on the site.
 export const ADMIN_EMAIL = "joestin222@gmail.com";
+
+// Each kingdom's admin account (its "admin key" is this account's password). No email is ever sent to it.
+// Must match kingdomAdmin() in firestore.rules.
+export const kingdomAdminEmail = kid => `kingdom-${kid}@kingshot-planner-7272e.firebaseapp.com`;

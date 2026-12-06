@@ -71,8 +71,8 @@
 </head>
 <body>
 <header>
-  <h1>🗺️ Alliance <span>Map</span></h1>
-  <nav><a href="./">⚔️ KvK Sign-ups</a></nav>
+  <h1>🗺️ Alliance <span>Map</span> <small id="kdLabel" style="font:14px system-ui,sans-serif;color:var(--muted)"></small></h1>
+  <nav><a href="./" id="backLink">⚔️ KvK Sign-ups</a></nav>
 </header>
 
 <div id="wrap">
@@ -183,10 +183,16 @@
 <datalist id="signupNames"></datalist>
 
 <script type="module">
-import { firebaseConfig, ADMIN_EMAIL } from "./firebase-config.js";
+import { firebaseConfig, ADMIN_EMAIL, kingdomAdminEmail } from "./firebase-config.js";
 import { GRID, RINGS, CASTLE, TURRETS, STRUCTURES, TERRAIN_B64, NODES_B64 } from "./map-data.js";
 
 const $ = id => document.getElementById(id);
+// which kingdom's map (?k=123); without one, the sign-ups page lets you pick
+const KID = String(new URLSearchParams(location.search).get("k") || "").replace(/\D/g, "").replace(/^0+/, "").slice(0, 6);
+if (!KID) { location.replace("./"); await new Promise(() => {}); }
+document.title = `Kingdom #${KID} Map · JT's Kingshot Planner`;
+$("kdLabel").textContent = `Kingdom #${KID}`;
+$("backLink").href = `./?k=${KID}`;
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let toastTimer;
 function toast(text) { const t = $("toast"); t.textContent = text; t.style.opacity = 1; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.opacity = 0, 3200); }
@@ -959,7 +965,7 @@ else {
   const { getFirestore, doc, collection, onSnapshot, setDoc, serverTimestamp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
   const app = initializeApp(firebaseConfig), auth = getAuth(app);
   db = getFirestore(app);
-  const mapRef = doc(db, "maps", "main");
+  const mapRef = doc(db, "kingdoms", KID, "maps", "main");
 
   saveNow = async () => {
     clearTimeout(saveTimer); if (!isAdmin || !dirty) return;
@@ -992,7 +998,7 @@ else {
     requestDraw();
   }, err => { console.error(err); toast(err.code === "permission-denied" ? "The map isn't shared yet (database rules need updating)" : "Couldn't load the map"); });
 
-  onSnapshot(collection(db, "signups"), snap => {
+  onSnapshot(collection(db, "kingdoms", KID, "signups"), snap => {
     signups = snap.docs.map(d => ({ id: d.id, ...d.data() }))
       .filter(p => p.name && p.status !== "withdrawn" && p.status !== "declined")
       .sort((a, b) => (b.power || 0) - (a.power || 0));
@@ -1000,15 +1006,18 @@ else {
   }, err => console.warn("sign-ups unavailable", err));
 
   onAuthStateChanged(auth, user => {
-    isAdmin = !!user && user.email === ADMIN_EMAIL;
+    isAdmin = !!user && (user.email === ADMIN_EMAIL || user.email === kingdomAdminEmail(KID));
     document.body.classList.toggle("is-admin", isAdmin);
     if (!isAdmin) { setTool("select"); setPending(null); }
     renderSide(); requestDraw();
   });
   $("loginBtn").onclick = async () => {
     $("loginMsg").textContent = "Signing in…";
-    try { await signInWithEmailAndPassword(auth, ADMIN_EMAIL, $("adminKey").value); $("adminKey").value = ""; $("loginMsg").textContent = ""; }
-    catch { $("loginMsg").textContent = "Wrong admin key."; }
+    const key = $("adminKey").value;
+    for (const email of [kingdomAdminEmail(KID), ADMIN_EMAIL]) {
+      try { await signInWithEmailAndPassword(auth, email, key); $("adminKey").value = ""; $("loginMsg").textContent = ""; return; } catch {}
+    }
+    $("loginMsg").textContent = "Wrong admin key.";
   };
   $("adminKey").addEventListener("keydown", e => { if (e.key === "Enter") $("loginBtn").click(); });
   $("logoutBtn").onclick = async () => { await saveNow(); signOut(auth); };

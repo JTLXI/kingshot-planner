@@ -2,117 +2,137 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Must match ADMIN_EMAIL in firebase-config.js
-    function isAdmin() {
+    // The site owner: admin of every kingdom. Must match ADMIN_EMAIL in firebase-config.js
+    function isOwner() {
       return request.auth != null && request.auth.token.email == 'joestin222@gmail.com';
     }
-    function settings() {
-      return get(/databases/$(database)/documents/settings/kvk).data;
-    }
-    function signupPath(pid) {
-      return /databases/$(database)/documents/signups/$(pid);
-    }
-    function detailsPath(pid) {
-      return /databases/$(database)/documents/details/$(pid);
+    // A kingdom's admins share one account; its password is the kingdom's admin key.
+    // Must match kingdomAdminEmail() in firebase-config.js
+    function isAdmin(kid) {
+      return isOwner() || (request.auth != null
+        && request.auth.token.email == 'kingdom-' + kid + '@kingshot-planner-7272e.firebaseapp.com');
     }
     function isAmount(v) {
       return v is int && v >= 0 && v < 1000000000000;
     }
 
-    // PUBLIC part of a sign-up: name, alliance, power, days, the times picked for each day, status, totals.
-    match /signups/{pid} {
+    // ---------------- kingdoms ----------------
+    // kingdoms/{kid}: exists once a kingdom is set up. Anyone can see which kingdoms exist.
+    match /kingdoms/{kid} {
       allow read: if true;
-      allow create: if settings().open == true
-        && pid.matches('^[0-9]{3,15}$')
-        && existsAfter(detailsPath(pid))
-        && request.resource.data.keys().hasOnly(['name', 'playerId', 'alliance', 'power', 'days', 'status', 'proofs', 'createdAt', 'slotsByDay', 'flexByDay', 'stats'])
-        && (!('slotsByDay' in request.resource.data)
-            || (request.resource.data.slotsByDay is map
-                && request.resource.data.slotsByDay.keys().hasOnly(request.resource.data.days)))
-        && (!('flexByDay' in request.resource.data)
-            || (request.resource.data.flexByDay is map
-                && request.resource.data.flexByDay.keys().hasOnly(request.resource.data.days)))
-        // public copy of the totals (for the rankings players see): must match the private copy exactly
-        && (!('stats' in request.resource.data)
-            || (request.resource.data.stats.keys().hasOnly(['speedups', 'truegold', 'dust'])
-                && request.resource.data.stats.speedups == getAfter(detailsPath(pid)).data.speedups
-                && request.resource.data.stats.truegold == getAfter(detailsPath(pid)).data.truegold
-                && request.resource.data.stats.dust == getAfter(detailsPath(pid)).data.dust))
-        && request.resource.data.keys().hasAll(['name', 'playerId', 'alliance', 'power', 'days', 'status', 'proofs', 'createdAt'])
-        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 30
-        && request.resource.data.playerId == pid
-        && request.resource.data.alliance is string && request.resource.data.alliance.size() <= 10
-        && isAmount(request.resource.data.power)
-        && request.resource.data.days is list && request.resource.data.days.size() >= 1 && request.resource.data.days.size() <= 10
-        && request.resource.data.days.hasOnly(settings().days)
-        && request.resource.data.status == 'pending'
-        && request.resource.data.proofs == 3
-        && request.resource.data.createdAt == request.time;
-      // Admins can change anything. Players (after the site's mood check) can only change their days
-      // and times, or withdraw (status -> 'withdrawn'). Withdrawing is reversible by an admin (Restore).
-      allow update: if isAdmin() || (resource.data.status != 'withdrawn'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['days', 'slotsByDay', 'flexByDay', 'editedAt', 'status'])
-        && (request.resource.data.status == resource.data.status || request.resource.data.status == 'withdrawn')
-        && request.resource.data.days is list && request.resource.data.days.size() >= 1 && request.resource.data.days.size() <= 10
-        && request.resource.data.days.hasOnly(settings().days)
-        && (!('slotsByDay' in request.resource.data)
-            || (request.resource.data.slotsByDay is map && request.resource.data.slotsByDay.keys().hasOnly(request.resource.data.days)))
-        && (!('flexByDay' in request.resource.data)
-            || (request.resource.data.flexByDay is map && request.resource.data.flexByDay.keys().hasOnly(request.resource.data.days)))
-        && request.resource.data.editedAt == request.time);
-      allow delete: if isAdmin();
+      allow create, update: if kid.matches('^[1-9][0-9]{0,5}$') && isAdmin(kid)
+        && request.resource.data.keys().hasOnly(['createdAt', 'name']);
+      allow delete: if isOwner();
+
+      function settings() {
+        return get(/databases/$(database)/documents/kingdoms/$(kid)/settings/kvk).data;
+      }
+      function signupPath(pid) {
+        return /databases/$(database)/documents/kingdoms/$(kid)/signups/$(pid);
+      }
+      function detailsPath(pid) {
+        return /databases/$(database)/documents/kingdoms/$(kid)/details/$(pid);
+      }
+
+      // PUBLIC part of a sign-up: name, alliance, power, days, the times picked for each day, status, totals.
+      match /signups/{pid} {
+        allow read: if true;
+        allow create: if isAdmin(kid) || (settings().open == true
+          && pid.matches('^[0-9]{3,15}$')
+          && existsAfter(detailsPath(pid))
+          && request.resource.data.keys().hasOnly(['name', 'playerId', 'alliance', 'power', 'days', 'status', 'proofs', 'createdAt', 'slotsByDay', 'flexByDay', 'stats'])
+          && (!('slotsByDay' in request.resource.data)
+              || (request.resource.data.slotsByDay is map
+                  && request.resource.data.slotsByDay.keys().hasOnly(request.resource.data.days)))
+          && (!('flexByDay' in request.resource.data)
+              || (request.resource.data.flexByDay is map
+                  && request.resource.data.flexByDay.keys().hasOnly(request.resource.data.days)))
+          // public copy of the totals (for the rankings players see): must match the private copy exactly
+          && (!('stats' in request.resource.data)
+              || (request.resource.data.stats.keys().hasOnly(['speedups', 'truegold', 'dust'])
+                  && request.resource.data.stats.speedups == getAfter(detailsPath(pid)).data.speedups
+                  && request.resource.data.stats.truegold == getAfter(detailsPath(pid)).data.truegold
+                  && request.resource.data.stats.dust == getAfter(detailsPath(pid)).data.dust))
+          && request.resource.data.keys().hasAll(['name', 'playerId', 'alliance', 'power', 'days', 'status', 'proofs', 'createdAt'])
+          && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 30
+          && request.resource.data.playerId == pid
+          && request.resource.data.alliance is string && request.resource.data.alliance.size() <= 10
+          && isAmount(request.resource.data.power)
+          && request.resource.data.days is list && request.resource.data.days.size() >= 1 && request.resource.data.days.size() <= 10
+          && request.resource.data.days.hasOnly(settings().days)
+          && request.resource.data.status == 'pending'
+          && request.resource.data.proofs == 3
+          && request.resource.data.createdAt == request.time);
+        // Admins can change anything. Players (after the site's mood check) can only change their days
+        // and times, or withdraw (status -> 'withdrawn'). Withdrawing is reversible by an admin (Restore).
+        allow update: if isAdmin(kid) || (resource.data.status != 'withdrawn'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['days', 'slotsByDay', 'flexByDay', 'editedAt', 'status'])
+          && (request.resource.data.status == resource.data.status || request.resource.data.status == 'withdrawn')
+          && request.resource.data.days is list && request.resource.data.days.size() >= 1 && request.resource.data.days.size() <= 10
+          && request.resource.data.days.hasOnly(settings().days)
+          && (!('slotsByDay' in request.resource.data)
+              || (request.resource.data.slotsByDay is map && request.resource.data.slotsByDay.keys().hasOnly(request.resource.data.days)))
+          && (!('flexByDay' in request.resource.data)
+              || (request.resource.data.flexByDay is map && request.resource.data.flexByDay.keys().hasOnly(request.resource.data.days)))
+          && request.resource.data.editedAt == request.time);
+        allow delete: if isAdmin(kid);
+      }
+
+      // PRIVATE part (admin-only to read): speedups, True Gold, preferred times, notes, Discord username.
+      match /details/{pid} {
+        allow read, update, delete: if isAdmin(kid);
+        allow create: if isAdmin(kid) || (!exists(signupPath(pid)) && existsAfter(signupPath(pid))
+          && request.resource.data.keys().hasOnly(['speedups', 'truegold', 'dust', 'slots', 'notes', 'createdAt', 'discord'])
+          && (!('discord' in request.resource.data)
+              || (request.resource.data.discord is string && request.resource.data.discord.size() <= 40))
+          && request.resource.data.keys().hasAll(['speedups', 'truegold', 'dust', 'slots', 'notes', 'createdAt'])
+          && request.resource.data.speedups.keys().hasOnly(['general', 'troop', 'construction', 'master', 'research'])
+          && request.resource.data.speedups.keys().hasAll(['general', 'troop', 'construction', 'master', 'research'])
+          && isAmount(request.resource.data.speedups.general)
+          && isAmount(request.resource.data.speedups.troop)
+          && isAmount(request.resource.data.speedups.construction)
+          && isAmount(request.resource.data.speedups.master)
+          && isAmount(request.resource.data.speedups.research)
+          && isAmount(request.resource.data.truegold)
+          && isAmount(request.resource.data.dust)
+          && request.resource.data.slots is list && request.resource.data.slots.size() >= 1 && request.resource.data.slots.size() <= 48
+          && request.resource.data.slots.hasOnly([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47])
+          && request.resource.data.notes is string && request.resource.data.notes.size() <= 200
+          && request.resource.data.createdAt == request.time);
+      }
+
+      // Screenshots (admin-only to view). Up to 3 per player, uploaded within 15 min of signing up.
+      match /proofs/{proofId} {
+        allow read, delete: if isAdmin(kid);
+        allow create: if isAdmin(kid) || (proofId.matches('^[0-9]{3,15}_[0-2]$')
+          && exists(signupPath(proofId.split('_')[0]))
+          && request.time < get(signupPath(proofId.split('_')[0])).data.createdAt + duration.value(15, 'm')
+          && request.resource.data.keys().hasOnly(['data', 'label', 'createdAt'])
+          && request.resource.data.data is string && request.resource.data.data.size() < 950000
+          && request.resource.data.label is string && request.resource.data.label.size() <= 40
+          && request.resource.data.createdAt == request.time);
+      }
+
+      // Event settings, the published schedule and the alliance map: public to read, admin-only to change.
+      match /settings/{doc} {
+        allow read: if true;
+        allow write: if isAdmin(kid);
+      }
+      match /schedule/{doc} {
+        allow read: if true;
+        allow write: if isAdmin(kid);
+      }
+      match /maps/{doc} {
+        allow read: if true;
+        allow write: if isAdmin(kid);
+      }
     }
 
-    // PRIVATE part (admin-only to read): speedups, True Gold, preferred times, notes, Discord username.
-    match /details/{pid} {
-      allow read, update: if isAdmin();
-      allow delete: if isAdmin();
-      allow create: if !exists(signupPath(pid)) && existsAfter(signupPath(pid))
-        && request.resource.data.keys().hasOnly(['speedups', 'truegold', 'dust', 'slots', 'notes', 'createdAt', 'discord'])
-        && (!('discord' in request.resource.data)
-            || (request.resource.data.discord is string && request.resource.data.discord.size() <= 40))
-        && request.resource.data.keys().hasAll(['speedups', 'truegold', 'dust', 'slots', 'notes', 'createdAt'])
-        && request.resource.data.speedups.keys().hasOnly(['general', 'troop', 'construction', 'master', 'research'])
-        && request.resource.data.speedups.keys().hasAll(['general', 'troop', 'construction', 'master', 'research'])
-        && isAmount(request.resource.data.speedups.general)
-        && isAmount(request.resource.data.speedups.troop)
-        && isAmount(request.resource.data.speedups.construction)
-        && isAmount(request.resource.data.speedups.master)
-        && isAmount(request.resource.data.speedups.research)
-        && isAmount(request.resource.data.truegold)
-        && isAmount(request.resource.data.dust)
-        && request.resource.data.slots is list && request.resource.data.slots.size() >= 1 && request.resource.data.slots.size() <= 48
-        && request.resource.data.slots.hasOnly([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47])
-        && request.resource.data.notes is string && request.resource.data.notes.size() <= 200
-        && request.resource.data.createdAt == request.time;
-    }
-
-    // Screenshots (admin-only to view). Up to 3 per player, uploaded within 15 min of signing up.
-    match /proofs/{proofId} {
-      allow read: if isAdmin();
-      allow delete: if isAdmin();
-      allow create: if proofId.matches('^[0-9]{3,15}_[0-2]$')
-        && exists(signupPath(proofId.split('_')[0]))
-        && request.time < get(signupPath(proofId.split('_')[0])).data.createdAt + duration.value(15, 'm')
-        && request.resource.data.keys().hasOnly(['data', 'label', 'createdAt'])
-        && request.resource.data.data is string && request.resource.data.data.size() < 950000
-        && request.resource.data.label is string && request.resource.data.label.size() <= 40
-        && request.resource.data.createdAt == request.time;
-    }
-
-    // Event settings and the published time-slot schedule: public to read, admin-only to change.
-    match /settings/{doc} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-    match /schedule/{doc} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-    // Alliance map (seating chart + hives): everyone can view, only the admin can edit.
-    match /maps/{doc} {
-      allow read: if true;
-      allow write: if isAdmin();
+    // ---------------- before kingdoms ----------------
+    // The old sign-ups (from before the site had kingdoms): only the owner can read them (to copy them
+    // into a kingdom) or delete them.
+    match /{coll}/{id} {
+      allow read, delete: if isOwner() && coll in ['signups', 'details', 'proofs', 'settings', 'schedule', 'maps'];
     }
 
     match /{document=**} {

@@ -54,3 +54,4 @@ footer { opacity: .8; }
 .sitetabs a { color: var(--muted); text-decoration: none; padding: 7px 14px; border-radius: 7px; font-size: 14px; font-weight: 600; white-space: nowrap; }
 .sitetabs a:hover { color: var(--text); background: rgba(108, 182, 255, .12); }
 .sitetabs a.active { color: #1b1405; background: var(--accent); }
+[hidden] { display: none !important; }

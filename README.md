@@ -14,6 +14,10 @@ with a new key (its data is kept).
 
 A GitHub Actions job (`.github/workflows/kingdoms.yml`, daily at 01:17 UTC, or **Actions → Update kingdom list → Run workflow**) runs `scripts/update_kingdoms.py`. It reads the public kingdom age tracker on kingshot.net and updates `kingdoms.json`: the newest kingdom, plus each new kingdom's first castle battle (day 54). The site opens a kingdom the day after that; older kingdoms are open right away.
 
+## Real server layer
+
+The map's **Real server** box shows every player's city in a kingdom (from the [MightPulse](https://mightpulse.com) API) and stops you building on top of them. `scripts/update_live.py` runs every 6 hours (`.github/workflows/live.yml`) and writes `live/{kingdom}.json` for kingdom 1630 and every kingdom set up on the site. It needs a MightPulse API key in the repository secret `MIGHTPULSE_API_KEY` (the key is never put in the website). Banners and HQs aren't in the API; the box links to MightPulse's live map for those.
+
 ## Features
 
 - **Account check**: players set a mood (emoji + title) picked for their player ID and upload a profile screenshot; Gemini AI checks the mood and player ID.

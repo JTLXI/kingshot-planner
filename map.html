@@ -84,6 +84,16 @@
       <div id="findList" class="names"></div>
     </div>
 
+    <!-- the real server: player cities from MightPulse -->
+    <div class="box">
+      <h3>🔴 Real server</h3>
+      <div class="row" style="margin:0 0 4px"><label for="liveKid" class="hint" style="margin:0;flex:1">Kingdom #</label><input id="liveKid" inputmode="numeric" maxlength="6" placeholder="e.g. 1630" style="width:100px"></div>
+      <label class="chk"><input id="liveOn" type="checkbox" checked> Show real player cities</label>
+      <label class="chk"><input id="liveBlock" type="checkbox" checked> Don't let me build on top of them</label>
+      <p class="hint" id="liveInfo" style="margin:4px 0 8px"></p>
+      <a class="btn" id="liveOpen" target="_blank" rel="noopener" hidden style="display:block;text-align:center;color:var(--text);text-decoration:none">🔴 Live map with banners &amp; HQs ↗</a>
+    </div>
+
     <!-- admin: tools -->
     <div class="box admin-only">
       <h3>🛠️ Build <span id="saved" class="saved" style="float:right"></span></h3>
@@ -289,6 +299,8 @@ let multi = new Set(); // several selected pieces (moved together)
 let tool = "select";
 let pendingName = null; // sign-up being seated
 const hidden = new Set(); // alliance ids hidden in the view
+// the real server: player cities [x, y, name, tag, power, tc] (in-game coords), and which one is on each tile
+const live = { kid: "", players: [], occ: null, on: true, block: true, focus: null };
 
 const alliance = id => layout.alliances.find(a => a.id === id);
 const colorOf = o => alliance(o.a)?.color || "#999";
@@ -330,6 +342,7 @@ function whyBlocked(t, x, y, ignore = 0) {
     const k = yy * GRID + xx, tv = terrain[k];
     if (tv) return tv >= 3 ? "a resource tile" : tv === 1 ? "mountains" : "a lake";
     if (occ[k] && !ignored(occ[k])) return "something is already there";
+    if (live.block && live.on && live.occ?.[k]) return `${live.players[live.occ[k] - 1][2] || "a player"}'s city (real server)`;
   }
   if (t !== "city" && overlaps(x, y, x2, y2, RUINS)) return "the Ruins (no HQ, banners or traps)";
   if (t === "hq" && overlaps(x, y, x2, y2, FERTILE)) return "the Fertile ring (HQ only goes in Plains or Badlands)";
@@ -446,6 +459,22 @@ function draw() {
     g.stroke();
   }
 
+  // real server: player cities
+  const liveVis = [];
+  if (live.on && live.players.length) {
+    g.lineWidth = Math.max(1, Math.min(2, s / 4)) / s; g.strokeStyle = "rgba(255,255,255,.95)";
+    live.players.forEach((p, i) => {
+      const x = p[0], y = toRow(p[1], 2);
+      if (x + 2 < vb.x1 || x > vb.x2 || y + 2 < vb.y1 || y > vb.y2) return;
+      liveVis.push(i);
+      g.fillStyle = liveColor(p[3]); g.fillRect(x + .12, y + .12, 1.76, 1.76); g.strokeRect(x + .12, y + .12, 1.76, 1.76);
+    });
+    if (live.focus != null) {
+      const p = live.players[live.focus];
+      if (p) { g.strokeStyle = "#fbe39a"; g.lineWidth = 3 / s; g.strokeRect(p[0] - .3, toRow(p[1], 2) - .3, 2.6, 2.6); }
+    }
+  }
+
   // pieces
   const vis = [];
   for (const o of layout.objects) {
@@ -497,6 +526,11 @@ function draw() {
       const c = toScreen((st.x1 + st.x2) / 2, (st.y1 + st.y2) / 2);
       label(st.name, c.x, c.y + (st.x2 - st.x1) * s * k * .75 + 8, 11);
     }
+  }
+  if (opts.names && s >= 7) for (const i of liveVis) {
+    const p = live.players[i], c = toScreen(p[0] + 1, toRow(p[1], 2) + 1), px = 2 * s * k * 2;
+    fitText(p[2], c.x, c.y - (p[3] ? 6 : 0), px * .95, "#fff", 12);
+    if (p[3]) fitText(`[${p[3]}]`, c.x, c.y + 7, px * .9, "#cfe3ff", 10);
   }
   const times = marchTimes();
   for (const o of vis) {
@@ -756,9 +790,11 @@ function showStatus(t) {
 }
 function hideTip() { $("tip").style.display = "none"; }
 function showTip(e, t) {
-  const o = objAt(t.x, t.y), st = o ? null : structAt(t.x, t.y);
+  const o = objAt(t.x, t.y), lp = o ? null : liveAt(t.x, t.y), st = o || lp ? null : structAt(t.x, t.y);
   let html = "";
-  if (o) {
+  if (lp) {
+    html = `<b>${esc(lp[2])}</b>${lp[3] ? ` [${esc(lp[3])}]` : ""}<br><span class="hint">Real player · ${fmtPower(lp[4])} power${lp[5] ? ` · TC ${lp[5]}` : ""} · X ${lp[0]} Y ${lp[1]}</span>`;
+  } else if (o) {
     const al = alliance(o.a), z = TYPES[o.t].size;
     html = `<b>${esc(o.n || TYPES[o.t].label)}</b>${o.n && o.t !== "city" ? ` <span class="hint">${TYPES[o.t].label}</span>` : ""}<br>
       <span style="color:${esc(al?.color)}">■</span> ${esc(al?.name || "")} · X ${o.x} Y ${toGameY(o.y, z)}`;
@@ -909,16 +945,68 @@ function renderFind() {
   const q = $("find").value.trim().toLowerCase();
   if (!q) { $("findList").innerHTML = ""; return; }
   const hits = layout.objects.filter(o => o.n && o.n.toLowerCase().includes(q)).slice(0, 30);
-  $("findList").innerHTML = hits.length ? hits.map(o => `<button class="btn" data-id="${o.id}">${esc(o.n)} <small>${esc(alliance(o.a)?.name || "")}</small></button>`).join("")
+  const liveHits = live.on ? live.players.map((p, i) => [p, i]).filter(([p]) => p[2].toLowerCase().includes(q) || (p[3] && `[${p[3]}]`.toLowerCase().includes(q))).slice(0, 30) : [];
+  $("findList").innerHTML = hits.length || liveHits.length
+    ? hits.map(o => `<button class="btn" data-id="${o.id}">${esc(o.n)} <small>${esc(alliance(o.a)?.name || "")}</small></button>`).join("")
+      + liveHits.map(([p, i]) => `<button class="btn" data-live="${i}">🔴 ${esc(p[2])} <small>${p[3] ? `[${esc(p[3])}] ` : ""}real server</small></button>`).join("")
     : `<p class="hint">No one called that is on the map yet.</p>`;
 }
 $("find").addEventListener("input", renderFind);
 $("findList").onclick = e => {
+  const lb = e.target.closest("button[data-live]");
+  if (lb) {
+    const p = live.players[+lb.dataset.live]; if (!p) return;
+    live.focus = +lb.dataset.live; select(null); centerOn(p[0] + 1, toRow(p[1], 2) + 1, Math.max(view.s, 14));
+    if (window.innerWidth <= 800) $("side").classList.remove("open");
+    return;
+  }
   const b = e.target.closest("button[data-id]"); if (!b) return;
   const o = byId.get(+b.dataset.id); if (!o) return;
   const z = TYPES[o.t].size; centerOn(o.x + z / 2, o.y + z / 2, Math.max(view.s, 14)); select(o);
   if (window.innerWidth <= 800) $("side").classList.remove("open");
 };
+
+// ======================= real server (player positions from MightPulse, refreshed every 6 hours) =======================
+const liveAt = (x, y) => live.on && live.occ && x >= 0 && y >= 0 && x < GRID && y < GRID && live.occ[y * GRID + x] ? live.players[live.occ[y * GRID + x] - 1] : null;
+const liveColors = new Map();
+function liveColor(tag) {
+  if (!tag) return "rgba(190,196,210,.75)";
+  if (!liveColors.has(tag)) { let h = 0; for (const ch of tag) h = (h * 31 + ch.codePointAt(0)) >>> 0; liveColors.set(tag, `hsla(${h % 360},70%,62%,.85)`); }
+  return liveColors.get(tag);
+}
+const fmtPower = n => n >= 1e9 ? (n / 1e9).toFixed(1) + "B" : n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "K" : String(n);
+function timeAgo(iso) {
+  const h = (Date.now() - Date.parse(iso)) / 36e5;
+  return h < 1 ? "less than an hour ago" : h < 48 ? `${Math.round(h)} hours ago` : `${Math.round(h / 24)} days ago`;
+}
+async function loadLive(kid) {
+  live.kid = kid; live.players = []; live.occ = null; live.focus = null;
+  $("liveOpen").hidden = !kid;
+  if (kid) $("liveOpen").href = `https://mightpulse.com/map?kid=${kid}`;
+  if (!kid) { $("liveInfo").textContent = "Type your kingdom number to see where everyone's city really is."; requestDraw(); renderFind(); return; }
+  localStorage.setItem("kvk-live-kingdom", kid);
+  $("liveInfo").textContent = "Loading…";
+  try {
+    const r = await fetch(`live/${kid}.json`, { cache: "no-cache" });
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    if (live.kid !== kid) return; // another kingdom was typed meanwhile
+    live.players = (d.players || []).filter(p => p[0] >= 0 && p[1] >= 0 && p[0] < GRID - 1 && p[1] < GRID - 1);
+    live.occ = new Int32Array(GRID * GRID);
+    live.players.forEach((p, i) => { const y = toRow(p[1], 2); for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) live.occ[(y + dy) * GRID + p[0] + dx] = i + 1; });
+    const tags = new Set(live.players.map(p => p[3]).filter(Boolean));
+    $("liveInfo").innerHTML = `<b>${live.players.length.toLocaleString()}</b> cities in <b>${tags.size}</b> alliances, updated ${esc(timeAgo(d.updated))}. Player positions from <a href="https://mightpulse.com" target="_blank" rel="noopener" style="color:var(--accent)">MightPulse</a>; banners and HQs are on their live map.`;
+  } catch {
+    if (live.kid !== kid) return;
+    $("liveInfo").textContent = `No player positions for Kingdom #${kid} here yet. They're added for kingdoms that use this site's sign-ups. The live map below has them.`;
+  }
+  requestDraw(); renderFind();
+}
+$("liveKid").value = urlKid || cleanKid(localStorage.getItem("kvk-live-kingdom")) || cleanKid(localStorage.getItem("kvk-kingdom"));
+$("liveKid").addEventListener("change", () => { $("liveKid").value = cleanKid($("liveKid").value); loadLive($("liveKid").value); });
+$("liveOn").onchange = e => { live.on = e.target.checked; requestDraw(); renderFind(); };
+$("liveBlock").onchange = e => { live.block = e.target.checked; };
+loadLive($("liveKid").value);
 
 // sign-ups to seat
 let signups = [];

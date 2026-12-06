@@ -16,6 +16,8 @@
   a { color: var(--accent2); }
   nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 20px 0; position: sticky; top: 0; z-index: 5; backdrop-filter: blur(6px); }
   nav button { background: none; border: none; color: var(--muted); padding: 10px 14px; font-size: 15px; cursor: pointer; border-bottom: 3px solid transparent; }
+  nav a.navlink { color: var(--muted); padding: 10px 14px; font-size: 15px; text-decoration: none; border-bottom: 3px solid transparent; font-family: "Cinzel", Georgia, serif; font-weight: 600; letter-spacing: .5px; }
+  nav a.navlink:hover { color: var(--text); }
   main { max-width: 1250px; margin: 0 auto; padding: 20px; }
   section.tab { display: none; } section.tab.active { display: block; }
   h2 { font-size: 22px; margin: 0 0 4px; }
@@ -111,6 +113,7 @@
     <button data-tab="schedule">🕒 Schedule</button>
     <button data-tab="roster">✅ Approved</button>
     <button data-tab="admin" class="admin-only">👑 Admin</button>
+    <a href="map.html" class="navlink">🗺️ Map</a>
   </nav>
   <main>
     <div class="card">

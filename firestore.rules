@@ -109,6 +109,11 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isAdmin();
     }
+    // Alliance map (seating chart + hives): everyone can view, only the admin can edit.
+    match /maps/{doc} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
 
     match /{document=**} {
       allow read, write: if false;

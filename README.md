@@ -9,6 +9,7 @@ A free, fan-made KvK sign-up site for the mobile game **Kingshot**, hosted on Gi
 - **Pick days and times**: up to 3 main times per day plus optional flexible times, with live rankings showing who else wants each time.
 - **Change times or opt out** after signing up (unlocked by the mood check).
 - **Admin**: approve / decline / remove, rankings by speedups + True Gold + Dust, times by day, schedule with auto-assign, CSV export.
+- **Alliance map** (`map.html`): the real 1200×1200 kingdom map (terrain, structures, no-build zones; data from the community ksmapper dataset in `map-data.js`). The admin places HQs (3×3, territory 6 tiles out), banners, cities and traps, builds hives in one click, and seats signed-up players on cities. Everyone can view it and search for their city.
 
 Database security lives in `firestore.rules` (republish it in the Firebase console after changes). Firebase settings are in `firebase-config.js`.
 

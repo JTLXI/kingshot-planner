@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alliance Map · JT's Kingshot Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #f3ecd9; display: flex; flex-direction: column; overflow: hidden; }
+  header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 16px; flex: none; }
+  header h1 { margin: 0; font-size: 20px; }
+  header nav { display: flex; gap: 6px; background: none; border: none; }
+  header nav a { color: var(--muted); text-decoration: none; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); font-size: 13.5px; }
+  header nav a:hover { color: var(--text); border-color: var(--accent2); }
+  #wrap { flex: 1; display: flex; min-height: 0; position: relative; }
+  #side { width: 320px; flex: none; overflow-y: auto; padding: 12px; border-right: 1px solid var(--line); background: rgba(11, 18, 32, .94); }
+  #stage { flex: 1; position: relative; min-width: 0; }
+  #map { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  #map.placing { cursor: crosshair; }
+  .box { background: linear-gradient(180deg, rgba(27,43,79,.9), rgba(17,28,52,.9)); border: 1px solid var(--line); border-top: 2px solid rgba(232,184,74,.55); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+  .box h3 { margin: 0 0 8px; font-size: 14px; }
+  .hint { color: var(--muted); font-size: 12.5px; margin: 4px 0 0; }
+  input, select { width: 100%; color: var(--text); background: var(--panel2); border: 1px solid #33497c; border-radius: 7px; padding: 6px 8px; font: inherit; }
+  input[type=checkbox], input[type=radio] { width: auto; }
+  input[type=color] { width: 30px; height: 28px; padding: 1px; flex: none; }
+  label.chk { display: flex; align-items: center; gap: 8px; margin: 4px 0; cursor: pointer; }
+  button.btn { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 7px; padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+  button.btn:hover { border-color: var(--accent2); }
+  button.btn.danger:hover { border-color: var(--bad); color: var(--bad); }
+  button.btn.on { background: var(--gold); color: #2b1b05; border-color: #fbe39a; font-weight: 700; }
+  .row { display: flex; gap: 6px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
+  .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .tools button { text-align: left; }
+  .tools .sz { float: right; opacity: .65; font-size: 11px; margin-top: 2px; }
+  .al { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .al input[type=text] { flex: 1; min-width: 0; padding: 4px 7px; }
+  .al .cnt { font-size: 11px; color: var(--muted); flex: none; }
+  .al .x { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 15px; padding: 0 3px; }
+  .al .x:hover { color: var(--bad); }
+  .names { max-height: 260px; overflow-y: auto; margin-top: 6px; }
+  .names button { display: flex; width: 100%; justify-content: space-between; gap: 6px; text-align: left; margin-bottom: 4px; }
+  .names button small { color: var(--muted); }
+  .names button.on small { color: #4a3510; }
+  .pill { display: inline-block; padding: 0 7px; border-radius: 99px; font-size: 11px; border: 1px solid var(--line); }
+  .pill.ok { color: var(--good); border-color: var(--good); }
+  .admin-only { display: none !important; }
+  body.is-admin .admin-only { display: block !important; }
+  body.is-admin .player-only { display: none !important; }
+  #status { position: absolute; left: 10px; bottom: 10px; background: rgba(11,18,32,.9); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; font-size: 12.5px; pointer-events: none; font-variant-numeric: tabular-nums; }
+  #tip { position: absolute; z-index: 5; background: rgba(11,18,32,.96); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font-size: 12.5px; pointer-events: none; display: none; max-width: 240px; }
+  #banner { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); background: var(--gold); color: #2b1b05; font-weight: 700; border-radius: 8px; padding: 6px 12px; font-size: 13px; display: none; }
+  #toast { position: absolute; bottom: 48px; left: 50%; transform: translateX(-50%); background: rgba(11,18,32,.96); border: 1px solid var(--accent); border-radius: 8px; padding: 7px 14px; font-size: 13px; opacity: 0; transition: opacity .25s; pointer-events: none; max-width: 90%; }
+  #zoom { position: absolute; right: 10px; bottom: 10px; display: flex; flex-direction: column; gap: 4px; }
+  #zoom button { width: 36px; height: 36px; font-size: 18px; padding: 0; }
+  #sideBtn { display: none; position: absolute; left: 10px; top: 10px; z-index: 6; }
+  .saved { font-size: 12px; color: var(--muted); }
+  .saved.err { color: var(--bad); }
+  .legend { display: grid; grid-template-columns: 14px 1fr; gap: 3px 8px; align-items: center; font-size: 12px; color: var(--muted); }
+  .legend i { width: 12px; height: 12px; border-radius: 3px; display: block; }
+  @media (max-width: 800px) {
+    #side { position: absolute; z-index: 7; top: 0; bottom: 0; left: 0; width: min(320px, 88vw); transform: translateX(-102%); transition: transform .2s; }
+    #side.open { transform: none; }
+    #sideBtn { display: block; }
+  }
+</style>
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+<header>
+  <h1>🗺️ Alliance <span>Map</span></h1>
+  <nav><a href="./">⚔️ KvK Sign-ups</a></nav>
+</header>
+
+<div id="wrap">
+  <aside id="side">
+    <!-- everyone -->
+    <div class="box">
+      <h3>🔎 Find a player</h3>
+      <input id="find" type="search" placeholder="Type a name…" autocomplete="off">
+      <div id="findList" class="names"></div>
+    </div>
+
+    <!-- admin: tools -->
+    <div class="box admin-only">
+      <h3>🛠️ Build <span id="saved" class="saved" style="float:right"></span></h3>
+      <div class="tools" id="tools">
+        <button class="btn on" data-tool="select">👆 Select / move</button>
+        <button class="btn" data-tool="erase">🧽 Erase</button>
+        <button class="btn" data-tool="hq">🏰 HQ <span class="sz">3×3</span></button>
+        <button class="btn" data-tool="banner">🚩 Banner <span class="sz">1×1</span></button>
+        <button class="btn" data-tool="city">🏠 City <span class="sz">2×2</span></button>
+        <button class="btn" data-tool="trap">🐻 Trap <span class="sz">3×3</span></button>
+        <button class="btn" data-tool="hive" style="grid-column:1/-1">🐝 Hive: trap + cities + banners</button>
+      </div>
+      <div id="hiveOpts" hidden>
+        <div class="row"><label for="hiveN" style="flex:1">Cities in the hive</label><input id="hiveN" type="number" min="1" max="200" value="50" style="width:80px"></div>
+        <label class="chk"><input id="hiveCover" type="checkbox" checked> Add banners so every city is in territory</label>
+        <p class="hint">Click where the trap goes. Cities fill in closest-first around it.</p>
+      </div>
+      <p class="hint">Places for the <b id="activeName">—</b> alliance. Drag to move the map, scroll or pinch to zoom. <b>Ctrl+Z</b> undoes, <b>Delete</b> removes the selected piece, <b>Esc</b> goes back to Select.</p>
+    </div>
+
+    <!-- selected piece -->
+    <div class="box" id="selBox" hidden>
+      <h3 id="selTitle"></h3>
+      <div id="selInfo" class="hint" style="margin:0 0 6px"></div>
+      <div class="admin-only">
+        <div id="selNameRow">
+          <label for="selName" class="hint" style="margin:0 0 3px">Player / label</label>
+          <input id="selName" list="signupNames" autocomplete="off" maxlength="30">
+        </div>
+        <div class="row"><select id="selAlliance" style="flex:1"></select><button class="btn danger" id="selDel">🗑️ Delete</button></div>
+      </div>
+      <div id="march" class="hint"></div>
+    </div>
+
+    <!-- alliances -->
+    <div class="box">
+      <h3>🛡️ Alliances</h3>
+      <div id="alList"></div>
+      <div class="admin-only">
+        <div class="row"><button class="btn" id="alAdd">+ Add alliance</button><button class="btn danger" id="alClear">Clear active</button></div>
+        <p class="hint">The dot (●) picks which alliance you're placing for.</p>
+      </div>
+    </div>
+
+    <!-- admin: seating -->
+    <div class="box admin-only">
+      <h3>💺 Seat sign-ups <span id="seatCount" class="saved" style="float:right"></span></h3>
+      <label class="chk"><input id="onlyApproved" type="checkbox"> Approved players only</label>
+      <label class="chk"><input id="hideSeated" type="checkbox" checked> Hide players already seated</label>
+      <div id="seatList" class="names"></div>
+      <p class="hint">Click a name, then click a city on the map (or an empty spot to place a new city for them).</p>
+    </div>
+
+    <!-- view -->
+    <div class="box">
+      <h3>👁️ View</h3>
+      <label class="chk"><input id="vDiamond" type="checkbox" checked> Diamond view (like in-game)</label>
+      <label class="chk"><input id="vTerr" type="checkbox" checked> Alliance territory</label>
+      <label class="chk"><input id="vNames" type="checkbox" checked> Names</label>
+      <label class="chk"><input id="vZones" type="checkbox" checked> No-build zones</label>
+      <div class="legend" style="margin-top:8px">
+        <i style="background:#6b7280"></i><span>Mountain</span>
+        <i style="background:#2f6fa8"></i><span>Lake</span>
+        <i style="background:linear-gradient(90deg,#e0a21a 25%,#66bb6a 25% 50%,#b0bec5 50% 75%,#42a5f5 75%)"></i><span>Bread · wood · stone · iron tiles</span>
+        <i style="background:#2d4127"></i><span>Plains (HQ allowed)</span>
+        <i style="background:#3d5530"></i><span>Fertile (no HQ)</span>
+        <i style="background:#5a4a32"></i><span>Ruins (no HQ, banners or traps)</span>
+      </div>
+      <div class="admin-only">
+        <div class="row"><label for="speed" style="flex:1" class="hint">March speed (tiles / minute)</label><input id="speed" type="number" min="1" max="1000" value="60" style="width:80px"></div>
+      </div>
+    </div>
+
+    <!-- admin login -->
+    <div class="box">
+      <div class="player-only">
+        <h3>👑 Admin</h3>
+        <div class="row" style="margin:0"><input id="adminKey" type="password" placeholder="Admin key" style="flex:1"><button class="btn" id="loginBtn">Sign in</button></div>
+        <div id="loginMsg" class="hint"></div>
+      </div>
+      <div class="admin-only"><div class="row" style="margin:0"><span class="hint" style="flex:1;margin:0">Signed in as admin</span><button class="btn" id="logoutBtn">Sign out</button></div></div>
+    </div>
+    <p class="hint" style="text-align:center">Map data from the community ksmapper dataset. Not affiliated with Century Games.</p>
+  </aside>
+
+  <div id="stage">
+    <canvas id="map"></canvas>
+    <button class="btn" id="sideBtn">☰ Menu</button>
+    <div id="banner"></div>
+    <div id="tip"></div>
+    <div id="status">Loading map…</div>
+    <div id="toast"></div>
+    <div id="zoom"><button class="btn" id="zIn">+</button><button class="btn" id="zOut">−</button><button class="btn" id="zFit" title="Show everything">⤢</button></div>
+  </div>
+</div>
+<datalist id="signupNames"></datalist>
+
+<script type="module">
+import { firebaseConfig, ADMIN_EMAIL } from "./firebase-config.js";
+import { GRID, RINGS, CASTLE, TURRETS, STRUCTURES, TERRAIN_B64, NODES_B64 } from "./map-data.js";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let toastTimer;
+function toast(text) { const t = $("toast"); t.textContent = text; t.style.opacity = 1; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.opacity = 0, 3200); }
+
+// ======================= pieces =======================
+// size = footprint in tiles; reach = how far its territory extends past its edges
+const TYPES = {
+  hq:     { label: "Alliance HQ", short: "HQ", size: 3, reach: 6 },
+  banner: { label: "Banner",      short: "B",  size: 1, reach: 3 },
+  city:   { label: "City",        short: "",   size: 2, reach: 0 },
+  trap:   { label: "Bear trap",   short: "T",  size: 3, reach: 0 },
+};
+const COLORS = ["#4da3ff", "#ff6b6b", "#ffd166", "#06d6a0", "#c77dff", "#f58f5b", "#5be7e0", "#ff9ff3"];
+
+// ======================= static map =======================
+// Internally row 0 is the TOP of the map (in-game Y 1199), so screen-down = in-game south.
+const toRow = (gy, size) => GRID - gy - size;       // in-game bottom-left Y -> internal top row
+const toGameY = (row, size) => GRID - row - size;   // internal top row -> in-game bottom-left Y
+const rect = (x, y, s) => ({ x1: x, y1: y, x2: x + s, y2: y + s });
+const overlaps = (x1, y1, x2, y2, r) => x1 < r.x2 && x2 > r.x1 && y1 < r.y2 && y2 > r.y1;
+const ring = k => ({ x1: RINGS[k][0], y1: RINGS[k][0], x2: RINGS[k][1] + 1, y2: RINGS[k][1] + 1 });
+const KING = ring("kingZone"), FORBID = ring("forbidden"), RUINS = ring("ruins"), FERTILE = ring("fertile"), PLAINS = ring("plains");
+
+const STRUCTS = STRUCTURES.map(([gx, gy, size, zone, citiesOk, short, color, cat, name]) => {
+  const y = toRow(gy, size);
+  const zx = Math.round(gx + size / 2 - zone / 2), zy = Math.round(y + size / 2 - zone / 2);
+  return { ...rect(gx, y, size), size, zone: rect(zx, zy, zone), citiesOk: !!citiesOk, short, color, cat, name };
+});
+const CASTLE_R = { ...rect(CASTLE.x, toRow(CASTLE.y, CASTLE.size), CASTLE.size), name: CASTLE.name };
+const TURRET_R = TURRETS.map(([gx, gy, s]) => ({ ...rect(gx, toRow(gy, s), s), name: "Turret" }));
+
+// terrain: 0 none, 1 mountain, 2 lake, 3-6 bread/wood/stone/iron
+const terrain = new Uint8Array(GRID * GRID);
+let terrainImg = null;
+async function inflate(b64) {
+  const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const run = async (fmt, data) => new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream(fmt))).arrayBuffer());
+  try { return await run("deflate", bytes); } catch { return await run("deflate-raw", bytes.slice(2, bytes.length - 4)); }
+}
+async function loadTerrain() {
+  const raw = await inflate(TERRAIN_B64);
+  const perRow = GRID / 4;
+  for (let y = 0; y < GRID; y++) for (let xb = 0; xb < perRow; xb++) {
+    const b = raw[y * perRow + xb]; if (!b) continue;
+    for (let i = 0; i < 4; i++) { const v = (b >> (i * 2)) & 3; if (v) terrain[y * GRID + xb * 4 + i] = v; }
+  }
+  try {
+    const nr = await inflate(NODES_B64);
+    for (let i = 0; i + 2 < nr.length; i += 3) {
+      const v = (nr[i] << 16) | (nr[i + 1] << 8) | nr[i + 2];
+      const t = (v >> 22) & 3, x = (v >> 11) & 2047, y = v & 2047;
+      for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) {
+        const xx = x + dx, yy = y + dy;
+        if (xx < GRID && yy < GRID && !terrain[yy * GRID + xx]) terrain[yy * GRID + xx] = 3 + t;
+      }
+    }
+  } catch (e) { console.warn("resource tiles unavailable", e); }
+  const c = document.createElement("canvas"); c.width = c.height = GRID;
+  const cg = c.getContext("2d"), img = cg.createImageData(GRID, GRID);
+  const PAL = [null, [107, 114, 128], [47, 111, 168], [224, 162, 26], [102, 187, 106], [176, 190, 197], [66, 165, 245]];
+  for (let i = 0; i < terrain.length; i++) {
+    const p = PAL[terrain[i]]; if (!p) continue;
+    img.data.set([p[0], p[1], p[2], 240], i * 4);
+  }
+  cg.putImageData(img, 0, 0);
+  terrainImg = c;
+}
+
+function zoneName(x, y) {
+  const inR = r => x >= r.x1 && x < r.x2 && y >= r.y1 && y < r.y2;
+  return inR(KING) ? "King's zone" : inR(FORBID) ? "Forbidden ring" : inR(RUINS) ? "Ruins" : inR(FERTILE) ? "Fertile" : inR(PLAINS) ? "Plains" : "Badlands";
+}
+
+// ======================= layout state =======================
+let layout = { alliances: [], objects: [], speed: 60 }; // objects: {id, t, x, y, a, n}
+let nextId = 1;
+const byId = new Map();
+const occ = new Int32Array(GRID * GRID); // object id on each tile (0 = free)
+let active = null;   // alliance id we place for
+let selected = null; // object
+let tool = "select";
+let pendingName = null; // sign-up being seated
+const hidden = new Set(); // alliance ids hidden in the view
+
+const alliance = id => layout.alliances.find(a => a.id === id);
+const colorOf = o => alliance(o.a)?.color || "#999";
+function stamp(o, v) {
+  const s = TYPES[o.t].size;
+  for (let dy = 0; dy < s; dy++) occ.fill(v, (o.y + dy) * GRID + o.x, (o.y + dy) * GRID + o.x + s);
+}
+function addObj(t, x, y, a, n = "") { const o = { id: nextId++, t, x, y, a, n }; layout.objects.push(o); byId.set(o.id, o); stamp(o, o.id); return o; }
+function delObj(o) { stamp(o, 0); byId.delete(o.id); layout.objects = layout.objects.filter(p => p !== o); if (selected === o) selected = null; }
+function moveObj(o, x, y) { stamp(o, 0); o.x = x; o.y = y; stamp(o, o.id); }
+function rebuildIndex() {
+  occ.fill(0); byId.clear();
+  for (const o of layout.objects) { if (!o.id) o.id = nextId++; nextId = Math.max(nextId, o.id + 1); byId.set(o.id, o); stamp(o, o.id); }
+}
+const objAt = (x, y) => (x >= 0 && y >= 0 && x < GRID && y < GRID) ? byId.get(occ[y * GRID + x]) : null;
+function structAt(x, y) {
+  for (const r of [CASTLE_R, ...TURRET_R, ...STRUCTS]) if (x >= r.x1 && x < r.x2 && y >= r.y1 && y < r.y2) return r;
+  return null;
+}
+
+// Why a piece can't go here (null = it can). Follows the in-game placement rules.
+function whyBlocked(t, x, y, ignoreId = 0) {
+  const s = TYPES[t].size, x2 = x + s, y2 = y + s;
+  if (x < 0 || y < 0 || x2 > GRID || y2 > GRID) return "off the map";
+  if (overlaps(x, y, x2, y2, KING)) return "the King's Castle zone";
+  for (const st of STRUCTS) if (overlaps(x, y, x2, y2, st)) return st.name;
+  for (let yy = y; yy < y2; yy++) for (let xx = x; xx < x2; xx++) {
+    const k = yy * GRID + xx, tv = terrain[k];
+    if (tv) return tv >= 3 ? "a resource tile" : tv === 1 ? "mountains" : "a lake";
+    if (occ[k] && occ[k] !== ignoreId) return "something is already there";
+  }
+  if (t !== "city" && overlaps(x, y, x2, y2, RUINS)) return "the Ruins (no HQ, banners or traps)";
+  if (t === "hq" && overlaps(x, y, x2, y2, FERTILE)) return "the Fertile ring (HQ only goes in Plains or Badlands)";
+  for (const st of STRUCTS) if (overlaps(x, y, x2, y2, st.zone) && !(t === "city" && st.citiesOk)) return `${st.name}'s no-build zone`;
+  return null;
+}
+
+// tiles covered by an alliance's territory
+function coverageOf(aid) {
+  const cov = new Uint8Array(GRID * GRID);
+  for (const o of layout.objects) {
+    const d = TYPES[o.t]; if (o.a !== aid || !d.reach) continue;
+    const x1 = Math.max(0, o.x - d.reach), y1 = Math.max(0, o.y - d.reach);
+    const x2 = Math.min(GRID, o.x + d.size + d.reach), y2 = Math.min(GRID, o.y + d.size + d.reach);
+    for (let y = y1; y < y2; y++) cov.fill(1, y * GRID + x1, y * GRID + x2);
+  }
+  return cov;
+}
+
+// ======================= undo + save =======================
+const history = [];
+const snapshot = () => JSON.stringify(layout);
+function remember() { history.push(snapshot()); if (history.length > 80) history.shift(); }
+function undo() {
+  if (!isAdmin || !history.length) return;
+  layout = JSON.parse(history.pop()); selected = null; rebuildIndex(); changed(false); toast("Undone");
+}
+let dirty = false, saveTimer = null;
+function changed(save = true) {
+  terrDirty = true;
+  if (selected && !byId.has(selected.id)) selected = null;
+  if (save && isAdmin) { dirty = true; setSaved("Unsaved…"); clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 1200); }
+  renderSide(); requestDraw();
+}
+function setSaved(t, err) { const el = $("saved"); el.textContent = t; el.className = "saved" + (err ? " err" : ""); }
+
+// ======================= drawing =======================
+const cv = $("map"), g = cv.getContext("2d");
+let W = 0, H = 0, dpr = 1;
+const view = { cx: 600, cy: 600, s: 3, diamond: true };
+const opts = { terr: true, names: true, zones: true };
+const ang = () => view.diamond ? -Math.PI / 4 : 0;
+function toWorld(sx, sy) {
+  const a = -ang(), dx = sx - W / 2, dy = sy - H / 2;
+  return { x: (dx * Math.cos(a) - dy * Math.sin(a)) / view.s + view.cx, y: (dx * Math.sin(a) + dy * Math.cos(a)) / view.s + view.cy };
+}
+function toScreen(x, y) {
+  const a = ang(), dx = (x - view.cx) * view.s, dy = (y - view.cy) * view.s;
+  return { x: W / 2 + dx * Math.cos(a) - dy * Math.sin(a), y: H / 2 + dx * Math.sin(a) + dy * Math.cos(a) };
+}
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  const r = cv.getBoundingClientRect(); W = r.width; H = r.height;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); requestDraw();
+}
+let drawQueued = false;
+function requestDraw() { if (!drawQueued) { drawQueued = true; requestAnimationFrame(() => { drawQueued = false; draw(); }); } }
+
+let terrCanvas = null, terrDirty = true;
+function buildTerritory() {
+  if (!terrCanvas) { terrCanvas = document.createElement("canvas"); terrCanvas.width = terrCanvas.height = GRID; }
+  const tg = terrCanvas.getContext("2d"); tg.clearRect(0, 0, GRID, GRID);
+  for (const o of layout.objects) {
+    const d = TYPES[o.t]; if (!d.reach || hidden.has(o.a)) continue;
+    tg.fillStyle = colorOf(o); tg.fillRect(o.x - d.reach, o.y - d.reach, d.size + 2 * d.reach, d.size + 2 * d.reach);
+  }
+  terrDirty = false;
+}
+
+let ghost = null;   // {t, x, y, why}
+let hoverTile = null;
+function visibleBox() {
+  const c = [toWorld(0, 0), toWorld(W, 0), toWorld(0, H), toWorld(W, H)];
+  return { x1: Math.max(0, Math.floor(Math.min(...c.map(p => p.x))) - 1), y1: Math.max(0, Math.floor(Math.min(...c.map(p => p.y))) - 1),
+    x2: Math.min(GRID, Math.ceil(Math.max(...c.map(p => p.x))) + 1), y2: Math.min(GRID, Math.ceil(Math.max(...c.map(p => p.y))) + 1) };
+}
+
+function draw() {
+  if (!W) return;
+  const s = view.s;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = "#0a1018"; g.fillRect(0, 0, W, H);
+  g.translate(W / 2, H / 2); g.rotate(ang()); g.scale(s, s); g.translate(-view.cx, -view.cy);
+  const vb = visibleBox();
+
+  // rings
+  const fillR = (r, c) => { g.fillStyle = c; g.fillRect(r.x1, r.y1, r.x2 - r.x1, r.y2 - r.y1); };
+  fillR({ x1: 0, y1: 0, x2: GRID, y2: GRID }, "#24331f");
+  fillR(PLAINS, "#2d4127"); fillR(FERTILE, "#3d5530"); fillR(RUINS, "#5a4a32"); fillR(FORBID, "#5a2c2c"); fillR(KING, "#3b2a4f");
+  if (terrainImg) { g.imageSmoothingEnabled = false; g.drawImage(terrainImg, 0, 0); }
+
+  // structure no-build zones
+  if (opts.zones && s >= 1.2) {
+    g.lineWidth = 1 / s;
+    for (const st of STRUCTS) {
+      const z = st.zone; if (!overlaps(z.x1, z.y1, z.x2, z.y2, vb)) continue;
+      g.fillStyle = st.citiesOk ? "rgba(255,255,255,.04)" : "rgba(255,80,60,.08)"; g.fillRect(z.x1, z.y1, z.x2 - z.x1, z.y2 - z.y1);
+      g.strokeStyle = "rgba(255,255,255,.18)"; g.strokeRect(z.x1, z.y1, z.x2 - z.x1, z.y2 - z.y1);
+    }
+  }
+  // structures + castle
+  for (const st of STRUCTS) { g.fillStyle = st.color; g.fillRect(st.x1, st.y1, st.size, st.size); }
+  g.fillStyle = "#a97fe0"; g.fillRect(CASTLE_R.x1, CASTLE_R.y1, CASTLE.size, CASTLE.size);
+  g.fillStyle = "#d99a3d"; for (const t of TURRET_R) g.fillRect(t.x1, t.y1, t.x2 - t.x1, t.y2 - t.y1);
+
+  // territory
+  if (opts.terr) { if (terrDirty) buildTerritory(); g.globalAlpha = .3; g.imageSmoothingEnabled = false; g.drawImage(terrCanvas, 0, 0); g.globalAlpha = 1; }
+
+  // grid lines when zoomed in
+  if (s >= 9) {
+    g.strokeStyle = "rgba(255,255,255,.07)"; g.lineWidth = 1 / s; g.beginPath();
+    for (let x = vb.x1; x <= vb.x2; x++) { g.moveTo(x, vb.y1); g.lineTo(x, vb.y2); }
+    for (let y = vb.y1; y <= vb.y2; y++) { g.moveTo(vb.x1, y); g.lineTo(vb.x2, y); }
+    g.stroke();
+  }
+
+  // pieces
+  const vis = [];
+  for (const o of layout.objects) {
+    if (hidden.has(o.a)) continue;
+    const z = TYPES[o.t].size;
+    if (o.x + z < vb.x1 || o.x > vb.x2 || o.y + z < vb.y1 || o.y > vb.y2) continue;
+    vis.push(o);
+    g.fillStyle = colorOf(o);
+    const inset = o.t === "city" ? .08 : 0;
+    g.fillRect(o.x + inset, o.y + inset, z - 2 * inset, z - 2 * inset);
+    g.strokeStyle = o.t === "trap" ? "#fff" : "rgba(0,0,0,.55)"; g.lineWidth = (o.t === "trap" ? 2 : 1) / s;
+    g.strokeRect(o.x + inset, o.y + inset, z - 2 * inset, z - 2 * inset);
+  }
+  // search / seat highlight + selection
+  if (selected && byId.has(selected.id)) {
+    const z = TYPES[selected.t].size;
+    g.strokeStyle = "#fbe39a"; g.lineWidth = 3 / s; g.strokeRect(selected.x - .3, selected.y - .3, z + .6, z + .6);
+    if (TYPES[selected.t].reach && !opts.terr) {
+      const r = TYPES[selected.t].reach; g.setLineDash([4 / s, 4 / s]); g.lineWidth = 1.5 / s;
+      g.strokeRect(selected.x - r, selected.y - r, z + 2 * r, z + 2 * r); g.setLineDash([]);
+    }
+  }
+  if (ghost) {
+    const z = TYPES[ghost.t].size, r = TYPES[ghost.t].reach;
+    g.fillStyle = ghost.why ? "rgba(255,80,70,.55)" : "rgba(87,208,143,.55)"; g.fillRect(ghost.x, ghost.y, z, z);
+    if (r && !ghost.why) { g.strokeStyle = "rgba(87,208,143,.9)"; g.lineWidth = 1.5 / s; g.setLineDash([4 / s, 3 / s]); g.strokeRect(ghost.x - r, ghost.y - r, z + 2 * r, z + 2 * r); g.setLineDash([]); }
+  }
+
+  // ---- labels in screen space (always upright) ----
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.textAlign = "center"; g.textBaseline = "middle";
+  const k = view.diamond ? Math.SQRT1_2 : 1;
+  if (s >= 2.2) {
+    g.font = "600 11px system-ui"; g.fillStyle = "rgba(255,255,255,.85)";
+    for (const st of [...STRUCTS, CASTLE_R]) {
+      if (!overlaps(st.x1, st.y1, st.x2, st.y2, vb)) continue;
+      const c = toScreen((st.x1 + st.x2) / 2, (st.y1 + st.y2) / 2);
+      label(st.name, c.x, c.y + (st.x2 - st.x1) * s * k * .75 + 8, 11);
+    }
+  }
+  const times = marchTimes();
+  for (const o of vis) {
+    const z = TYPES[o.t].size, c = toScreen(o.x + z / 2, o.y + z / 2), px = z * s * k * 2;
+    if (o.t === "city") {
+      if (opts.names && o.n && s >= 7) fitText(o.n, c.x, c.y, px * .95, "#fff");
+      const tm = times?.get(o.id);
+      if (tm != null && s >= 7) fitText(fmtTime(tm), c.x, c.y + Math.min(14, px * .3), px * .9, "#fbe39a", 10);
+    } else if (px >= 14) {
+      fitText(TYPES[o.t].short, c.x, c.y, px * .8, "#fff", 13);
+      if (o.t === "hq" && opts.names && s >= 3) label(o.n || alliance(o.a)?.name || "", c.x, c.y + px * .6 + 6, 12);
+      if (o.t !== "hq" && o.n && opts.names && s >= 6) label(o.n, c.x, c.y + px * .6 + 6, 11);
+    }
+  }
+}
+function label(text, x, y, size) {
+  if (!text) return;
+  g.font = `600 ${size}px system-ui`;
+  g.lineWidth = 3; g.strokeStyle = "rgba(0,0,0,.75)"; g.strokeText(text, x, y);
+  g.fillStyle = "#fff"; g.fillText(text, x, y);
+}
+function fitText(text, x, y, maxW, color, maxSize = 13) {
+  let size = maxSize; g.font = `600 ${size}px system-ui`;
+  const w = g.measureText(text).width; if (w > maxW) size = Math.floor(size * maxW / w);
+  if (size < 7) return;
+  g.font = `600 ${size}px system-ui`; g.lineWidth = 2.5; g.strokeStyle = "rgba(0,0,0,.8)"; g.strokeText(text, x, y);
+  g.fillStyle = color; g.fillText(text, x, y);
+}
+
+// march time (minutes) from each city to the selected trap, for cities whose nearest trap it is
+function marchTimes() {
+  if (!selected || selected.t !== "trap") return null;
+  const traps = layout.objects.filter(o => o.t === "trap" && o.a === selected.a);
+  const ctr = o => { const z = TYPES[o.t].size; return [o.x + z / 2, o.y + z / 2]; };
+  const out = new Map();
+  for (const c of layout.objects) {
+    if (c.t !== "city" || c.a !== selected.a) continue;
+    const [cx, cy] = ctr(c);
+    let best = null, bd = Infinity;
+    for (const t of traps) { const [tx, ty] = ctr(t), d = Math.hypot(cx - tx, cy - ty); if (d < bd) { bd = d; best = t; } }
+    if (best === selected) out.set(c.id, bd / (layout.speed || 60));
+  }
+  return out;
+}
+const fmtTime = min => { const sec = Math.round(min * 60); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`; };
+
+// ======================= view controls =======================
+function zoomAt(sx, sy, f) {
+  const before = toWorld(sx, sy);
+  view.s = Math.max(.25, Math.min(60, view.s * f));
+  const after = toWorld(sx, sy);
+  view.cx += before.x - after.x; view.cy += before.y - after.y; requestDraw();
+}
+function centerOn(x, y, s) { view.cx = x; view.cy = y; if (s) view.s = s; requestDraw(); }
+function fitAll() {
+  const objs = layout.objects.filter(o => !hidden.has(o.a));
+  if (!objs.length) return centerOn(600, 600, Math.max(.3, Math.min(W, H) / (view.diamond ? 300 : 220)));
+  let x1 = 1e9, y1 = 1e9, x2 = -1e9, y2 = -1e9;
+  for (const o of objs) { const z = TYPES[o.t].size; x1 = Math.min(x1, o.x); y1 = Math.min(y1, o.y); x2 = Math.max(x2, o.x + z); y2 = Math.max(y2, o.y + z); }
+  const span = (view.diamond ? (x2 - x1 + y2 - y1) * Math.SQRT1_2 : Math.max(x2 - x1, y2 - y1)) + 16;
+  centerOn((x1 + x2) / 2, (y1 + y2) / 2, Math.max(.3, Math.min(30, Math.min(W, H) / span)));
+}
+$("zIn").onclick = () => zoomAt(W / 2, H / 2, 1.4);
+$("zOut").onclick = () => zoomAt(W / 2, H / 2, 1 / 1.4);
+$("zFit").onclick = fitAll;
+cv.addEventListener("wheel", e => { e.preventDefault(); const r = cv.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * .0015)); }, { passive: false });
+
+// ======================= pointer input =======================
+const pts = new Map();
+let drag = null, pinch = null;
+const tileAt = (sx, sy) => { const w = toWorld(sx, sy); return { x: Math.floor(w.x), y: Math.floor(w.y), wx: w.x, wy: w.y }; };
+const placeType = () => tool === "hive" ? "trap" : TYPES[tool] ? tool : (pendingName ? "city" : null);
+function placePos(t, wx, wy) { const z = TYPES[t].size; return { x: Math.round(wx - z / 2), y: Math.round(wy - z / 2) }; }
+
+cv.addEventListener("pointerdown", e => {
+  cv.setPointerCapture(e.pointerId);
+  const r = cv.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top;
+  pts.set(e.pointerId, { x: sx, y: sy });
+  if (pts.size === 2) {
+    const [a, b] = [...pts.values()];
+    pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: view.s }; drag = null; return;
+  }
+  const t = tileAt(sx, sy), o = objAt(t.x, t.y);
+  const canMove = isAdmin && tool === "select" && o && e.button === 0 && !pendingName;
+  drag = { mode: canMove ? "move" : "pan", sx, sy, lx: sx, ly: sy, moved: false, obj: o,
+    off: o ? { x: t.x - o.x, y: t.y - o.y } : null, button: e.button };
+});
+cv.addEventListener("pointermove", e => {
+  const r = cv.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top;
+  if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: sx, y: sy });
+  if (pinch && pts.size === 2) {
+    const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+    zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, (pinch.s * d / pinch.d) / view.s); return;
+  }
+  const t = tileAt(sx, sy);
+  hoverTile = t; showStatus(t);
+  if (drag) {
+    if (!drag.moved && Math.hypot(sx - drag.sx, sy - drag.sy) > 5) { drag.moved = true; if (drag.mode === "move") remember(); }
+    if (drag.moved && drag.mode === "pan") {
+      const a = -ang(), dx = (sx - drag.lx) / view.s, dy = (sy - drag.ly) / view.s;
+      view.cx -= dx * Math.cos(a) - dy * Math.sin(a); view.cy -= dx * Math.sin(a) + dy * Math.cos(a);
+      cv.style.cursor = "grabbing";
+    } else if (drag.moved && drag.mode === "move") {
+      const o = drag.obj, nx = t.x - drag.off.x, ny = t.y - drag.off.y;
+      ghost = { t: o.t, x: nx, y: ny, why: whyBlocked(o.t, nx, ny, o.id) };
+    }
+    drag.lx = sx; drag.ly = sy; hideTip(); requestDraw(); return;
+  }
+  const pt = isAdmin ? placeType() : null;
+  if (pt) { const p = placePos(pt, t.wx, t.wy); ghost = { t: pt, ...p, why: whyBlocked(pt, p.x, p.y) }; }
+  else ghost = null;
+  showTip(e, t); requestDraw();
+});
+function endPointer(e) {
+  pts.delete(e.pointerId);
+  if (pinch) { if (pts.size < 2) pinch = null; drag = null; return; }
+  if (!drag) return;
+  const d = drag; drag = null; cv.style.cursor = "";
+  if (d.mode === "move" && d.moved) {
+    const gh = ghost; ghost = null;
+    if (gh && !gh.why && byId.get(d.obj.id) === d.obj) { moveObj(d.obj, gh.x, gh.y); selected = d.obj; changed(); }
+    else { history.pop(); toast(gh ? `Can't move there: ${gh.why}` : "Not moved"); requestDraw(); }
+    return;
+  }
+  if (!d.moved && d.button === 0) click(d.sx, d.sy);
+  requestDraw();
+}
+cv.addEventListener("pointerup", endPointer);
+cv.addEventListener("pointercancel", endPointer);
+cv.addEventListener("pointerleave", () => { if (!drag) { ghost = null; hideTip(); requestDraw(); } });
+cv.addEventListener("contextmenu", e => e.preventDefault());
+
+function click(sx, sy) {
+  const t = tileAt(sx, sy), o = objAt(t.x, t.y);
+  if (!isAdmin) { select(o || null); return; }
+  if (pendingName) return seat(o, t);
+  if (tool === "select") return select(o || null);
+  if (tool === "erase") { if (o) { remember(); delObj(o); changed(); } return; }
+  if (o && tool !== "hive") return select(o);
+  if (!ensureAlliance()) return;
+  if (tool === "hive") return buildHive(t.wx, t.wy);
+  const p = placePos(tool, t.wx, t.wy), why = whyBlocked(tool, p.x, p.y);
+  if (why) return toast(`Can't place here: ${why}`);
+  remember(); const n = addObj(tool, p.x, p.y, active); if (tool !== "city") selected = n; changed();
+}
+function ensureAlliance() {
+  if (!layout.alliances.length) { remember(); addAlliance(); }
+  if (!alliance(active)) active = layout.alliances[0].id;
+  return true;
+}
+function seat(o, t) {
+  const name = pendingName;
+  remember();
+  for (const c of layout.objects) if (c.t === "city" && c.n === name) c.n = "";
+  if (o && o.t === "city") { o.n = name; selected = o; }
+  else if (o) { history.pop(); toast("Click a city (2×2) to seat them"); return; }
+  else {
+    ensureAlliance();
+    const p = placePos("city", t.wx, t.wy), why = whyBlocked("city", p.x, p.y);
+    if (why) { history.pop(); return toast(`Can't place a city here: ${why}`); }
+    selected = addObj("city", p.x, p.y, active, name);
+  }
+  setPending(null); changed(); toast(`Seated ${name}`);
+}
+
+// ======================= hive builder =======================
+function buildHive(wx, wy) {
+  const count = Math.max(1, Math.min(200, +$("hiveN").value || 50));
+  const tp = placePos("trap", wx, wy), why = whyBlocked("trap", tp.x, tp.y);
+  if (why) return toast(`Can't put the trap here: ${why}`);
+  remember();
+  const aid = active, trap = addObj("trap", tp.x, tp.y, aid, "");
+  const tcx = tp.x + 1.5, tcy = tp.y + 1.5;
+  // every spot for a city, nearest to the trap first
+  const R = 30, spots = [];
+  for (let y = tp.y - R; y <= tp.y + R; y++) for (let x = tp.x - R; x <= tp.x + R; x++) spots.push([Math.hypot(x + 1 - tcx, y + 1 - tcy), x, y]);
+  spots.sort((a, b) => a[0] - b[0]);
+  let si = 0; const cities = [];
+  const fill = () => { while (cities.length < count && si < spots.length) { const [, x, y] = spots[si++]; if (!whyBlocked("city", x, y)) cities.push(addObj("city", x, y, aid)); } };
+  fill();
+
+  let banners = 0;
+  if ($("hiveCover").checked) {
+    const cov = coverageOf(aid), REACH = TYPES.banner.reach;
+    const tilesOf = o => { const z = TYPES[o.t].size, a = []; for (let dy = 0; dy < z; dy++) for (let dx = 0; dx < z; dx++) a.push((o.y + dy) * GRID + o.x + dx); return a; };
+    for (let round = 0; round < 80; round++) {
+      const need = new Set();
+      for (const o of [trap, ...cities]) for (const k of tilesOf(o)) if (!cov[k]) need.add(k);
+      if (!need.size) break;
+      // score every banner spot that could cover a missing tile
+      const cityOf = new Map(); for (const c of cities) for (const k of tilesOf(c)) cityOf.set(k, c);
+      let best = null, bestScore = 0; const seen = new Set();
+      for (const k of need) {
+        const ky = Math.floor(k / GRID), kx = k % GRID;
+        for (let y = ky - REACH; y <= ky + REACH; y++) for (let x = kx - REACH; x <= kx + REACH; x++) {
+          const key = y * GRID + x; if (seen.has(key) || x < 0 || y < 0 || x >= GRID || y >= GRID) continue; seen.add(key);
+          const city = cityOf.get(key);
+          if (whyBlocked("banner", x, y, city ? city.id : 0)) continue;
+          let score = 0; const own = city ? new Set(tilesOf(city)) : null;
+          for (let yy = y - REACH; yy <= y + REACH; yy++) for (let xx = x - REACH; xx <= x + REACH; xx++) {
+            const kk = yy * GRID + xx; if (need.has(kk) && !(own && own.has(kk))) score++;
+          }
+          if (city) score -= 6; // giving up a city costs something
+          if (score > bestScore) { bestScore = score; best = { x, y, city }; }
+        }
+      }
+      if (!best) break;
+      if (best.city) { delObj(best.city); cities.splice(cities.indexOf(best.city), 1); }
+      addObj("banner", best.x, best.y, aid); banners++;
+      for (let y = best.y - REACH; y <= best.y + REACH; y++) if (y >= 0 && y < GRID)
+        cov.fill(1, y * GRID + Math.max(0, best.x - REACH), y * GRID + Math.min(GRID, best.x + REACH + 1));
+      fill();
+    }
+    let left = 0; for (const o of [trap, ...cities]) for (const k of tilesOf(o)) if (!cov[k]) left++;
+    if (left) toast(`⚠ ${left} tiles of the hive are still outside territory, so add a banner or HQ nearby`);
+  }
+  selected = trap; changed();
+  toast(`Hive placed: 1 trap, ${cities.length} cities, ${banners} banners${cities.length < count ? ` (only room for ${cities.length})` : ""}`);
+}
+
+// ======================= tooltip + status =======================
+function showStatus(t) {
+  if (t.x < 0 || t.y < 0 || t.x >= GRID || t.y >= GRID) { $("status").textContent = "Off the map"; return; }
+  let s = `X ${t.x} · Y ${toGameY(t.y, 1)} · ${zoneName(t.x, t.y)}`;
+  if (ghost?.why) s += ` · ⛔ ${ghost.why}`;
+  $("status").textContent = s;
+}
+function hideTip() { $("tip").style.display = "none"; }
+function showTip(e, t) {
+  const o = objAt(t.x, t.y), st = o ? null : structAt(t.x, t.y);
+  let html = "";
+  if (o) {
+    const al = alliance(o.a), z = TYPES[o.t].size;
+    html = `<b>${esc(o.n || TYPES[o.t].label)}</b>${o.n && o.t !== "city" ? ` <span class="hint">${TYPES[o.t].label}</span>` : ""}<br>
+      <span style="color:${esc(al?.color)}">■</span> ${esc(al?.name || "")} · X ${o.x} Y ${toGameY(o.y, z)}`;
+  } else if (st) html = `<b>${esc(st.name)}</b>${st.cat ? `<br><span class="hint">${esc(st.cat)}</span>` : ""}`;
+  else { const tv = t.x >= 0 && t.y >= 0 && t.x < GRID && t.y < GRID ? terrain[t.y * GRID + t.x] : 0; if (tv) html = ["", "Mountain", "Lake", "Bread tile", "Wood tile", "Stone tile", "Iron tile"][tv]; }
+  const tip = $("tip");
+  if (!html) return hideTip();
+  tip.innerHTML = html; tip.style.display = "block";
+  const r = cv.getBoundingClientRect();
+  tip.style.left = Math.min(e.clientX - r.left + 14, W - 250) + "px"; tip.style.top = (e.clientY - r.top + 14) + "px";
+}
+
+// ======================= sidebar =======================
+function setTool(t) {
+  tool = t; setPending(null, true);
+  for (const b of document.querySelectorAll("#tools button")) b.classList.toggle("on", b.dataset.tool === t);
+  $("hiveOpts").hidden = t !== "hive";
+  cv.classList.toggle("placing", t !== "select");
+  ghost = null; requestDraw();
+}
+$("tools").onclick = e => { const b = e.target.closest("button[data-tool]"); if (b) setTool(b.dataset.tool); };
+
+function setPending(name, quiet) {
+  pendingName = name;
+  $("banner").style.display = name ? "block" : "none";
+  $("banner").textContent = name ? `Seating ${name}: click a city, or an empty spot (Esc to cancel)` : "";
+  if (name) cv.classList.add("placing"); else if (!quiet) cv.classList.toggle("placing", tool !== "select");
+  renderSeats();
+}
+
+function addAlliance() {
+  const used = new Set(layout.alliances.map(a => a.color));
+  const id = "a" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  const a = { id, name: `Alliance ${layout.alliances.length + 1}`, color: COLORS.find(c => !used.has(c)) || COLORS[layout.alliances.length % COLORS.length] };
+  layout.alliances.push(a); active = id; return a;
+}
+$("alAdd").onclick = () => { remember(); addAlliance(); changed(); };
+$("alClear").onclick = () => {
+  const a = alliance(active); if (!a) return;
+  const mine = layout.objects.filter(o => o.a === a.id); if (!mine.length) return toast("Nothing to clear");
+  if (!confirm(`Remove all ${mine.length} pieces of ${a.name}? (Ctrl+Z can undo)`)) return;
+  remember(); for (const o of mine) delObj(o); changed();
+};
+$("alList").addEventListener("input", e => {
+  const row = e.target.closest("[data-al]"); if (!row) return;
+  const a = alliance(row.dataset.al); if (!a) return;
+  if (e.target.type === "text") { a.name = e.target.value.slice(0, 30); changed(); }
+  if (e.target.type === "color") { a.color = e.target.value; changed(); }
+});
+$("alList").addEventListener("focusin", e => { if (e.target.closest("[data-al]") && (e.target.type === "text" || e.target.type === "color")) remember(); });
+$("alList").addEventListener("change", e => {
+  const row = e.target.closest("[data-al]"); if (!row) return;
+  if (e.target.type === "radio") { active = row.dataset.al; renderSide(); }
+  if (e.target.type === "checkbox") { e.target.checked ? hidden.delete(row.dataset.al) : hidden.add(row.dataset.al); terrDirty = true; requestDraw(); }
+});
+$("alList").addEventListener("click", e => {
+  const b = e.target.closest(".x"); if (!b) return;
+  const a = alliance(b.closest("[data-al]").dataset.al), n = layout.objects.filter(o => o.a === a.id).length;
+  if (!confirm(`Delete ${a.name}${n ? ` and its ${n} pieces` : ""}? (Ctrl+Z can undo)`)) return;
+  remember();
+  for (const o of layout.objects.filter(o => o.a === a.id)) delObj(o);
+  layout.alliances = layout.alliances.filter(x => x !== a);
+  if (active === a.id) active = layout.alliances[0]?.id || null;
+  changed();
+});
+
+function renderSide() {
+  // alliances
+  const counts = {}; for (const o of layout.objects) if (o.t === "city") counts[o.a] = (counts[o.a] || 0) + 1;
+  if (!document.activeElement?.closest?.("#alList")) {
+    $("alList").innerHTML = layout.alliances.length ? layout.alliances.map(a => `<div class="al" data-al="${esc(a.id)}">
+      <input type="checkbox" title="Show / hide" ${hidden.has(a.id) ? "" : "checked"}>
+      ${isAdmin ? `<input type="radio" name="activeAl" title="Place for this alliance" ${a.id === active ? "checked" : ""}>
+        <input type="color" value="${esc(a.color)}"><input type="text" value="${esc(a.name)}" maxlength="30">`
+        : `<span style="color:${esc(a.color)}">■</span><span style="flex:1">${esc(a.name)}</span>`}
+      <span class="cnt">${counts[a.id] || 0} cities</span>
+      ${isAdmin ? `<button class="x" title="Delete alliance">✕</button>` : ""}</div>`).join("")
+      : `<p class="hint">${isAdmin ? "No alliances yet. Placing anything creates one." : "Nothing has been planned yet."}</p>`;
+  }
+  $("activeName").textContent = alliance(active)?.name || "—";
+  // selection
+  const o = selected && byId.has(selected.id) ? selected : null;
+  $("selBox").hidden = !o;
+  if (o) {
+    const d = TYPES[o.t];
+    $("selTitle").textContent = (o.n && o.t === "city" ? o.n : d.label);
+    $("selInfo").innerHTML = `${d.label} · ${d.size}×${d.size}${d.reach ? ` · territory reaches ${d.reach} tiles out` : ""} · X ${o.x} Y ${toGameY(o.y, d.size)}<br>
+      <span style="color:${esc(colorOf(o))}">■</span> ${esc(alliance(o.a)?.name || "")}`;
+    if (document.activeElement !== $("selName")) $("selName").value = o.n || "";
+    $("selName").placeholder = o.t === "city" ? "Player name" : o.t === "hq" ? "Shown under the HQ (default: alliance name)" : "Label (optional)";
+    $("selAlliance").innerHTML = layout.alliances.map(a => `<option value="${esc(a.id)}" ${a.id === o.a ? "selected" : ""}>${esc(a.name)}</option>`).join("");
+    const tm = marchTimes();
+    if (tm) {
+      const v = [...tm.values()].sort((a, b) => a - b);
+      $("march").innerHTML = v.length ? `🕒 <b>${v.length}</b> cities march to this trap. Fastest ${fmtTime(v[0])}, average ${fmtTime(v.reduce((a, b) => a + b, 0) / v.length)}, slowest <b>${fmtTime(v.at(-1))}</b>. Times show on each city when zoomed in.`
+        : "No cities of this alliance are closest to this trap.";
+    } else $("march").textContent = "";
+  }
+  $("speed").value = layout.speed || 60;
+  renderSeats(); renderFind();
+}
+$("selName").addEventListener("focus", () => remember());
+$("selName").addEventListener("input", () => {
+  if (!selected) return; const name = $("selName").value.trim().slice(0, 30);
+  if (selected.t === "city" && name) for (const c of layout.objects) if (c !== selected && c.t === "city" && c.n === name) c.n = "";
+  selected.n = name; changed();
+});
+$("selAlliance").onchange = () => { if (!selected) return; remember(); selected.a = $("selAlliance").value; changed(); };
+$("selDel").onclick = () => { if (!selected) return; remember(); delObj(selected); changed(); };
+function select(o) { selected = o; renderSide(); requestDraw(); if (o && window.innerWidth <= 800) $("side").classList.add("open"); }
+
+$("speed").onchange = () => { remember(); layout.speed = Math.max(1, Math.min(1000, +$("speed").value || 60)); changed(); };
+$("vDiamond").onchange = e => { const c = { x: view.cx, y: view.cy }; view.diamond = e.target.checked; centerOn(c.x, c.y); };
+$("vTerr").onchange = e => { opts.terr = e.target.checked; requestDraw(); };
+$("vNames").onchange = e => { opts.names = e.target.checked; requestDraw(); };
+$("vZones").onchange = e => { opts.zones = e.target.checked; requestDraw(); };
+$("sideBtn").onclick = () => $("side").classList.toggle("open");
+
+// find a player
+function renderFind() {
+  const q = $("find").value.trim().toLowerCase();
+  if (!q) { $("findList").innerHTML = ""; return; }
+  const hits = layout.objects.filter(o => o.n && o.n.toLowerCase().includes(q)).slice(0, 30);
+  $("findList").innerHTML = hits.length ? hits.map(o => `<button class="btn" data-id="${o.id}">${esc(o.n)} <small>${esc(alliance(o.a)?.name || "")}</small></button>`).join("")
+    : `<p class="hint">No one called that is on the map yet.</p>`;
+}
+$("find").addEventListener("input", renderFind);
+$("findList").onclick = e => {
+  const b = e.target.closest("button[data-id]"); if (!b) return;
+  const o = byId.get(+b.dataset.id); if (!o) return;
+  const z = TYPES[o.t].size; centerOn(o.x + z / 2, o.y + z / 2, Math.max(view.s, 14)); select(o);
+  if (window.innerWidth <= 800) $("side").classList.remove("open");
+};
+
+// sign-ups to seat
+let signups = [];
+const APPROVED = new Set(["approved", "verified", "confirmed"]);
+function renderSeats() {
+  const seated = new Set(layout.objects.filter(o => o.t === "city" && o.n).map(o => o.n));
+  const pool = signups.filter(p => !$("onlyApproved").checked || APPROVED.has(p.status));
+  const list = pool.filter(p => !$("hideSeated").checked || !seated.has(p.name) || p.name === pendingName);
+  $("seatCount").textContent = `${pool.filter(p => seated.has(p.name)).length}/${pool.length} seated`;
+  $("seatList").innerHTML = list.length ? list.map(p => `<button class="btn${p.name === pendingName ? " on" : ""}" data-name="${esc(p.name)}">
+      <span>${esc(p.name)}${seated.has(p.name) ? " ✓" : ""}</span><small>${esc(p.alliance ? "[" + p.alliance + "] " : "")}${APPROVED.has(p.status) ? "approved" : esc(p.status || "")}</small></button>`).join("")
+    : `<p class="hint">${signups.length ? "Everyone here is seated." : "No sign-ups yet."}</p>`;
+  $("signupNames").innerHTML = signups.map(p => `<option value="${esc(p.name)}">`).join("");
+}
+$("seatList").onclick = e => {
+  const b = e.target.closest("button[data-name]"); if (!b) return;
+  setPending(pendingName === b.dataset.name ? null : b.dataset.name);
+  if (pendingName && window.innerWidth <= 800) $("side").classList.remove("open");
+};
+$("onlyApproved").onchange = renderSeats;
+$("hideSeated").onchange = renderSeats;
+
+// keyboard
+document.addEventListener("keydown", e => {
+  if (e.target.matches("input, select, textarea")) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); }
+  else if (e.key === "Escape") { if (pendingName) setPending(null); else setTool("select"); select(null); }
+  else if ((e.key === "Delete" || e.key === "Backspace") && isAdmin && selected) { remember(); delObj(selected); changed(); }
+});
+window.addEventListener("resize", resize);
+window.addEventListener("beforeunload", e => { if (dirty) { saveNow(); e.preventDefault(); } });
+
+// ======================= Firebase =======================
+let isAdmin = false, db, saveNow = () => {};
+resize(); fitAll();
+await loadTerrain().catch(e => { console.error(e); toast("Couldn't load the terrain"); });
+$("status").textContent = "Move the mouse over the map to see coordinates";
+requestDraw();
+
+if (!firebaseConfig.apiKey) { renderSide(); toast("Firebase isn't set up, so the map can't be saved"); }
+else {
+  const V = "13.4.0";
+  const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
+  const { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
+  const { getFirestore, doc, collection, onSnapshot, setDoc, serverTimestamp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
+  const app = initializeApp(firebaseConfig), auth = getAuth(app);
+  db = getFirestore(app);
+  const mapRef = doc(db, "maps", "main");
+
+  saveNow = async () => {
+    clearTimeout(saveTimer); if (!isAdmin || !dirty) return;
+    dirty = false; setSaved("Saving…");
+    try {
+      await setDoc(mapRef, {
+        alliances: layout.alliances.map(({ id, name, color }) => ({ id, name, color })),
+        objects: layout.objects.map(({ t, x, y, a, n }) => ({ t, x, y, a, n: n || "" })),
+        speed: layout.speed || 60, updatedAt: serverTimestamp(),
+      });
+      if (!dirty) setSaved("Saved ✓");
+    } catch (err) {
+      dirty = true; console.error(err);
+      setSaved(err.code === "permission-denied" ? "Not saved: database rules need updating" : "Not saved: " + (err.code || err.message), true);
+    }
+  };
+
+  let first = true;
+  onSnapshot(mapRef, snap => {
+    if (snap.metadata.hasPendingWrites || (isAdmin && (dirty || drag))) return;
+    const d = snap.data() || {};
+    layout = { alliances: d.alliances || [], objects: (d.objects || []).filter(o => TYPES[o.t]).map(o => ({ ...o, id: 0 })), speed: d.speed || 60 };
+    const keepSel = selected && { x: selected.x, y: selected.y };
+    rebuildIndex();
+    selected = keepSel ? objAt(keepSel.x, keepSel.y) || null : null;
+    if (!alliance(active)) active = layout.alliances[0]?.id || null;
+    terrDirty = true; renderSide();
+    if (first) { first = false; fitAll(); }
+    requestDraw();
+  }, err => { console.error(err); toast(err.code === "permission-denied" ? "The map isn't shared yet (database rules need updating)" : "Couldn't load the map"); });
+
+  onSnapshot(collection(db, "signups"), snap => {
+    signups = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .filter(p => p.name && p.status !== "withdrawn" && p.status !== "declined")
+      .sort((a, b) => (b.power || 0) - (a.power || 0));
+    renderSeats();
+  }, err => console.warn("sign-ups unavailable", err));
+
+  onAuthStateChanged(auth, user => {
+    isAdmin = !!user && user.email === ADMIN_EMAIL;
+    document.body.classList.toggle("is-admin", isAdmin);
+    if (!isAdmin) { setTool("select"); setPending(null); }
+    renderSide(); requestDraw();
+  });
+  $("loginBtn").onclick = async () => {
+    $("loginMsg").textContent = "Signing in…";
+    try { await signInWithEmailAndPassword(auth, ADMIN_EMAIL, $("adminKey").value); $("adminKey").value = ""; $("loginMsg").textContent = ""; }
+    catch { $("loginMsg").textContent = "Wrong admin key."; }
+  };
+  $("adminKey").addEventListener("keydown", e => { if (e.key === "Enter") $("loginBtn").click(); });
+  $("logoutBtn").onclick = async () => { await saveNow(); signOut(auth); };
+}
+</script>
+</body>
+</html>

@@ -9,6 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #0b1220; color: #f3ecd9; }
   header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 14px 20px; }
   .langbox { display: flex; align-items: center; gap: 6px; } .langbox select { max-width: 230px; padding: 6px 8px; }
@@ -102,6 +103,7 @@
 <body>
 <header>
   <h1>⚔️ KvK <span>Sign-ups</span> <small id="kdLabel" class="kdlabel" translate="no"></small></h1>
+  <a class="btn small" href="map.html" id="headMap" style="margin-left:auto">🗺️ Free map</a>
   <div class="langbox" translate="no"><span aria-hidden="true">🌐</span> <select id="langSel" aria-label="Language"></select> <span id="langMsg" class="tz"></span></div>
 </header>
 
@@ -113,18 +115,25 @@
 <main id="kingdomPick" hidden style="max-width:760px">
   <div class="card">
     <h2>Choose your kingdom</h2>
-    <p class="hint">Every kingdom has its own sign-ups, schedule and map. Type your kingdom number (it's on your profile in-game), or pick it from the list.</p>
+    <p class="hint">Every kingdom has its own KvK sign-ups and schedule. Type your kingdom number (it's on your profile in-game).</p>
+    <div class="row" id="lastKdRow" hidden style="margin:0 0 12px"><a class="btn primary" id="lastKdBtn" href="#"></a></div>
     <form class="row" id="pickForm" style="margin:0">
       <input id="pickNum" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="Kingdom number, e.g. 123" style="max-width:240px">
       <button class="btn primary" type="submit">Open</button>
     </form>
     <div class="msg" id="pickMsg"></div>
-    <div class="kdlist" id="kdList"></div>
+    <p class="hint" id="kdCount" style="margin:10px 0 0"></p>
+    <div id="kdUsingBox" hidden><h3 style="margin-top:14px">Kingdoms already using this site</h3><div class="kdlist" id="kdList"></div></div>
   </div>
   <div class="card">
-    <h3>🗺️ Free alliance map</h3>
+    <h3>🗺️ Free alliance map: no kingdom needed</h3>
     <p class="hint" style="margin-bottom:10px">Plan HQs, banners, cities and bear-trap hives on the real kingdom map. Everyone gets their own map, saved in your browser, or in your account if you sign in with an email.</p>
-    <a class="btn" href="map.html">Open the map</a>
+    <a class="btn primary" href="map.html">Open the map</a>
+  </div>
+  <div class="card" id="kdNewBox" hidden>
+    <h3>🆕 New kingdoms</h3>
+    <p class="hint">A new kingdom's sign-ups open the day after its first castle battle (day 54). This list updates by itself every day.</p>
+    <div class="scroll" style="max-height:380px;overflow-y:auto"><table><thead><tr><th>Kingdom</th><th>Opened</th><th>First castle battle</th><th>Sign-ups open</th></tr></thead><tbody id="kdNew"></tbody></table></div>
   </div>
   <div class="card">
     <h3>👑 Set up sign-ups for your kingdom</h3>
@@ -144,8 +153,8 @@
 <main id="kdMissing" hidden style="max-width:760px">
   <div class="card">
     <h2 id="kdMissingTitle">This kingdom isn't set up yet</h2>
-    <p class="hint">No one has set up sign-ups for this kingdom on this site yet. If you're one of its leaders, you can set it up with an admin key.</p>
-    <div class="row"><a class="btn primary" id="kdSetupLink" href="./?pick=1">Set it up</a><a class="btn" href="./?pick=1">Choose another kingdom</a></div>
+    <p class="hint" id="kdMissingText">No one has set up sign-ups for this kingdom on this site yet. If you're one of its leaders, you can set it up with an admin key.</p>
+    <div class="row"><a class="btn primary" id="kdSetupLink" href="./?pick=1">Set it up</a><a class="btn" href="./?pick=1">Choose another kingdom</a><a class="btn" href="map.html">🗺️ Free map</a></div>
     <div id="kdOwnerBox" hidden style="margin-top:14px">
       <p class="hint" style="margin:0">You're signed in as the site owner.</p>
       <div class="row"><button class="btn" id="kdOwnerCreate">Create this kingdom (no admin key yet)</button></div>
@@ -909,9 +918,30 @@ new MutationObserver(scheduleScan).observe(document.body, { childList: true, sub
 for (const k of ["alert", "confirm", "prompt"]) { const orig = window[k].bind(window); window[k] = (msg, ...rest) => orig(typeof msg === "string" ? tr(msg) : msg, ...rest); }
 
 // ---------- kingdom picker / gate ----------
+// kingdoms.json is kept up to date by a daily bot (scripts/update_kingdoms.py): the newest kingdom, and for new
+// kingdoms their first castle battle. A kingdom's sign-ups open the day after it.
+let KLIST = null;
+try { KLIST = await (await fetch("kingdoms.json", { cache: "no-cache" })).json(); } catch (err) { console.warn("kingdom list unavailable", err); }
+const todayUtc = () => new Date().toISOString().slice(0, 10);
+const addDays = (iso, n) => { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const fmtDay = iso => new Date(iso + "T00:00:00Z").toLocaleDateString(undefined, { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
+function kingdomStatus(kid) {
+  if (!KLIST || !kid) return { ok: true };
+  if (+kid > KLIST.maxKingdom) return { ok: false, why: "notOpen" };
+  const e = KLIST.kingdoms?.[kid];
+  if (!e) return { ok: true };
+  const opens = addDays(e.castle, 1);
+  return { ok: todayUtc() >= opens, why: "early", opened: e.opened, castle: e.castle, opens };
+}
+function statusText(kid, st) {
+  if (st.why === "notOpen") return `Kingdom #${kid} hasn't opened yet. The newest kingdom is #${KLIST.maxKingdom}.`;
+  return `Kingdom #${kid}${st.opened ? ` opened on ${fmtDay(st.opened)}. Its` : "'s"} sign-ups open on ${fmtDay(st.opens)}, the day after its first castle battle.`;
+}
 $("pickForm").addEventListener("submit", e => {
   e.preventDefault(); const kid = cleanKid($("pickNum").value);
   if (!kid) return flash("pickMsg", "Type your kingdom number.", false);
+  const st = kingdomStatus(kid);
+  if (!st.ok) return flash("pickMsg", statusText(kid, st), false);
   location.href = kingdomUrl(kid);
 });
 $("claimForm").addEventListener("submit", async e => {
@@ -920,6 +950,8 @@ $("claimForm").addEventListener("submit", async e => {
   if (!kid) return flash("claimMsg", "Type your kingdom number.", false);
   if (k1.length < 8) return flash("claimMsg", "Use at least 8 characters for the key.", false);
   if (k1 !== k2) return flash("claimMsg", "The two keys don't match.", false);
+  const st = kingdomStatus(kid);
+  if (!st.ok) return flash("claimMsg", statusText(kid, st), false);
   flash("claimMsg", "Setting up…", true);
   try {
     await createUserWithEmailAndPassword(auth, kingdomAdminEmail(kid), k1);
@@ -940,19 +972,38 @@ $("kdOwnerCreate").addEventListener("click", async () => {
 
 async function openKingdom() {
   if (!KID) {
-    const last = cleanKid(localStorage.getItem("kvk-kingdom"));
-    if (last && !params.has("pick") && !params.has("claim")) { location.replace(kingdomUrl(last)); return false; }
+    // the main screen: pick a kingdom, or open the free map
     $("kingdomPick").hidden = false;
+    const last = cleanKid(localStorage.getItem("kvk-kingdom"));
+    if (last) { $("lastKdRow").hidden = false; $("lastKdBtn").href = kingdomUrl(last); $("lastKdBtn").textContent = `Continue to Kingdom #${last} →`; }
     const pre = cleanKid(params.get("claim"));
     if (pre) { $("claimNum").value = pre; $("claimForm").scrollIntoView(); }
+    if (KLIST) {
+      $("kdCount").textContent = `All ${KLIST.maxKingdom.toLocaleString()} kingdoms are on the site. New ones are added every day.`;
+      const today = todayUtc();
+      const soon = Object.entries(KLIST.kingdoms || {}).map(([k, e]) => ({ k, ...e, opens: addDays(e.castle, 1) }))
+        .filter(e => e.opens > today).sort((a, b) => b.k - a.k);
+      $("kdNewBox").hidden = !soon.length;
+      $("kdNew").innerHTML = soon.map(e => `<tr><td translate="no">#${e.k}</td><td>${e.opened ? fmtDay(e.opened) : ""}</td><td>${fmtDay(e.castle)}</td><td><b>${fmtDay(e.opens)}</b></td></tr>`).join("");
+    }
     getDocs(collection(db, "kingdoms")).then(snap => {
       const ids = snap.docs.map(d => d.id).filter(id => /^\d+$/.test(id)).sort((a, b) => a - b);
+      $("kdUsingBox").hidden = !ids.length;
       $("kdList").innerHTML = ids.map(id => `<a class="btn small" href="${esc(kingdomUrl(id))}" translate="no">#${id}</a>`).join("");
     }).catch(err => console.warn("kingdom list unavailable", err));
     return false;
   }
-  $("kdLabel").innerHTML = `Kingdom #${KID}<a href="./?pick=1">change</a>`;
+  $("kdLabel").innerHTML = `Kingdom #${KID}<a href="./">change</a>`;
   $("mapLink").href = kingdomUrl(KID, "map.html");
+  $("headMap").href = kingdomUrl(KID, "map.html");
+  const st = kingdomStatus(KID);
+  if (!st.ok) {
+    $("kdMissing").hidden = false;
+    $("kdMissingTitle").textContent = st.why === "notOpen" ? `Kingdom #${KID} hasn't opened yet` : `Kingdom #${KID} opens on ${fmtDay(st.opens)}`;
+    $("kdMissingText").textContent = statusText(KID, st);
+    $("kdSetupLink").hidden = true;
+    return false;
+  }
   let exists = false;
   try { exists = (await getDoc(doc(db, "kingdoms", KID))).exists(); } catch (err) { console.warn(err); }
   if (!exists) {

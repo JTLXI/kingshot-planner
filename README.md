@@ -10,6 +10,10 @@ named `kingdom-{number}@kingshot-planner-7272e.firebaseapp.com`. The site owner 
 To reset a lost key, delete that kingdom's account in Firebase Authentication; its leaders can then set the kingdom up again
 with a new key (its data is kept).
 
+## Kingdom list bot
+
+A GitHub Actions job (`.github/workflows/kingdoms.yml`, daily at 01:17 UTC, or **Actions → Update kingdom list → Run workflow**) runs `scripts/update_kingdoms.py`. It reads the public kingdom age tracker on kingshot.net and updates `kingdoms.json`: the newest kingdom, plus each new kingdom's first castle battle (day 54). The site opens a kingdom the day after that; older kingdoms are open right away.
+
 ## Features
 
 - **Account check**: players set a mood (emoji + title) picked for their player ID and upload a profile screenshot; Gemini AI checks the mood and player ID.

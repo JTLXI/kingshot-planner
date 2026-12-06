@@ -95,13 +95,14 @@
         <button class="btn" data-tool="city">🏠 City <span class="sz">2×2</span></button>
         <button class="btn" data-tool="trap">🐻 Trap <span class="sz">3×3</span></button>
         <button class="btn" data-tool="hive" style="grid-column:1/-1">🐝 Hive: trap + cities + banners</button>
+        <button class="btn" id="selAll" style="grid-column:1/-1">☑️ Select all of this alliance</button>
       </div>
       <div id="hiveOpts" hidden>
         <div class="row"><label for="hiveN" style="flex:1">Cities in the hive</label><input id="hiveN" type="number" min="1" max="200" value="50" style="width:80px"></div>
         <label class="chk"><input id="hiveCover" type="checkbox" checked> Add banners so every city is in territory</label>
         <p class="hint">Click where the trap goes. Cities fill in closest-first around it.</p>
       </div>
-      <p class="hint">Places for the <b id="activeName">—</b> alliance. Drag to move the map, scroll or pinch to zoom. <b>Ctrl+Z</b> undoes, <b>Delete</b> removes the selected piece, <b>Esc</b> goes back to Select.</p>
+      <p class="hint">Places for the <b id="activeName">—</b> alliance. Drag to move the map, scroll or pinch to zoom. <b>Shift+drag</b> selects an area, <b>Shift+click</b> adds or removes one piece; drag any selected piece to move them all, or use the <b>arrow keys</b>. <b>Ctrl+Z</b> undoes, <b>Delete</b> removes the selection, <b>Esc</b> goes back to Select.</p>
     </div>
 
     <!-- selected piece -->
@@ -266,6 +267,7 @@ const byId = new Map();
 const occ = new Int32Array(GRID * GRID); // object id on each tile (0 = free)
 let active = null;   // alliance id we place for
 let selected = null; // object
+let multi = new Set(); // several selected pieces (moved together)
 let tool = "select";
 let pendingName = null; // sign-up being seated
 const hidden = new Set(); // alliance ids hidden in the view
@@ -277,8 +279,18 @@ function stamp(o, v) {
   for (let dy = 0; dy < s; dy++) occ.fill(v, (o.y + dy) * GRID + o.x, (o.y + dy) * GRID + o.x + s);
 }
 function addObj(t, x, y, a, n = "") { const o = { id: nextId++, t, x, y, a, n }; layout.objects.push(o); byId.set(o.id, o); stamp(o, o.id); return o; }
-function delObj(o) { stamp(o, 0); byId.delete(o.id); layout.objects = layout.objects.filter(p => p !== o); if (selected === o) selected = null; }
+function delObj(o) { stamp(o, 0); byId.delete(o.id); layout.objects = layout.objects.filter(p => p !== o); multi.delete(o); if (selected === o) selected = null; }
 function moveObj(o, x, y) { stamp(o, 0); o.x = x; o.y = y; stamp(o, o.id); }
+// Why a group can't move by dx, dy (null = it can)
+function groupBlocked(objs, dx, dy) {
+  const ids = new Set(objs.map(o => o.id));
+  for (const o of objs) { const w = whyBlocked(o.t, o.x + dx, o.y + dy, ids); if (w) return w; }
+  return null;
+}
+function moveGroup(objs, dx, dy) {
+  for (const o of objs) stamp(o, 0);
+  for (const o of objs) { o.x += dx; o.y += dy; stamp(o, o.id); }
+}
 function rebuildIndex() {
   occ.fill(0); byId.clear();
   for (const o of layout.objects) { if (!o.id) o.id = nextId++; nextId = Math.max(nextId, o.id + 1); byId.set(o.id, o); stamp(o, o.id); }
@@ -290,15 +302,16 @@ function structAt(x, y) {
 }
 
 // Why a piece can't go here (null = it can). Follows the in-game placement rules.
-function whyBlocked(t, x, y, ignoreId = 0) {
+function whyBlocked(t, x, y, ignore = 0) {
   const s = TYPES[t].size, x2 = x + s, y2 = y + s;
+  const ignored = typeof ignore === "number" ? id => id === ignore : id => ignore.has(id);
   if (x < 0 || y < 0 || x2 > GRID || y2 > GRID) return "off the map";
   if (overlaps(x, y, x2, y2, KING)) return "the King's Castle zone";
   for (const st of STRUCTS) if (overlaps(x, y, x2, y2, st)) return st.name;
   for (let yy = y; yy < y2; yy++) for (let xx = x; xx < x2; xx++) {
     const k = yy * GRID + xx, tv = terrain[k];
     if (tv) return tv >= 3 ? "a resource tile" : tv === 1 ? "mountains" : "a lake";
-    if (occ[k] && occ[k] !== ignoreId) return "something is already there";
+    if (occ[k] && !ignored(occ[k])) return "something is already there";
   }
   if (t !== "city" && overlaps(x, y, x2, y2, RUINS)) return "the Ruins (no HQ, banners or traps)";
   if (t === "hq" && overlaps(x, y, x2, y2, FERTILE)) return "the Fertile ring (HQ only goes in Plains or Badlands)";
@@ -324,7 +337,7 @@ const snapshot = () => JSON.stringify(layout);
 function remember() { history.push(snapshot()); if (history.length > 80) history.shift(); }
 function undo() {
   if (!isAdmin || !history.length) return;
-  layout = JSON.parse(history.pop()); selected = null; rebuildIndex(); changed(false); toast("Undone");
+  layout = JSON.parse(history.pop()); selected = null; multi.clear(); rebuildIndex(); changed(false); toast("Undone");
 }
 let dirty = false, saveTimer = null;
 function changed(save = true) {
@@ -437,7 +450,14 @@ function draw() {
       g.strokeRect(selected.x - r, selected.y - r, z + 2 * r, z + 2 * r); g.setLineDash([]);
     }
   }
-  if (ghost) {
+  if (multi.size) {
+    g.strokeStyle = "#fbe39a"; g.lineWidth = 2 / s;
+    for (const o of multi) { const z = TYPES[o.t].size; g.strokeRect(o.x - .2, o.y - .2, z + .4, z + .4); }
+  }
+  if (ghost?.group) {
+    g.fillStyle = ghost.why ? "rgba(255,80,70,.5)" : "rgba(87,208,143,.5)";
+    for (const p of ghost.group) { const z = TYPES[p.t].size; g.fillRect(p.x, p.y, z, z); }
+  } else if (ghost) {
     const z = TYPES[ghost.t].size, r = TYPES[ghost.t].reach;
     g.fillStyle = ghost.why ? "rgba(255,80,70,.55)" : "rgba(87,208,143,.55)"; g.fillRect(ghost.x, ghost.y, z, z);
     if (r && !ghost.why) { g.strokeStyle = "rgba(87,208,143,.9)"; g.lineWidth = 1.5 / s; g.setLineDash([4 / s, 3 / s]); g.strokeRect(ghost.x - r, ghost.y - r, z + 2 * r, z + 2 * r); g.setLineDash([]); }
@@ -445,6 +465,11 @@ function draw() {
 
   // ---- labels in screen space (always upright) ----
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (drag?.mode === "box" && drag.moved) {
+    g.fillStyle = "rgba(251,227,154,.12)"; g.strokeStyle = "#fbe39a"; g.lineWidth = 1.5; g.setLineDash([5, 4]);
+    const x = Math.min(drag.sx, drag.lx), y = Math.min(drag.sy, drag.ly), w = Math.abs(drag.lx - drag.sx), h = Math.abs(drag.ly - drag.sy);
+    g.fillRect(x, y, w, h); g.strokeRect(x, y, w, h); g.setLineDash([]);
+  }
   g.textAlign = "center"; g.textBaseline = "middle";
   const k = view.diamond ? Math.SQRT1_2 : 1;
   if (s >= 2.2) {
@@ -537,9 +562,10 @@ cv.addEventListener("pointerdown", e => {
     pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: view.s }; drag = null; return;
   }
   const t = tileAt(sx, sy), o = objAt(t.x, t.y);
-  const canMove = isAdmin && tool === "select" && o && e.button === 0 && !pendingName;
-  drag = { mode: canMove ? "move" : "pan", sx, sy, lx: sx, ly: sy, moved: false, obj: o,
-    off: o ? { x: t.x - o.x, y: t.y - o.y } : null, button: e.button };
+  const editing = isAdmin && tool === "select" && e.button === 0 && !pendingName;
+  const mode = editing && e.shiftKey ? "box" : editing && o && multi.has(o) && multi.size > 1 ? "group" : editing && o ? "move" : "pan";
+  drag = { mode, sx, sy, lx: sx, ly: sy, moved: false, obj: o, t0: t, dx: 0, dy: 0,
+    off: o ? { x: t.x - o.x, y: t.y - o.y } : null, button: e.button, shift: e.shiftKey };
 });
 cv.addEventListener("pointermove", e => {
   const r = cv.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top;
@@ -551,7 +577,15 @@ cv.addEventListener("pointermove", e => {
   const t = tileAt(sx, sy);
   hoverTile = t; showStatus(t);
   if (drag) {
-    if (!drag.moved && Math.hypot(sx - drag.sx, sy - drag.sy) > 5) { drag.moved = true; if (drag.mode === "move") remember(); }
+    if (!drag.moved && Math.hypot(sx - drag.sx, sy - drag.sy) > 5) { drag.moved = true; if (drag.mode === "move" || drag.mode === "group") remember(); }
+    if (drag.moved && drag.mode === "group") {
+      const objs = [...multi], dx = t.x - drag.t0.x, dy = t.y - drag.t0.y;
+      if (dx !== drag.dx || dy !== drag.dy || !ghost) {
+        drag.dx = dx; drag.dy = dy;
+        ghost = { group: objs.map(o => ({ t: o.t, x: o.x + dx, y: o.y + dy })), why: groupBlocked(objs, dx, dy) };
+        showStatus(t);
+      }
+    }
     if (drag.moved && drag.mode === "pan") {
       const a = -ang(), dx = (sx - drag.lx) / view.s, dy = (sy - drag.ly) / view.s;
       view.cx -= dx * Math.cos(a) - dy * Math.sin(a); view.cy -= dx * Math.sin(a) + dy * Math.cos(a);
@@ -572,6 +606,27 @@ function endPointer(e) {
   if (pinch) { if (pts.size < 2) pinch = null; drag = null; return; }
   if (!drag) return;
   const d = drag; drag = null; cv.style.cursor = "";
+  if (d.mode === "box") {
+    if (!d.moved) { if (d.obj) { multi.has(d.obj) ? multi.delete(d.obj) : multi.add(d.obj); if (selected && !multi.has(selected)) multi.add(selected); selected = null; } }
+    else {
+      const x1 = Math.min(d.sx, d.lx), x2 = Math.max(d.sx, d.lx), y1 = Math.min(d.sy, d.ly), y2 = Math.max(d.sy, d.ly);
+      for (const o of layout.objects) {
+        if (hidden.has(o.a)) continue;
+        const z = TYPES[o.t].size, c = toScreen(o.x + z / 2, o.y + z / 2);
+        if (c.x >= x1 && c.x <= x2 && c.y >= y1 && c.y <= y2) multi.add(o);
+      }
+      if (selected) { multi.add(selected); selected = null; }
+    }
+    if (multi.size === 1) { selected = [...multi][0]; multi.clear(); }
+    renderSide(); requestDraw(); return;
+  }
+  if (d.mode === "group" && d.moved) {
+    const gh = ghost; ghost = null; const objs = [...multi];
+    if (gh && !gh.why && (d.dx || d.dy) && objs.every(o => byId.get(o.id) === o)) { moveGroup(objs, d.dx, d.dy); changed(); }
+    else { history.pop(); if (gh?.why) toast(`Can't move there: ${gh.why}`); requestDraw(); }
+    return;
+  }
+  if (d.mode === "group" && !d.moved) { select(d.obj); return; }
   if (d.mode === "move" && d.moved) {
     const gh = ghost; ghost = null;
     if (gh && !gh.why && byId.get(d.obj.id) === d.obj) { moveObj(d.obj, gh.x, gh.y); selected = d.obj; changed(); }
@@ -768,8 +823,18 @@ function renderSide() {
   $("activeName").textContent = alliance(active)?.name || "—";
   // selection
   const o = selected && byId.has(selected.id) ? selected : null;
-  $("selBox").hidden = !o;
-  if (o) {
+  $("selBox").hidden = !o && !multi.size;
+  $("selNameRow").hidden = !!multi.size;
+  if (multi.size) {
+    const n = {}; for (const p of multi) n[p.t] = (n[p.t] || 0) + 1;
+    $("selTitle").textContent = `${multi.size} pieces selected`;
+    $("selInfo").innerHTML = Object.entries(n).map(([t, c]) => `${c} ${c > 1 ? { hq: "HQs", banner: "banners", city: "cities", trap: "bear traps" }[t] : TYPES[t].label.toLowerCase()}`).join(", ")
+      + `<br>Drag any of them to move them all together, or use the arrow keys.`;
+    const als = new Set([...multi].map(p => p.a));
+    $("selAlliance").innerHTML = (als.size > 1 ? `<option value="">Mixed alliances…</option>` : "")
+      + layout.alliances.map(a => `<option value="${esc(a.id)}" ${als.size === 1 && als.has(a.id) ? "selected" : ""}>${esc(a.name)}</option>`).join("");
+    $("march").textContent = "";
+  } else if (o) {
     const d = TYPES[o.t];
     $("selTitle").textContent = (o.n && o.t === "city" ? o.n : d.label);
     $("selInfo").innerHTML = `${d.label} · ${d.size}×${d.size}${d.reach ? ` · territory reaches ${d.reach} tiles out` : ""} · X ${o.x} Y ${toGameY(o.y, d.size)}<br>
@@ -793,9 +858,26 @@ $("selName").addEventListener("input", () => {
   if (selected.t === "city" && name) for (const c of layout.objects) if (c !== selected && c.t === "city" && c.n === name) c.n = "";
   selected.n = name; changed();
 });
-$("selAlliance").onchange = () => { if (!selected) return; remember(); selected.a = $("selAlliance").value; changed(); };
-$("selDel").onclick = () => { if (!selected) return; remember(); delObj(selected); changed(); };
-function select(o) { selected = o; renderSide(); requestDraw(); if (o && window.innerWidth <= 800) $("side").classList.add("open"); }
+$("selAlliance").onchange = () => {
+  const objs = multi.size ? [...multi] : selected ? [selected] : [], a = $("selAlliance").value;
+  if (!objs.length || !a) return; remember(); for (const o of objs) o.a = a; changed();
+};
+function deleteSelection() {
+  const objs = multi.size ? [...multi] : selected ? [selected] : []; if (!objs.length) return;
+  if (objs.length > 1 && !confirm(`Delete ${objs.length} pieces? (Ctrl+Z can undo)`)) return;
+  remember(); for (const o of objs) delObj(o); multi.clear(); changed();
+}
+$("selDel").onclick = deleteSelection;
+function selectAlliance() {
+  const a = alliance(active); if (!a) return toast("Add an alliance first");
+  setTool("select");
+  multi = new Set(layout.objects.filter(o => o.a === a.id)); selected = null;
+  if (multi.size === 1) { selected = [...multi][0]; multi.clear(); }
+  toast(multi.size ? `Selected all ${multi.size} pieces of ${a.name}. Drag any of them to move` : `${a.name} has nothing placed yet`);
+  renderSide(); requestDraw();
+}
+$("selAll").onclick = selectAlliance;
+function select(o) { selected = o; multi.clear(); renderSide(); requestDraw(); if (o && window.innerWidth <= 800) $("side").classList.add("open"); }
 
 $("speed").onchange = () => { remember(); layout.speed = Math.max(1, Math.min(1000, +$("speed").value || 60)); changed(); };
 $("vDiamond").onchange = e => { const c = { x: view.cx, y: view.cy }; view.diamond = e.target.checked; centerOn(c.x, c.y); };
@@ -846,7 +928,18 @@ document.addEventListener("keydown", e => {
   if (e.target.matches("input, select, textarea")) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); }
   else if (e.key === "Escape") { if (pendingName) setPending(null); else setTool("select"); select(null); }
-  else if ((e.key === "Delete" || e.key === "Backspace") && isAdmin && selected) { remember(); delObj(selected); changed(); }
+  else if ((e.key === "Delete" || e.key === "Backspace") && isAdmin && (selected || multi.size)) deleteSelection();
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a" && isAdmin) { e.preventDefault(); selectAlliance(); }
+  else if (e.key.startsWith("Arrow") && isAdmin && (selected || multi.size)) {
+    e.preventDefault();
+    // nudge one tile in the direction the arrow points on screen
+    const v = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
+    const w0 = toWorld(0, 0), w1 = toWorld(v[0], v[1]), wx = w1.x - w0.x, wy = w1.y - w0.y, m = Math.max(Math.abs(wx), Math.abs(wy));
+    const dx = Math.round(wx / m), dy = Math.round(wy / m);
+    const objs = multi.size ? [...multi] : [selected], why = groupBlocked(objs, dx, dy);
+    if (why) return toast(`Can't move there: ${why}`);
+    remember(); moveGroup(objs, dx, dy); changed();
+  }
 });
 window.addEventListener("resize", resize);
 window.addEventListener("beforeunload", e => { if (dirty) { saveNow(); e.preventDefault(); } });
@@ -892,6 +985,7 @@ else {
     const keepSel = selected && { x: selected.x, y: selected.y };
     rebuildIndex();
     selected = keepSel ? objAt(keepSel.x, keepSel.y) || null : null;
+    multi = new Set([...multi].map(p => objAt(p.x, p.y)).filter(Boolean));
     if (!alliance(active)) active = layout.alliances[0]?.id || null;
     terrDirty = true; renderSide();
     if (first) { first = false; fitAll(); }

@@ -2,9 +2,17 @@
  "source": "kingshot.net kingdom age tracker",
  "castleDay": 54,
  "note": "A kingdom's sign-ups open the day after its first castle battle. Kingdoms not listed here are past it.",
- "maxKingdom": 2669,
+ "maxKingdom": 2671,
  "backfilled": "2026-12-05",
  "kingdoms": {
+  "2671": {
+   "opened": "2026-12-10",
+   "castle": "2027-02-01"
+  },
+  "2670": {
+   "opened": "2026-12-09",
+   "castle": "2027-01-31"
+  },
   "2669": {
    "opened": "2026-12-08",
    "castle": "2027-01-30"

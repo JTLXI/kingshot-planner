@@ -59,11 +59,19 @@
   }
 </style>
 <link rel="stylesheet" href="theme.css">
+<script src="nav.js" defer></script>
 </head>
 <body>
 <header>
+  <div class="sitemenu">
+    <button type="button" class="sitemenu-btn" aria-haspopup="true" aria-expanded="false">☰ Menu <span class="caret">▾</span></button>
+    <div class="sitemenu-list">
+      <a href="./" id="backLink"><b>⚔️ KvK Sign-ups</b><small>Sign up, schedule and roster</small></a>
+      <a href="map.html" id="mapLink"><b>🗺️ Alliance Map</b><small>Plan HQs, hives and cities</small></a>
+      <a class="active" href="swordland.html"><b>🗡️ Swordland</b><small>Plan the Swordland Showdown</small></a>
+    </div>
+  </div>
   <h1>🗡️ Swordland <span>Showdown</span></h1>
-  <div class="sitetabs"><a href="./" id="backLink">⚔️ KvK Sign-ups</a><a href="map.html" id="mapLink">🗺️ Map</a><a class="active" href="swordland.html">🗡️ Swordland</a></div>
 </header>
 
 <div id="wrap">

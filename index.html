@@ -17,8 +17,6 @@
   a { color: var(--accent2); }
   nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 20px 0; position: sticky; top: 0; z-index: 5; backdrop-filter: blur(6px); }
   nav button { background: none; border: none; color: var(--muted); padding: 10px 14px; font-size: 15px; cursor: pointer; border-bottom: 3px solid transparent; }
-  nav a.navlink { color: var(--muted); padding: 10px 14px; font-size: 15px; text-decoration: none; border-bottom: 3px solid transparent; font-family: "Cinzel", Georgia, serif; font-weight: 600; letter-spacing: .5px; }
-  nav a.navlink:hover { color: var(--text); }
   .kdlabel { font-size: 14px; font-family: system-ui, sans-serif; letter-spacing: 0; margin-left: 6px; }
   .kdlabel a { color: var(--muted); font-size: 12.5px; margin-left: 6px; }
   .kdlist { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
@@ -99,11 +97,19 @@
   footer { color: var(--muted); font-size: 13px; text-align: center; padding: 24px; }
 </style>
 <link rel="stylesheet" href="theme.css">
+<script src="nav.js" defer></script>
 </head>
 <body>
 <header>
+  <div class="sitemenu">
+    <button type="button" class="sitemenu-btn" aria-haspopup="true" aria-expanded="false">☰ Menu <span class="caret">▾</span></button>
+    <div class="sitemenu-list">
+      <a class="active" href="./" id="headSignups"><b>⚔️ KvK Sign-ups</b><small>Sign up, schedule and roster</small></a>
+      <a href="map.html" id="headMap"><b>🗺️ Alliance Map</b><small>Plan HQs, hives and cities</small></a>
+      <a href="swordland.html" id="headSword"><b>🗡️ Swordland</b><small>Plan the Swordland Showdown</small></a>
+    </div>
+  </div>
   <h1>⚔️ KvK <span>Sign-ups</span> <small id="kdLabel" class="kdlabel" translate="no"></small></h1>
-  <div class="sitetabs"><a class="active" href="./" id="headSignups">⚔️ KvK Sign-ups</a><a href="map.html" id="headMap">🗺️ Map</a><a href="swordland.html" id="headSword">🗡️ Swordland</a></div>
   <div class="langbox" translate="no"><span aria-hidden="true">🌐</span> <select id="langSel" aria-label="Language"></select> <span id="langMsg" class="tz"></span></div>
 </header>
 
@@ -168,7 +174,6 @@
     <button data-tab="schedule">🕒 Schedule</button>
     <button data-tab="roster">✅ Approved</button>
     <button data-tab="admin" class="admin-only">👑 Admin</button>
-    <a href="map.html" class="navlink" id="mapLink">🗺️ Map</a>
   </nav>
   <main>
     <div class="card">
@@ -994,7 +999,6 @@ async function openKingdom() {
     return false;
   }
   $("kdLabel").innerHTML = `Kingdom #${KID}<a href="./">change</a>`;
-  $("mapLink").href = kingdomUrl(KID, "map.html");
   $("headMap").href = kingdomUrl(KID, "map.html"); $("headSword").href = kingdomUrl(KID, "swordland.html"); $("headSignups").href = kingdomUrl(KID);
   const st = kingdomStatus(KID);
   if (!st.ok) {

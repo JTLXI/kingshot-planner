@@ -51,7 +51,7 @@
   .names .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; border: 1px solid rgba(255,255,255,.4); }
   .names h4 { margin: 8px 0 4px; font-size: 12px; color: var(--muted); font-weight: 600; }
   .legend { display: grid; grid-template-columns: 22px 1fr; gap: 3px 8px; align-items: center; font-size: 12px; color: var(--muted); }
-  .legend i { width: 13px; height: 13px; border-radius: 3px; display: block; }
+  .legend i { width: 13px; height: 13px; border-radius: 2px; display: block; }
   .info { font-size: 12.5px; color: var(--muted); background: rgba(10,18,36,.55); border-radius: 7px; padding: 6px 8px; margin-top: 6px; }
   .info b { color: var(--text); }
   .warn { color: #ffb4ab; }
@@ -100,8 +100,8 @@
         <button class="btn blue" data-side="blue">🔵 Blue</button>
         <button class="btn red" data-side="red">🔴 Red</button>
       </div>
-      <label class="chk"><input id="ourTop" type="checkbox"> Turn the map so we start at the top left</label>
-      <label class="chk"><input id="gameView" type="checkbox"> Game view (diamond, like in the game)</label>
+      <label class="chk"><input id="ourTop" type="checkbox"> Turn the map so our start is on our side</label>
+      <label class="chk"><input id="gameView" type="checkbox" checked> Diamond view (like in-game)</label>
     </div>
 
     <div class="box">
@@ -228,14 +228,14 @@ function toast(text) { const t = $("toast"); t.textContent = text; t.style.opaci
 // the layout is the same turned 180°. Points (per minute, alliance) and buffs are from community guides.
 const N = 16;
 const KINDS = {
-  shrine:  { icon: "⚔️", label: "Swordshrine",         pts: 1800, opens: 1, color: "#e8b84a", info: "The big prize: 1,800 points a minute (9,000 for taking it first). Opens at 15 min." },
-  sanctum: { icon: "⛪", label: "Sanctum",             pts: 1200, opens: 0, color: "#c77dff", info: "1,200 points a minute. Open from the start." },
-  abbey:   { icon: "🏛️", label: "Abbey",               pts: 600,  opens: 0, color: "#5be7e0", info: "600 points a minute. Open from the start." },
-  bell:    { icon: "🔔", label: "Bell Tower",          pts: 240,  opens: 0, color: "#ffd166", info: "Buff: your side captures buildings in half the time. 240 points a minute." },
-  stables: { icon: "🐎", label: "Royal Stables",       pts: 240,  opens: 0, color: "#f58f5b", info: "Buff: free teleport every 6 min instead of 12. 240 points a minute." },
-  hall:    { icon: "📜", label: "Hall of Reformation", pts: 240,  opens: 1, color: "#ff9ff3", info: "Buff: about +15% damage and −15% damage taken. 240 points a minute. Opens at 15 min." },
-  merc:    { icon: "🪓", label: "Mercenary Camp",      pts: 240,  opens: 1, color: "#ff6b6b", info: "Sends a mercenary strike at an enemy building. 240 points a minute. Opens at 15 min." },
-  ruin:    { icon: "🪨", label: "Ruins",               pts: 0,    opens: 0, color: "#8a7a66", info: "Small ruins: no points. Undercellars (loot them for points) pop up around the map from 15 min: mark them with 💰." },
+  shrine:  { icon: "⚔️", short: "SS", label: "Swordshrine",         pts: 1800, opens: 1, color: "#a97fe0", info: "The big prize: 1,800 points a minute (9,000 for taking it first). Opens at 15 min." },
+  sanctum: { icon: "⛪", short: "S",  label: "Sanctum",             pts: 1200, opens: 0, color: "#6c3483", info: "1,200 points a minute. Open from the start." },
+  abbey:   { icon: "🏛️", short: "A",  label: "Abbey",               pts: 600,  opens: 0, color: "#2874a6", info: "600 points a minute. Open from the start." },
+  bell:    { icon: "🔔", short: "BT", label: "Bell Tower",          pts: 240,  opens: 0, color: "#d99a3d", info: "Buff: your side captures buildings in half the time. 240 points a minute." },
+  stables: { icon: "🐎", short: "RS", label: "Royal Stables",       pts: 240,  opens: 0, color: "#148f77", info: "Buff: free teleport every 6 min instead of 12. 240 points a minute." },
+  hall:    { icon: "📜", short: "HR", label: "Hall of Reformation", pts: 240,  opens: 1, color: "#922b21", info: "Buff: about +15% damage and −15% damage taken. 240 points a minute. Opens at 15 min." },
+  merc:    { icon: "🪓", short: "MC", label: "Mercenary Camp",      pts: 240,  opens: 1, color: "#5d6d7e", info: "Sends a mercenary strike at an enemy building. 240 points a minute. Opens at 15 min." },
+  ruin:    { icon: "🪨", short: "",   label: "Ruins",               pts: 0,    opens: 0, color: "#6b7280", info: "Small ruins: no points. Undercellars (loot them for points) pop up around the map from 15 min: mark them with 💰." },
 };
 // [id, kind, column, row, size]
 const BUILDINGS = [
@@ -277,7 +277,7 @@ const inGrid = (c, r) => c >= 0 && c < N && r >= 0 && r < N;
 // ======================= the plan =======================
 const KEY = "swordland-plan-v2", OLD_KEY = "swordland-plan-v1";
 const blankPhase = () => ({ pos: {}, b: {}, marks: [], arrows: [] });
-const blank = () => ({ v: 2, side: "blue", ourTop: true, game: false, phase: 0, squads: [], players: [], names: {}, kinds: {}, phases: [blankPhase(), blankPhase(), blankPhase()] });
+const blank = () => ({ v: 2, side: "blue", ourTop: true, diamond: true, phase: 0, squads: [], players: [], names: {}, kinds: {}, phases: [blankPhase(), blankPhase(), blankPhase()] });
 const uid = () => Math.random().toString(36).slice(2, 10);
 let plan = load();
 let tool = "select", selected = null, selPlayer = null, placing = null, hover = null, drag = null;
@@ -314,7 +314,7 @@ function clean(p) {
   if (!p || typeof p !== "object") return out;
   out.side = p.side === "red" ? "red" : "blue";
   out.ourTop = p.ourTop !== false;
-  out.game = !!p.game;
+  out.diamond = p.diamond !== false;
   out.phase = [0, 1, 2].includes(p.phase) ? p.phase : 0;
   if (Array.isArray(p.squads)) out.squads = p.squads.slice(0, 20).filter(Boolean).map((s, i) => ({
     id: String(s.id || "s" + i).slice(0, 20),
@@ -387,20 +387,19 @@ const whereName = at => { const b = buildingAt({ c: at[0], r: at[1] }); return b
 // ======================= view =======================
 const cv = $("map"), ctx = cv.getContext("2d");
 let W = 0, H = 0, dpr = 1;
-const ISO = 0.68;  // how flat the game's camera makes the diamond
-const view = { u: 40, cx: 0, cy: 0 };  // u = one cell in screen pixels (grid view)
-// Turned so our side is at the top left: red players see the map the other way round.
+const view = { u: 40, cx: 0, cy: 0 };  // u = the map's width across one cell's diagonal (diamond) or side (grid), in pixels
+// Turned so our side starts where blue does: red players see the map the other way round.
 const turned = () => plan.side === "red" && plan.ourTop;
 function toScreen(c, r) {
   if (turned()) { c = N - c; r = N - r; }
   const u = view.u;
-  if (plan.game) return [W / 2 + view.cx + (c + r - N) * u * 0.5, H / 2 + view.cy + (r - c) * u * 0.5 * ISO];
+  if (plan.diamond) return [W / 2 + view.cx + (c + r - N) * u * 0.5, H / 2 + view.cy + (r - c) * u * 0.5];
   return [W / 2 + view.cx + (c - N / 2) * u, H / 2 + view.cy + (r - N / 2) * u];
 }
 function toGrid(x, y) {
   const u = view.u, dx = x - W / 2 - view.cx, dy = y - H / 2 - view.cy;
   let c, r;
-  if (plan.game) { const a = dx / (u * 0.5) + N, d = dy / (u * 0.5 * ISO); c = (a - d) / 2; r = (a + d) / 2; }
+  if (plan.diamond) { const a = dx / (u * 0.5) + N, d = dy / (u * 0.5); c = (a - d) / 2; r = (a + d) / 2; }
   else { c = dx / u + N / 2; r = dy / u + N / 2; }
   if (turned()) { c = N - c; r = N - r; }
   return [c, r];
@@ -410,7 +409,7 @@ function cellAt(x, y) {
   return inGrid(c, r) ? { c: Math.floor(c), r: Math.floor(r) } : null;
 }
 const buildingAt = cell => cell && BUILDINGS.find(b => cell.c >= b.c && cell.c < b.c + b.s && cell.r >= b.r && cell.r < b.r + b.s);
-const cellPx = () => plan.game ? view.u * 0.62 : view.u;  // roughly how big a cell looks
+const cellPx = () => plan.diamond ? view.u * Math.SQRT1_2 : view.u;  // a cell's side on screen
 
 function resize() {
   dpr = window.devicePixelRatio || 1;
@@ -420,7 +419,7 @@ function resize() {
 }
 function fit() {
   view.cx = 0; view.cy = 24;
-  view.u = Math.max(14, plan.game ? Math.min(W / 17.5, (H - 64) / (17.5 * ISO)) : Math.min(W, H - 64) / 17.4);
+  view.u = Math.max(14, Math.min(W, H - 64) / 17.2);
   requestDraw();
 }
 let drawQueued = false;
@@ -431,11 +430,19 @@ function quad(c, r, w, h) {
   ctx.moveTo(...toScreen(c, r)); ctx.lineTo(...toScreen(c + w, r));
   ctx.lineTo(...toScreen(c + w, r + h)); ctx.lineTo(...toScreen(c, r + h)); ctx.closePath();
 }
-function text(t, x, y, size, color = "#fff", weight = 700) {
-  ctx.font = `${weight} ${size}px system-ui, "Segoe UI Emoji", sans-serif`;
-  ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  ctx.lineWidth = Math.max(2, size / 4); ctx.lineJoin = "round"; ctx.strokeStyle = "rgba(20,12,4,.9)"; ctx.strokeText(t, x, y);
+function label(t, x, y, size, color = "#fff") {
+  if (!t) return;
+  ctx.font = `600 ${size}px system-ui, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.lineJoin = "round"; ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,.75)"; ctx.strokeText(t, x, y);
   ctx.fillStyle = color; ctx.fillText(t, x, y);
+}
+// shrink text to fit a width; skip it if it would be unreadable
+function fitText(t, x, y, maxW, color = "#fff", maxSize = 13) {
+  if (!t) return;
+  let size = maxSize; ctx.font = `600 ${size}px system-ui, sans-serif`;
+  const w = ctx.measureText(t).width; if (w > maxW) size = Math.floor(size * maxW / w);
+  if (size < 7) return;
+  label(t, x, y, size, color);
 }
 function emoji(t, x, y, size) {
   ctx.font = `${Math.round(size)}px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`;
@@ -462,26 +469,24 @@ const arrowColor = () => squadById(selPlayer?.squad)?.color || "#e8b84a";
 
 function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, W, H);
-  const px = cellPx(), P = ph();
+  ctx.fillStyle = "#0a1018"; ctx.fillRect(0, 0, W, H);
+  const px = cellPx(), u = view.u, P = ph();
+  const fill = (c, r, w, h, color) => { quad(c, r, w, h); ctx.fillStyle = color; ctx.fill(); };
 
-  // cliffs, then sand
-  quad(-0.5, -0.5, N + 1, N + 1); ctx.fillStyle = "#cfae7c"; ctx.fill();
-  quad(0, 0, N, N);
-  const [ax, ay] = toScreen(0, 0), [bx, by] = toScreen(N, N);
-  const g = ctx.createLinearGradient(ax, ay, bx, by);
-  g.addColorStop(0, "#a96f38"); g.addColorStop(.5, "#c78c4b"); g.addColorStop(1, "#a96f38");
-  ctx.fillStyle = g; ctx.fill();
+  // the arena: an edge, then rings towards the Swordshrine (the alliance map's colours)
+  fill(-0.4, -0.4, N + 0.8, N + 0.8, "#24331f");
+  fill(0, 0, N, N, "#2d4127");
+  fill(3, 3, N - 6, N - 6, "#3d5530");
+  fill(6, 6, N - 12, N - 12, "#5a4a32");
 
-  // spawn zones
+  // starts
   for (const sp of Object.values(SPAWNS)) {
-    quad(sp.c, sp.r, 2, 2);
-    ctx.fillStyle = sp.color + "44"; ctx.fill();
-    ctx.lineWidth = 3; ctx.strokeStyle = sp.color; ctx.stroke();
+    quad(sp.c, sp.r, 2, 2); ctx.fillStyle = sp.color + "38"; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = sp.color; ctx.stroke();
   }
 
   // grid
-  ctx.strokeStyle = "rgba(60,30,8,.3)"; ctx.lineWidth = 1;
+  ctx.strokeStyle = "rgba(255,255,255,.09)"; ctx.lineWidth = 1;
   ctx.beginPath();
   for (let i = 0; i <= N; i++) {
     ctx.moveTo(...toScreen(i, 0)); ctx.lineTo(...toScreen(i, N));
@@ -489,42 +494,41 @@ function draw() {
   }
   ctx.stroke();
 
-  // column letters and row numbers on the cliff edge
-  if (px > 16) {
-    const fs = Math.min(13, px * 0.32);
+  // column letters and row numbers along the edge
+  if (px > 14) {
+    const fs = Math.min(12, px * 0.34);
     for (let i = 0; i < N; i++) {
-      text(String.fromCharCode(65 + i), ...toScreen(i + 0.5, -0.25), fs, "#f6dc95", 600);
-      text(String(i + 1), ...toScreen(-0.25, i + 0.5), fs, "#f6dc95", 600);
+      label(String.fromCharCode(65 + i), ...toScreen(i + 0.5, -0.2), fs, "rgba(255,255,255,.6)");
+      label(String(i + 1), ...toScreen(-0.2, i + 0.5), fs, "rgba(255,255,255,.6)");
     }
   }
 
-  for (const [side, sp] of Object.entries(SPAWNS)) {
-    const [x, y] = centre(sp.c, sp.r, 2);
-    text(side === plan.side ? "Our start" : "Enemy start", x, y, Math.max(10, Math.min(15, px * 0.32)), "#fff");
-  }
+  if (hover) { quad(hover.c, hover.r, 1, 1); ctx.fillStyle = "rgba(255,255,255,.1)"; ctx.fill(); }
 
-  if (hover) { quad(hover.c, hover.r, 1, 1); ctx.fillStyle = "rgba(255,255,255,.16)"; ctx.fill(); }
-
-  // buildings
+  // buildings: flat squares, like the structures on the alliance map
+  const lowest = (c, r, s) => Math.max(...[[c, r], [c + s, r], [c, r + s], [c + s, r + s]].map(([a, b]) => toScreen(a, b)[1]));
   for (const b of BUILDINGS) {
     const k = kindOf(b), e = entry(b), st = STATUS[e.status], open = isOpen(b);
-    const pad = b.s > 1 ? 0.1 : 0.06;
+    const pad = b.s > 1 ? 0.08 : k.pts ? 0.12 : 0.3;
     quad(b.c + pad, b.r + pad, b.s - 2 * pad, b.s - 2 * pad);
-    ctx.fillStyle = st ? st.color + "d0" : k.pts ? "rgba(58,40,24,.8)" : "rgba(80,62,44,.5)"; ctx.fill();
-    ctx.lineWidth = k.pts ? Math.max(2, px * 0.06) : 1.2; ctx.strokeStyle = k.pts ? k.color : "rgba(255,240,210,.35)"; ctx.stroke();
+    ctx.globalAlpha = open ? 1 : 0.4; ctx.fillStyle = k.color; ctx.fill(); ctx.globalAlpha = 1;
+    ctx.lineWidth = 1; ctx.strokeStyle = "rgba(0,0,0,.55)"; ctx.stroke();
+    if (st) {
+      quad(b.c + 0.03, b.r + 0.03, b.s - 0.06, b.s - 0.06);
+      ctx.lineWidth = Math.max(2.5, px * 0.08); ctx.strokeStyle = st.color; ctx.stroke();
+    }
     if (b === selected) {
-      quad(b.c - 0.04, b.r - 0.04, b.s + 0.08, b.s + 0.08);
-      ctx.lineWidth = 2.5; ctx.setLineDash([6, 4]); ctx.strokeStyle = "#fff"; ctx.stroke(); ctx.setLineDash([]);
+      quad(b.c - 0.1, b.r - 0.1, b.s + 0.2, b.s + 0.2);
+      ctx.lineWidth = 3; ctx.strokeStyle = "#fbe39a"; ctx.stroke();
     }
     const [x, y] = centre(b.c, b.r, b.s);
-    ctx.globalAlpha = open ? 1 : 0.45;
-    emoji(k.icon, x, y - px * 0.08 * b.s, px * (k.pts ? 0.48 : 0.34) * b.s);
-    ctx.globalAlpha = 1;
-    if (!open) emoji("🔒", ...toScreen(b.c + b.s - 0.2, b.r + 0.2), px * 0.26);
-    if (st) emoji(st.icon, ...toScreen(b.c + 0.2, b.r + 0.2), px * 0.25);
-    if (e.note) emoji("📝", ...toScreen(b.c + 0.22, b.r + b.s - 0.22), px * 0.22);
-    if (px > 28 && k.pts) text(nameOf(b), x, y + px * 0.36 * b.s, Math.min(13, Math.max(9, px * 0.24)) * (b.s > 1 ? 1.2 : 1));
+    if (k.short) fitText(k.short, x, y, (b.s - 2 * pad) * u * 0.7, "#fff", 13 * (b.s > 1 ? 1.3 : 1));
+    if (!open && px > 18) emoji("🔒", ...toScreen(b.c + b.s - 0.18, b.r + 0.18), Math.min(14, px * 0.26));
+    if (st && px > 18) emoji(st.icon, ...toScreen(b.c + 0.18, b.r + 0.18), Math.min(14, px * 0.26));
+    if (e.note && px > 18) emoji("📝", ...toScreen(b.c + 0.18, b.r + b.s - 0.18), Math.min(13, px * 0.24));
+    if (k.pts && px > 16) label(nameOf(b), x, lowest(b.c + pad, b.r + pad, b.s - 2 * pad) + 8, b.s > 1 ? 12 : 11);
   }
+  for (const [side, sp] of Object.entries(SPAWNS)) label(side === plan.side ? "Our start" : "Enemy start", ...centre(sp.c, sp.r, 2), 12);
 
   // arrows
   const aw = Math.max(3, px * 0.08);
@@ -532,9 +536,10 @@ function draw() {
   if (drag?.arrow && drag.to) { ctx.globalAlpha = 0.7; arrowLine(...centre(drag.arrow.c, drag.arrow.r), ...centre(drag.to.c, drag.to.r), arrowColor(), aw); ctx.globalAlpha = 1; }
 
   // markers
-  for (const m of P.marks) emoji(MARKS[m.t], ...centre(m.c, m.r), px * (buildingAt(m) ? 0.3 : 0.55));
+  for (const m of P.marks) emoji(MARKS[m.t], ...centre(m.c, m.r), px * (buildingAt(m) ? 0.3 : 0.5));
 
-  // players: one token per cell (with a count when several share it)
+  // players: squares in their squad's colour, like cities on the alliance map. Up to four share a cell;
+  // on a building they sit in a strip along its lower edge.
   const groups = new Map();
   for (const p of plan.players) {
     const at = P.pos[p.id];
@@ -545,25 +550,28 @@ function draw() {
   }
   for (const [key, list] of groups) {
     const [c, r] = key.split(",").map(Number);
-    const onB = buildingAt({ c, r });
-    const [x, y] = onB ? toScreen(c + 0.78, r + 0.78) : centre(c, r);
-    const rad = Math.max(7, px * (onB ? 0.2 : 0.27));
-    const lead = list.includes(selPlayer) ? selPlayer : list[0];
-    ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2);
-    ctx.fillStyle = colorOf(lead); ctx.fill();
-    ctx.lineWidth = list.includes(selPlayer) ? 3 : 1.5; ctx.strokeStyle = list.includes(selPlayer) ? "#fff" : "rgba(20,12,4,.85)"; ctx.stroke();
-    if (list.length > 1) text(String(list.length), x, y + 0.5, rad * 1.05, "#fff");
-    else emoji(ROLES[lead.role].icon, x, y + 0.5, rad * 1.05);
-    if (px > 26 && !onB) {
-      const label = list.length > 1 ? `${lead.name} +${list.length - 1}` : lead.name;
-      text(label.length > 14 ? label.slice(0, 13) + "…" : label, x, y + rad + Math.min(11, px * 0.2), Math.min(12, px * 0.21), "#fff");
-    }
+    const onB = buildingAt({ c, r }), n = Math.min(list.length, 4);
+    const shown = list.includes(selPlayer) ? [selPlayer, ...list.filter(p => p !== selPlayer)] : list;
+    let slots;
+    if (onB) { const w = 0.92 / n; slots = Array.from({ length: n }, (_, i) => [c + 0.04 + i * w, r + 0.6, w - 0.04, 0.36]); }
+    else if (n === 1) slots = [[c + 0.08, r + 0.08, 0.84, 0.84]];
+    else slots = Array.from({ length: n }, (_, i) => [c + 0.05 + (i % 2) * 0.47, r + 0.05 + Math.floor(i / 2) * 0.47, 0.43, 0.43]);
+    slots.forEach(([x0, y0, w, h], i) => {
+      const p = shown[i], more = i === 3 && list.length > 4;
+      quad(x0, y0, w, h);
+      ctx.fillStyle = more ? "#3a4358" : colorOf(p); ctx.fill();
+      const sel = p === selPlayer && !more;
+      ctx.lineWidth = sel ? 3 : 1; ctx.strokeStyle = sel ? "#fbe39a" : "rgba(0,0,0,.6)"; ctx.stroke();
+      const [x, y] = toScreen(x0 + w / 2, y0 + h / 2);
+      const room = Math.min(w, h) * u * (plan.diamond ? 1 : 0.95);
+      fitText(more ? `+${list.length - 3}` : p.name, x, y, room, "#fff", 12);
+    });
   }
 
   // where the player being placed would go
   if (placing && hover) {
-    ctx.globalAlpha = 0.6; ctx.beginPath(); ctx.arc(...centre(hover.c, hover.r), Math.max(7, px * 0.27), 0, Math.PI * 2);
-    ctx.fillStyle = colorOf(placing); ctx.fill(); ctx.globalAlpha = 1;
+    quad(hover.c + 0.08, hover.r + 0.08, 0.84, 0.84);
+    ctx.fillStyle = "rgba(87,208,143,.55)"; ctx.fill();
   }
 }
 
@@ -665,7 +673,7 @@ function click(x, y) {
 
 function showStatus() {
   const b = buildingAt(hover);
-  $("status").textContent = hover ? `${cellName(hover.c, hover.r)}${b ? " · " + nameOf(b) : ""}` : "Swordland arena · 16 × 16";
+  $("status").textContent = hover ? `Cell ${cellName(hover.c, hover.r)}${b ? " · " + nameOf(b) : ""}` : "Move the mouse over the map to see cells";
 }
 function hideTip() { $("tip").style.display = "none"; }
 function showTip(e, cell) {
@@ -920,21 +928,21 @@ function renderSide() {
   for (const btn of document.querySelectorAll("[data-side]")) btn.classList.toggle("on", btn.dataset.side === plan.side);
   $("ourTop").checked = plan.ourTop;
   $("ourTop").parentElement.hidden = plan.side !== "red";
-  $("gameView").checked = plan.game;
+  $("gameView").checked = plan.diamond;
   renderSquads(); renderRoster(); renderPhases(); renderLegend();
 }
 function renderLegend() {
   const counts = {};
   for (const b of BUILDINGS) counts[kindKey(b)] = (counts[kindKey(b)] || 0) + 1;
   $("legend").innerHTML = Object.entries(KINDS).filter(([k]) => counts[k]).map(([k, v]) =>
-    `<span>${v.icon}</span><span><b style="color:var(--text)">${v.label}</b>${counts[k] > 1 ? ` ×${counts[k]}` : ""}${v.pts ? ` · ${fmt(v.pts)}/min` : ""}${v.opens === 1 ? " · 🔒 15 min" : ""}</span>`).join("")
-    + Object.values(STATUS).map(s => `<i style="background:${s.color}"></i><span>${s.icon} ${s.text}</span>`).join("");
+    `<i style="background:${v.color}"></i><span><b style="color:var(--text)">${v.label}</b>${counts[k] > 1 ? ` ×${counts[k]}` : ""}${v.pts ? ` · ${fmt(v.pts)}/min` : ""}${v.opens === 1 ? " · 🔒 15 min" : ""}</span>`).join("")
+    + Object.values(STATUS).map(s => `<i style="border:3px solid ${s.color}"></i><span>${s.icon} ${s.text}</span>`).join("");
 }
 document.querySelectorAll("[data-side]").forEach(btn => btn.addEventListener("click", () => {
   plan.side = btn.dataset.side; renderSide(); changed();
 }));
 $("ourTop").addEventListener("change", e => { plan.ourTop = e.target.checked; changed(); });
-$("gameView").addEventListener("change", e => { plan.game = e.target.checked; fit(); changed(); });
+$("gameView").addEventListener("change", e => { plan.diamond = e.target.checked; fit(); changed(); });
 
 // ======================= sharing =======================
 function planText() {
@@ -989,7 +997,7 @@ $("fileInput").addEventListener("change", async e => {
 });
 $("planNew").addEventListener("click", () => {
   if (!confirm("Clear the whole plan: players, squads, building plans, markers and arrows?")) return;
-  plan = { ...blank(), side: plan.side, ourTop: plan.ourTop, game: plan.game };
+  plan = { ...blank(), side: plan.side, ourTop: plan.ourTop, diamond: plan.diamond };
   setPlacing(null); select(null); selectPlayer(null); renderSide(); changed();
 });
 

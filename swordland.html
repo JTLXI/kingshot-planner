@@ -115,7 +115,7 @@
         <button class="btn" data-tool="cellar">💰 Undercellar</button>
         <button class="btn" data-tool="erase" style="grid-column:1/-1">🧽 Erase marker / arrow</button>
       </div>
-      <p class="hint">Click a player in the list, then click the map to place them. Drag players to move them. Drag with ➡️ to draw a route. Scroll or pinch to zoom.</p>
+      <p class="hint">Each square is 4 × 4 tiles and a town centre takes 2 × 2, like in Kingshot. Click a player in the list, then click the map to place them. Drag players to move them. Drag with ➡️ to draw a route. Scroll or pinch to zoom.</p>
     </div>
 
     <div class="box" id="playerBox" hidden>
@@ -274,11 +274,27 @@ const SQUAD_COLORS = ["#4da3ff", "#ffd166", "#06d6a0", "#c77dff", "#f58f5b", "#5
 const MAX_MAIN = 30, MAX_SUBS = 10, MAX_PLAYERS = 60;
 const cellName = (c, r) => String.fromCharCode(65 + c) + (r + 1);
 const inGrid = (c, r) => c >= 0 && c < N && r >= 0 && r < N;
+// Each square is 4 x 4 tiles (64 x 64 in all). A player's town centre takes 2 x 2 tiles, as in Kingshot.
+const TILES = 4, T = N * TILES, CITY = 2;
+const clampT = v => Math.max(0, Math.min(T - CITY, v));
+const cityOverlap = (a, b) => Math.abs(a[0] - b[0]) < CITY && Math.abs(a[1] - b[1]) < CITY;
+const cityCell = at => ({ c: Math.floor((at[0] + CITY / 2) / TILES), r: Math.floor((at[1] + CITY / 2) / TILES) });  // the square its centre is in
+// the nearest spot to (x, y) that no other town centre in `taken` overlaps
+function freeSpot(x, y, taken) {
+  x = clampT(x); y = clampT(y);
+  let best = null, bestD = Infinity;
+  for (let d = 0; d <= 8 && !best; d++)
+    for (let dx = -d; dx <= d; dx++) for (let dy = -d; dy <= d; dy++) {
+      const s = [clampT(x + dx), clampT(y + dy)], dist = dx * dx + dy * dy;
+      if (dist < bestD && !taken.some(o => cityOverlap(o, s))) { best = s; bestD = dist; }
+    }
+  return best;
+}
 
 // ======================= the plan =======================
 const KEY = "swordland-plan-v2", OLD_KEY = "swordland-plan-v1";
 const blankPhase = () => ({ pos: {}, b: {}, marks: [], arrows: [] });
-const blank = () => ({ v: 2, side: "blue", ourTop: true, diamond: true, phase: 0, squads: [], players: [], names: {}, kinds: {}, phases: [blankPhase(), blankPhase(), blankPhase()] });
+const blank = () => ({ v: 3, side: "blue", ourTop: true, diamond: true, phase: 0, squads: [], players: [], names: {}, kinds: {}, phases: [blankPhase(), blankPhase(), blankPhase()] });
 const uid = () => Math.random().toString(36).slice(2, 10);
 let plan = load();
 let tool = "select", selected = null, selPlayer = null, placing = null, hover = null, drag = null;
@@ -336,8 +352,16 @@ function clean(p) {
   (Array.isArray(p.phases) ? p.phases : []).slice(0, 3).forEach((ph, i) => {
     if (!ph) return;
     const o = out.phases[i];
-    for (const [pid, at] of Object.entries(ph.pos || {}))
-      if (pIds.has(pid) && Array.isArray(at) && inGrid(at[0], at[1])) o.pos[pid] = [at[0] | 0, at[1] | 0];
+    // Before v3 a player stood on a whole square: move them onto tiles near its middle.
+    const taken = [];
+    for (const [pid, at] of Object.entries(ph.pos || {})) {
+      if (!pIds.has(pid) || !Array.isArray(at)) continue;
+      let x = at[0] | 0, y = at[1] | 0;
+      if (p.v !== 3) { if (!inGrid(x, y)) continue; x = x * TILES + 1; y = y * TILES + 1; }
+      else if (x < 0 || y < 0 || x > T - CITY || y > T - CITY) continue;
+      const spot = freeSpot(x, y, taken);
+      if (spot) { o.pos[pid] = spot; taken.push(spot); }
+    }
     for (const [id, v] of Object.entries(ph.b || {})) {
       if (!byId.has(id) || !v) continue;
       const e = {};
@@ -381,9 +405,11 @@ const playerById = id => plan.players.find(x => x.id === id);
 const squadById = id => plan.squads.find(s => s.id === id);
 const colorOf = p => squadById(p.squad)?.color || "#d8d2c0";
 const posOf = (p, phase = ph()) => phase.pos[p.id];
-const playersAt = (c, r, phase = ph()) => plan.players.filter(p => { const at = phase.pos[p.id]; return at && at[0] === c && at[1] === r; });
-const playersIn = (b, phase = ph()) => plan.players.filter(p => { const at = phase.pos[p.id]; return at && at[0] >= b.c && at[0] < b.c + b.s && at[1] >= b.r && at[1] < b.r + b.s; });
-const whereName = at => { const b = buildingAt({ c: at[0], r: at[1] }); return b ? nameOf(b) : cellName(at[0], at[1]); };
+const playerAtTile = (tx, ty, phase = ph()) => plan.players.find(p => { const at = phase.pos[p.id]; return at && tx >= at[0] && tx < at[0] + CITY && ty >= at[1] && ty < at[1] + CITY; });
+const playersIn = (b, phase = ph()) => plan.players.filter(p => { const at = phase.pos[p.id]; return at && buildingAt(cityCell(at)) === b; });
+const blocker = (at, id, phase = ph()) => plan.players.find(p => p.id !== id && phase.pos[p.id] && cityOverlap(phase.pos[p.id], at));
+const whereName = at => { const cell = cityCell(at), b = buildingAt(cell); return b ? nameOf(b) : cellName(cell.c, cell.r); };
+const xy = at => `X ${at[0]} Y ${at[1]}`;
 
 // ======================= view =======================
 const cv = $("map"), ctx = cv.getContext("2d");
@@ -405,6 +431,11 @@ function toGrid(x, y) {
   if (turned()) { c = N - c; r = N - r; }
   return [c, r];
 }
+// the tile under a screen point (fractional), and where a town centre dropped there would sit
+function tileAt(x, y) { const [c, r] = toGrid(x, y); return { x: c * TILES, y: r * TILES }; }
+const cityAt = t => [clampT(Math.round(t.x - CITY / 2)), clampT(Math.round(t.y - CITY / 2))];
+const onMap = t => t && t.x >= 0 && t.y >= 0 && t.x < T && t.y < T;
+let hoverT = null;  // the tile under the mouse
 function cellAt(x, y) {
   const [c, r] = toGrid(x, y);
   return inGrid(c, r) ? { c: Math.floor(c), r: Math.floor(r) } : null;
@@ -486,8 +517,17 @@ function draw() {
     ctx.lineWidth = 2.5; ctx.strokeStyle = sp.color; ctx.stroke();
   }
 
-  // grid
-  ctx.strokeStyle = "rgba(60,35,10,.22)"; ctx.lineWidth = 1;
+  // tile lines when zoomed in enough to see them, then the squares
+  if (px / TILES >= 6) {
+    ctx.strokeStyle = "rgba(60,35,10,.17)"; ctx.lineWidth = 1; ctx.beginPath();
+    for (let i = 0; i <= T; i++) {
+      if (i % TILES === 0) continue;
+      ctx.moveTo(...toScreen(i / TILES, 0)); ctx.lineTo(...toScreen(i / TILES, N));
+      ctx.moveTo(...toScreen(0, i / TILES)); ctx.lineTo(...toScreen(N, i / TILES));
+    }
+    ctx.stroke();
+  }
+  ctx.strokeStyle = "rgba(60,35,10,.38)"; ctx.lineWidth = 1.2;
   ctx.beginPath();
   for (let i = 0; i <= N; i++) {
     ctx.moveTo(...toScreen(i, 0)); ctx.lineTo(...toScreen(i, N));
@@ -504,7 +544,7 @@ function draw() {
     }
   }
 
-  if (hover) { quad(hover.c, hover.r, 1, 1); ctx.fillStyle = "rgba(255,255,255,.18)"; ctx.fill(); }
+  if (hover && !placing && !drag?.player) { quad(hover.c, hover.r, 1, 1); ctx.fillStyle = "rgba(255,255,255,.14)"; ctx.fill(); }
 
   // buildings: flat squares, like the structures on the alliance map
   const lowest = (c, r, s) => Math.max(...[[c, r], [c + s, r], [c, r + s], [c + s, r + s]].map(([a, b]) => toScreen(a, b)[1]));
@@ -539,40 +579,24 @@ function draw() {
   // markers
   for (const m of P.marks) emoji(MARKS[m.t], ...centre(m.c, m.r), px * (buildingAt(m) ? 0.3 : 0.5));
 
-  // players: squares in their squad's colour, like cities on the alliance map. Up to four share a cell;
-  // on a building they sit in a strip along its lower edge.
-  const groups = new Map();
+  // players: 2 x 2 town centres in their squad's colour, like cities on the alliance map
+  const s = 1 / TILES, side = CITY * s;
   for (const p of plan.players) {
     const at = P.pos[p.id];
     if (!at) continue;
-    const key = at[0] + "," + at[1];
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(p);
-  }
-  for (const [key, list] of groups) {
-    const [c, r] = key.split(",").map(Number);
-    const onB = buildingAt({ c, r }), n = Math.min(list.length, 4);
-    const shown = list.includes(selPlayer) ? [selPlayer, ...list.filter(p => p !== selPlayer)] : list;
-    let slots;
-    if (onB) { const w = 0.92 / n; slots = Array.from({ length: n }, (_, i) => [c + 0.04 + i * w, r + 0.6, w - 0.04, 0.36]); }
-    else if (n === 1) slots = [[c + 0.08, r + 0.08, 0.84, 0.84]];
-    else slots = Array.from({ length: n }, (_, i) => [c + 0.05 + (i % 2) * 0.47, r + 0.05 + Math.floor(i / 2) * 0.47, 0.43, 0.43]);
-    slots.forEach(([x0, y0, w, h], i) => {
-      const p = shown[i], more = i === 3 && list.length > 4;
-      quad(x0, y0, w, h);
-      ctx.fillStyle = more ? "#3a4358" : colorOf(p); ctx.fill();
-      const sel = p === selPlayer && !more;
-      ctx.lineWidth = sel ? 3 : 1; ctx.strokeStyle = sel ? "#fbe39a" : "rgba(0,0,0,.6)"; ctx.stroke();
-      const [x, y] = toScreen(x0 + w / 2, y0 + h / 2);
-      const room = Math.min(w, h) * u * (plan.diamond ? 1 : 0.95);
-      fitText(more ? `+${list.length - 3}` : p.name, x, y, room, "#fff", 12);
-    });
+    const moving = drag?.player === p && drag.cand;
+    quad(at[0] * s + 0.02, at[1] * s + 0.02, side - 0.04, side - 0.04);
+    ctx.globalAlpha = moving ? 0.35 : 1; ctx.fillStyle = colorOf(p); ctx.fill(); ctx.globalAlpha = 1;
+    const sel = p === selPlayer;
+    ctx.lineWidth = sel ? 3 : 1; ctx.strokeStyle = sel ? "#fbe39a" : "rgba(0,0,0,.6)"; ctx.stroke();
+    if (!moving) fitText(p.name, ...toScreen((at[0] + CITY / 2) * s, (at[1] + CITY / 2) * s), (side - 0.04) * u, "#fff", 12);
   }
 
-  // where the player being placed would go
-  if (placing && hover) {
-    quad(hover.c + 0.08, hover.r + 0.08, 0.84, 0.84);
-    ctx.fillStyle = "rgba(87,208,143,.55)"; ctx.fill();
+  // where a town centre being placed or dragged would go: green if free, red if it would overlap
+  const ghost = drag?.player && drag.cand ? { at: drag.cand, id: drag.player.id } : placing && onMap(hoverT) ? { at: cityAt(hoverT), id: placing.id } : null;
+  if (ghost) {
+    quad(ghost.at[0] * s, ghost.at[1] * s, side, side);
+    ctx.fillStyle = blocker(ghost.at, ghost.id) ? "rgba(255,80,70,.6)" : "rgba(87,208,143,.6)"; ctx.fill();
   }
 }
 
@@ -587,8 +611,8 @@ cv.addEventListener("pointerdown", e => {
   drag = { x: e.offsetX, y: e.offsetY, cx: view.cx, cy: view.cy, moved: false };
   if (tool === "arrow" && cell) drag.arrow = cell;
   else if (tool === "select" && !placing && cell) {
-    const here = playersAt(cell.c, cell.r);
-    if (here.length) drag.player = here.includes(selPlayer) ? selPlayer : here[here.length - 1];
+    const t = tileAt(e.offsetX, e.offsetY), p = playerAtTile(Math.floor(t.x), Math.floor(t.y));
+    if (p) { drag.player = p; drag.grab = [t.x - ph().pos[p.id][0], t.y - ph().pos[p.id][1]]; }
   }
 });
 cv.addEventListener("pointermove", e => {
@@ -604,12 +628,15 @@ cv.addEventListener("pointermove", e => {
     if (Math.abs(dx) + Math.abs(dy) > 5) drag.moved = true;
     if (drag.moved) {
       if (drag.arrow) { drag.to = cell; requestDraw(); }
-      else if (drag.player) { if (cell) { ph().pos[drag.player.id] = [cell.c, cell.r]; requestDraw(); } }
+      else if (drag.player) { const t = tileAt(e.offsetX, e.offsetY); drag.cand = [clampT(Math.round(t.x - drag.grab[0])), clampT(Math.round(t.y - drag.grab[1]))]; requestDraw(); }
       else { view.cx = drag.cx + dx; view.cy = drag.cy + dy; cv.style.cursor = "grabbing"; requestDraw(); }
     }
   }
-  if (cell?.c !== hover?.c || cell?.r !== hover?.r) { hover = cell; showStatus(); requestDraw(); }
-  if (!drag) showTip(e, cell);
+    const t = tileAt(e.offsetX, e.offsetY), tNow = onMap(t) ? t : null;
+  const tileMoved = Math.floor(tNow?.x) !== Math.floor(hoverT?.x) || Math.floor(tNow?.y) !== Math.floor(hoverT?.y);
+  hoverT = tNow;
+  if (tileMoved || cell?.c !== hover?.c || cell?.r !== hover?.r) { hover = cell; showStatus(); requestDraw(); }
+  if (!drag) showTip(e, cell, hoverT);
 });
 function endPointer(e) {
   pointers.delete(e.pointerId);
@@ -620,7 +647,11 @@ function endPointer(e) {
         ph().arrows.push({ c1: drag.arrow.c, r1: drag.arrow.r, c2: to.c, r2: to.r, color: arrowColor() });
         changed();
       }
-    } else if (drag.player && drag.moved) { selectPlayer(drag.player, false); changed(); }
+    } else if (drag.player && drag.moved) {
+      const p = drag.player, to = drag.cand, b = to && blocker(to, p.id);
+      if (to && !b) { ph().pos[p.id] = to; changed(); } else if (b) toast(`That spot is taken by ${b.name}.`);
+      selectPlayer(p, false);
+    }
     else if (!drag.moved) click(e.offsetX, e.offsetY);
   }
   if (pointers.size === 0) { drag = null; requestDraw(); }
@@ -628,7 +659,7 @@ function endPointer(e) {
 }
 cv.addEventListener("pointerup", endPointer);
 cv.addEventListener("pointercancel", e => { pointers.delete(e.pointerId); drag = null; requestDraw(); });
-cv.addEventListener("pointerleave", () => { hover = null; hideTip(); showStatus(); requestDraw(); });
+cv.addEventListener("pointerleave", () => { hover = null; hoverT = null; hideTip(); showStatus(); requestDraw(); });
 cv.addEventListener("wheel", e => { e.preventDefault(); zoomAt(e.offsetX, e.offsetY, e.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false });
 
 function zoomAt(x, y, f) {
@@ -640,20 +671,19 @@ function zoomAt(x, y, f) {
 
 function click(x, y) {
   const cell = cellAt(x, y);
+  const t = tileAt(x, y);
   if (placing) {
-    if (!cell) return;
-    const p = placing;
-    ph().pos[p.id] = [cell.c, cell.r];
+    if (!onMap(t)) return;
+    const p = placing, at = cityAt(t), b = blocker(at, p.id);
+    if (b) return toast(`That spot is taken by ${b.name}.`);
+    ph().pos[p.id] = at;
     setPlacing(null); selectPlayer(p, false); changed();
     return;
   }
   const b = buildingAt(cell);
   if (tool === "select") {
-    const here = cell ? playersAt(cell.c, cell.r) : [];
-    if (here.length && !b) {  // several on one cell: each click picks the next
-      selectPlayer(here[(here.indexOf(selPlayer) + 1) % here.length]);
-      return;
-    }
+    const p = onMap(t) && playerAtTile(Math.floor(t.x), Math.floor(t.y));
+    if (p) { selectPlayer(p); return; }
     if (b) select(b); else { select(null); selectPlayer(null); }
     return;
   }
@@ -674,12 +704,12 @@ function click(x, y) {
 
 function showStatus() {
   const b = buildingAt(hover);
-  $("status").textContent = hover ? `Cell ${cellName(hover.c, hover.r)}${b ? " · " + nameOf(b) : ""}` : "Move the mouse over the map to see cells";
+  $("status").textContent = hover && hoverT ? `X ${Math.floor(hoverT.x)} · Y ${Math.floor(hoverT.y)} · square ${cellName(hover.c, hover.r)}${b ? " · " + nameOf(b) : ""}` : "Move the mouse over the map to see coordinates";
 }
 function hideTip() { $("tip").style.display = "none"; }
-function showTip(e, cell) {
-  if (!cell) return hideTip();
-  const b = buildingAt(cell), here = b ? playersIn(b) : playersAt(cell.c, cell.r);
+function showTip(e, cell, t) {
+  if (!cell || !t) return hideTip();
+  const me = playerAtTile(Math.floor(t.x), Math.floor(t.y)), b = me ? null : buildingAt(cell), here = me ? [me] : b ? playersIn(b) : [];
   let html = "";
   if (b) {
     const k = kindOf(b), st = STATUS[entry(b).status];
@@ -689,10 +719,10 @@ function showTip(e, cell) {
   }
   if (here.length) html += (html ? "<br>" : "") + here.map(p => `<span style="color:${esc(colorOf(p))}">●</span> ${ROLES[p.role].icon} ${esc(p.name)}`).join("<br>");
   if (!html) return hideTip();
-  const t = $("tip");
-  t.innerHTML = html; t.style.display = "block";
-  t.style.left = Math.min(e.offsetX + 14, W - t.offsetWidth - 6) + "px";
-  t.style.top = Math.min(e.offsetY + 14, H - t.offsetHeight - 6) + "px";
+  const box = $("tip");
+  box.innerHTML = html; box.style.display = "block";
+  box.style.left = Math.min(e.offsetX + 14, W - box.offsetWidth - 6) + "px";
+  box.style.top = Math.min(e.offsetY + 14, H - box.offsetHeight - 6) + "px";
 }
 
 // ======================= tools + phases =======================
@@ -761,7 +791,7 @@ function select(b) {
     const here = playersIn(b);
     $("selPlayers").innerHTML = here.length
       ? here.map(p => `<button class="btn" data-pid="${esc(p.id)}"><span class="dot" style="background:${esc(colorOf(p))}"></span><span class="nm">${ROLES[p.role].icon} ${esc(p.name)}</span><small>${esc(ROLES[p.role].label)}</small></button>`).join("")
-      : `<p class="hint" style="margin:0">Nobody yet. Click a player in the list, then click this building.</p>`;
+      : `<p class="hint" style="margin:0">Nobody yet. Click a player in the list, then click this building (4 town centres fit on one).</p>`;
     if (window.innerWidth <= 800) $("side").classList.add("open");
   }
   requestDraw();
@@ -859,7 +889,7 @@ function selectPlayer(p, openSide = true) {
     $("pSquad").value = p.squad;
     $("pWhere").innerHTML = PHASES.map((P, i) => {
       const at = posOf(p, plan.phases[i]);
-      const line = `${P.name}: ${esc(at ? `${whereName(at)} (${cellName(at[0], at[1])})` : "not placed")}`;
+      const line = `${P.name}: ${esc(at ? `${whereName(at)} · ${xy(at)}` : "not placed")}`;
       return i === plan.phase ? `<b>${line}</b>` : line;
     }).join("<br>");
     if (openSide && window.innerWidth <= 800) $("side").classList.add("open");
@@ -959,8 +989,8 @@ function planText() {
       const who = playersIn(b, phase).map(p => p.name);
       lines.push(`${st ? st.icon : "•"} **${nameOf(b)}**${st ? ` ${st.text.toLowerCase()}` : ""}${who.length ? ` · ${who.join(", ")}` : ""}${e.note ? ` · ${e.note}` : ""}`);
     }
-    const elsewhere = placed.filter(p => { const b = buildingAt({ c: phase.pos[p.id][0], r: phase.pos[p.id][1] }); return !b || !targets.includes(b); });
-    if (elsewhere.length) lines.push("📍 " + elsewhere.map(p => `${p.name} → ${whereName(phase.pos[p.id])}`).join(", "));
+    const elsewhere = placed.filter(p => { const b = buildingAt(cityCell(phase.pos[p.id])); return !b || !targets.includes(b); });
+    if (elsewhere.length) lines.push("📍 " + elsewhere.map(p => `${p.name} → ${whereName(phase.pos[p.id])} (${xy(phase.pos[p.id])})`).join(", "));
     const marks = Object.entries(MARKS).map(([t, icon]) => {
       const at = phase.marks.filter(m => m.t === t).map(m => cellName(m.c, m.r));
       return at.length ? `${icon} ${at.join(", ")}` : "";
@@ -992,7 +1022,7 @@ $("fileInput").addEventListener("change", async e => {
   if (!f) return;
   try {
     const o = JSON.parse(await f.text());
-    plan = o && o.v === 2 ? clean(o) : fromV1(o);
+    plan = o && (o.v === 2 || o.v === 3) ? clean(o) : fromV1(o);
     setPlacing(null); select(null); selectPlayer(null); renderSide(); fit(); changed(); toast("Plan opened.");
   } catch { toast("That file isn't a Swordland plan."); }
 });

@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swordland Showdown · JT's Kingshot Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #f3ecd9; display: flex; flex-direction: column; overflow: hidden; }
+  header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 16px; flex: none; }
+  header h1 { margin: 0; font-size: 20px; }
+  #wrap { flex: 1; display: flex; min-height: 0; position: relative; }
+  #side { width: 320px; flex: none; overflow-y: auto; padding: 12px; border-right: 1px solid var(--line); background: rgba(11, 18, 32, .94); }
+  #stage { flex: 1; position: relative; min-width: 0; }
+  #map { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  #map.placing { cursor: crosshair; }
+  .box { background: linear-gradient(180deg, rgba(27,43,79,.9), rgba(17,28,52,.9)); border: 1px solid var(--line); border-top: 2px solid rgba(232,184,74,.55); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+  .box h3 { margin: 0 0 8px; font-size: 14px; }
+  .hint { color: var(--muted); font-size: 12.5px; margin: 4px 0 0; }
+  input, select, textarea { width: 100%; color: var(--text); background: var(--panel2); border: 1px solid #33497c; border-radius: 7px; padding: 6px 8px; font: inherit; }
+  textarea { resize: vertical; min-height: 54px; }
+  input[type=checkbox] { width: auto; }
+  input[type=color] { width: 30px; height: 28px; padding: 1px; flex: none; }
+  label.chk { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; cursor: pointer; }
+  label.f { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 3px; }
+  button.btn { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 7px; padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+  button.btn:hover { border-color: var(--accent2); }
+  button.btn.danger:hover { border-color: var(--bad); color: var(--bad); }
+  button.btn.on { background: var(--gold); color: #2b1b05; border-color: #fbe39a; font-weight: 700; }
+  button.btn.blue.on { background: #2f7de0; color: #fff; border-color: #8cc2ff; }
+  button.btn.red.on { background: #d6453a; color: #fff; border-color: #ff9d94; }
+  .row { display: flex; gap: 6px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
+  .row > .btn { flex: 1; }
+  .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .tools button { text-align: left; }
+  .sq { border: 1px solid var(--line); border-radius: 8px; padding: 6px; margin-bottom: 6px; background: rgba(10,18,36,.5); }
+  .sq .top { display: flex; gap: 6px; align-items: center; }
+  .sq .top input[type=text] { flex: 1; min-width: 0; padding: 4px 7px; }
+  .sq .cnt { font-size: 11px; color: var(--muted); flex: none; }
+  .sq .x { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 15px; padding: 0 3px; }
+  .sq .x:hover { color: var(--bad); }
+  .sq textarea { margin-top: 5px; min-height: 38px; font-size: 12.5px; }
+  .legend { display: grid; grid-template-columns: 22px 1fr; gap: 3px 8px; align-items: center; font-size: 12px; color: var(--muted); }
+  .legend i { width: 14px; height: 14px; border-radius: 3px; display: block; transform: rotate(45deg) scale(.8); }
+  #status { position: absolute; left: 10px; bottom: 10px; background: rgba(11,18,32,.9); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; font-size: 12.5px; pointer-events: none; }
+  #toast { position: absolute; bottom: 48px; left: 50%; transform: translateX(-50%); background: rgba(11,18,32,.96); border: 1px solid var(--accent); border-radius: 8px; padding: 7px 14px; font-size: 13px; opacity: 0; transition: opacity .25s; pointer-events: none; max-width: 90%; }
+  #zoom { position: absolute; right: 10px; bottom: 10px; display: flex; flex-direction: column; gap: 4px; }
+  #zoom button { width: 36px; height: 36px; font-size: 18px; padding: 0; }
+  #sideBtn { display: none; position: absolute; left: 10px; top: 10px; z-index: 6; }
+  .saved { font-size: 12px; color: var(--muted); float: right; font-family: system-ui, sans-serif; }
+  @media (max-width: 800px) {
+    #side { position: absolute; z-index: 7; top: 0; bottom: 0; left: 0; width: min(320px, 88vw); transform: translateX(-102%); transition: transform .2s; }
+    #side.open { transform: none; }
+    #sideBtn { display: block; }
+  }
+</style>
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+<header>
+  <h1>🗡️ Swordland <span>Showdown</span></h1>
+  <div class="sitetabs"><a href="./" id="backLink">⚔️ KvK Sign-ups</a><a href="map.html" id="mapLink">🗺️ Map</a><a class="active" href="swordland.html">🗡️ Swordland</a></div>
+</header>
+
+<div id="wrap">
+  <aside id="side">
+    <div class="box">
+      <h3>🛡️ Our side <span id="saved" class="saved"></span></h3>
+      <div class="row" style="margin:0">
+        <button class="btn blue" data-side="blue">🔵 Blue</button>
+        <button class="btn red" data-side="red">🔴 Red</button>
+      </div>
+      <label class="chk"><input id="ourLeft" type="checkbox"> Turn the map so we start on the left</label>
+    </div>
+
+    <div class="box">
+      <h3>🛠️ Tools</h3>
+      <div class="tools" id="tools">
+        <button class="btn on" data-tool="select">👆 Select</button>
+        <button class="btn" data-tool="attack">⚔️ Attack</button>
+        <button class="btn" data-tool="defend">🛡️ Defend</button>
+        <button class="btn" data-tool="rally">📍 Rally point</button>
+        <button class="btn" data-tool="erase" style="grid-column:1/-1">🧽 Erase marker</button>
+      </div>
+      <p class="hint">Click a building to plan it. Drag to move the map, scroll or pinch to zoom.</p>
+    </div>
+
+    <div class="box" id="selBox" hidden>
+      <h3 id="selTitle"></h3>
+      <label class="f" for="selName">Name</label>
+      <div class="row" style="margin:0"><input id="selName" type="text" maxlength="40" style="flex:1"><button class="btn" id="selReset" title="Back to the default name" style="flex:none">↺</button></div>
+      <label class="f" for="selStatus">Plan</label>
+      <select id="selStatus">
+        <option value="">— No plan yet</option>
+        <option value="take">🎯 Take it</option>
+        <option value="hold">🛡️ Hold it</option>
+        <option value="enemy">❌ Enemy has it</option>
+        <option value="skip">⏭️ Ignore it</option>
+      </select>
+      <label class="f" for="selSquad">Squad</label>
+      <select id="selSquad"></select>
+      <label class="f" for="selNote">Note</label>
+      <textarea id="selNote" maxlength="300" placeholder="e.g. go at 2:00, wait for rally"></textarea>
+      <div class="row"><button class="btn" id="selClose">Done</button></div>
+    </div>
+
+    <div class="box">
+      <h3>👥 Squads</h3>
+      <div id="squads"></div>
+      <div class="row"><button class="btn" id="sqAdd">+ Add squad</button></div>
+      <p class="hint">Put one player name per line. A squad's colour rings the buildings it's sent to.</p>
+    </div>
+
+    <div class="box">
+      <h3>📋 Plan</h3>
+      <div class="row" style="margin:0"><button class="btn" id="copyPlan" style="flex-basis:100%">📋 Copy plan for Discord</button></div>
+      <div class="row">
+        <button class="btn" id="fileSave" title="Download this plan as a file">⬇ Download</button>
+        <button class="btn" id="fileOpen" title="Open a plan file">⬆ Open file</button>
+        <button class="btn danger" id="planNew" title="Clear the whole plan">🗑 Start over</button>
+      </div>
+      <input id="fileInput" type="file" accept=".json,application/json" hidden>
+      <p class="hint">Your plan is saved in this browser.</p>
+    </div>
+
+    <div class="box">
+      <h3>👁️ Key</h3>
+      <div class="legend">
+        <i style="background:#e8b84a"></i><span>🎯 Take it</span>
+        <i style="background:#57d08f"></i><span>🛡️ Hold it</span>
+        <i style="background:#ff6b5e"></i><span>❌ Enemy has it</span>
+        <i style="background:#555c66"></i><span>⏭️ Ignore it</span>
+        <span>👑</span><span>Centre</span>
+        <span>🏯</span><span>Keeps, halls, castles, tower, arena</span>
+        <span>⛺</span><span>Outposts</span>
+      </div>
+      <p class="hint">The arena is 16 × 16. Columns are A–P and rows are 1–16. The building names are placeholders, so click any building to give it its in-game name.</p>
+    </div>
+  </aside>
+
+  <div id="stage">
+    <canvas id="map"></canvas>
+    <button class="btn" id="sideBtn">☰ Menu</button>
+    <div id="status"></div>
+    <div id="toast"></div>
+    <div id="zoom"><button class="btn" id="zIn">+</button><button class="btn" id="zOut">−</button><button class="btn" id="zFit" title="Show everything">⤢</button></div>
+  </div>
+</div>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const cleanKid = v => String(v || "").replace(/\D/g, "").replace(/^0+/, "").slice(0, 6);
+const urlKid = cleanKid(new URLSearchParams(location.search).get("k"));
+if (urlKid) { $("backLink").href = `./?k=${urlKid}`; $("mapLink").href = `map.html?k=${urlKid}`; }
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let toastTimer;
+function toast(text) { const t = $("toast"); t.textContent = text; t.style.opacity = 1; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.opacity = 0, 3200); }
+
+// ======================= the arena =======================
+// 16 x 16 cells, drawn as a diamond like in the game. Cell (c, r): c = column A-P, r = row 1-16.
+// The left corner is A1, the top corner P1, the bottom corner A16 and the right corner P16.
+// Blue starts on the left, red on the right; the layout is the same turned 180°.
+const N = 16;
+const ISO = 0.68;  // height / width of a cell, matching the game's camera
+const KINDS = {
+  centre:  { icon: "👑", label: "Centre" },
+  tower:   { icon: "🗼", label: "Tower" },
+  arena:   { icon: "🏟️", label: "Arena" },
+  hall:    { icon: "🏛️", label: "Great hall" },
+  keep:    { icon: "🏯", label: "Keep" },
+  castle:  { icon: "🏰", label: "Castle" },
+  outpost: { icon: "⛺", label: "Outpost" },
+};
+// [id, default name, kind, column, row, size]
+const BUILDINGS = [
+  ["centre", "Centre",        "centre",  7, 7, 2],
+  ["tn",     "North Tower",   "tower",  11, 1, 1],
+  ["as",     "South Arena",   "arena",   4, 14, 1],
+  ["hne",    "Great Hall NE", "hall",   14, 4, 1],
+  ["hsw",    "Great Hall SW", "hall",    1, 11, 1],
+  ["kn",     "North Keep",    "keep",   11, 4, 1],
+  ["ks",     "South Keep",    "keep",    4, 11, 1],
+  ["cnw",    "NW Castle",     "castle",  6, 4, 1],
+  ["cse",    "SE Castle",     "castle",  9, 11, 1],
+  ["cw",     "W Castle",      "castle",  4, 5, 1],
+  ["ce",     "E Castle",      "castle", 11, 10, 1],
+  ["o1",     "Outpost 1",     "outpost", 8, 2, 1],
+  ["o2",     "Outpost 2",     "outpost", 8, 4, 1],
+  ["o3",     "Outpost 3",     "outpost", 12, 6, 1],
+  ["o4",     "Outpost 4",     "outpost", 12, 8, 1],
+  ["o5",     "Outpost 5",     "outpost", 7, 13, 1],
+  ["o6",     "Outpost 6",     "outpost", 7, 11, 1],
+  ["o7",     "Outpost 7",     "outpost", 3, 9, 1],
+  ["o8",     "Outpost 8",     "outpost", 3, 7, 1],
+].map(([id, name, kind, c, r, s]) => ({ id, name, kind, c, r, s }));
+const byId = new Map(BUILDINGS.map(b => [b.id, b]));
+const SPAWNS = { blue: { c: 3, r: 3, color: "#4da3ff" }, red: { c: 12, r: 12, color: "#ff6b5e" } };
+const STATUS = {
+  take:  { color: "#e8b84a", icon: "🎯", text: "Take it" },
+  hold:  { color: "#57d08f", icon: "🛡️", text: "Hold it" },
+  enemy: { color: "#ff6b5e", icon: "❌", text: "Enemy has it" },
+  skip:  { color: "#555c66", icon: "⏭️", text: "Ignore it" },
+};
+const MARKS = { attack: "⚔️", defend: "🛡️", rally: "📍" };
+const SQUAD_COLORS = ["#4da3ff", "#ffd166", "#06d6a0", "#c77dff", "#f58f5b", "#5be7e0", "#ff9ff3", "#ff6b6b"];
+const cellName = (c, r) => String.fromCharCode(65 + c) + (r + 1);
+
+// ======================= the plan =======================
+const KEY = "swordland-plan-v1";
+const blank = () => ({ v: 1, side: "blue", ourLeft: true, squads: [], b: {}, marks: [] });
+let plan = load();
+let tool = "select", selected = null, hover = null;
+
+function load() {
+  try { return clean(JSON.parse(localStorage.getItem(KEY))); } catch { return blank(); }
+}
+// Take only what we understand from a saved or opened plan.
+function clean(p) {
+  const out = blank();
+  if (!p || typeof p !== "object") return out;
+  out.side = p.side === "red" ? "red" : "blue";
+  out.ourLeft = p.ourLeft !== false;
+  if (Array.isArray(p.squads)) out.squads = p.squads.slice(0, 20).map((s, i) => ({
+    id: String(s.id || "s" + i).slice(0, 20),
+    name: String(s.name || "").slice(0, 30),
+    color: /^#[0-9a-f]{6}$/i.test(s.color) ? s.color : SQUAD_COLORS[i % SQUAD_COLORS.length],
+    members: String(s.members || "").slice(0, 2000),
+  }));
+  const ids = new Set(out.squads.map(s => s.id));
+  if (p.b && typeof p.b === "object") for (const [id, v] of Object.entries(p.b)) {
+    if (!byId.has(id) || !v) continue;
+    const e = {};
+    if (v.name) e.name = String(v.name).slice(0, 40);
+    if (STATUS[v.status]) e.status = v.status;
+    if (ids.has(v.squad)) e.squad = v.squad;
+    if (v.note) e.note = String(v.note).slice(0, 300);
+    if (Object.keys(e).length) out.b[id] = e;
+  }
+  if (Array.isArray(p.marks)) out.marks = p.marks.filter(m => MARKS[m?.t] && m.c >= 0 && m.c < N && m.r >= 0 && m.r < N)
+    .slice(0, 200).map(m => ({ t: m.t, c: m.c | 0, r: m.r | 0 }));
+  return out;
+}
+let saveTimer;
+function changed() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try { localStorage.setItem(KEY, JSON.stringify(plan)); $("saved").textContent = "Saved ✓"; }
+    catch { $("saved").textContent = "Couldn't save"; }
+  }, 300);
+  requestDraw();
+}
+const entry = b => plan.b[b.id] || {};
+const nameOf = b => entry(b).name || b.name;
+const squadOf = b => plan.squads.find(s => s.id === entry(b).squad);
+function setEntry(b, key, value) {
+  const e = { ...entry(b) };
+  if (value) e[key] = value; else delete e[key];
+  if (Object.keys(e).length) plan.b[b.id] = e; else delete plan.b[b.id];
+  changed();
+}
+
+// ======================= view =======================
+const cv = $("map"), ctx = cv.getContext("2d");
+let W = 0, H = 0, dpr = 1;
+const view = { s: 30, cx: 0, cy: 0 };  // s = half the width of a cell in screen pixels
+const flipped = () => plan.side === "red" && plan.ourLeft;
+// grid point (continuous, 0..16) -> screen
+function toScreen(c, r) {
+  if (flipped()) { c = N - c; r = N - r; }
+  return [W / 2 + view.cx + (c + r - N) * view.s, H / 2 + view.cy + (r - c) * view.s * ISO];
+}
+function toGrid(x, y) {
+  const a = (x - W / 2 - view.cx) / view.s + N, d = (y - H / 2 - view.cy) / (view.s * ISO);
+  let c = (a - d) / 2, r = (a + d) / 2;
+  if (flipped()) { c = N - c; r = N - r; }
+  return [c, r];
+}
+function cellAt(x, y) {
+  const [c, r] = toGrid(x, y);
+  return c >= 0 && c < N && r >= 0 && r < N ? { c: Math.floor(c), r: Math.floor(r) } : null;
+}
+const buildingAt = cell => cell && BUILDINGS.find(b => cell.c >= b.c && cell.c < b.c + b.s && cell.r >= b.r && cell.r < b.r + b.s);
+
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  W = cv.clientWidth; H = cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  requestDraw();
+}
+function fit() { view.cx = 0; view.cy = 0; view.s = Math.max(8, Math.min(W / 34, H / (34 * ISO))); requestDraw(); }
+let drawQueued = false;
+function requestDraw() { if (!drawQueued) { drawQueued = true; requestAnimationFrame(() => { drawQueued = false; draw(); }); } }
+
+function diamond(c, r, w, h) {  // path round the cells from (c, r) spanning w x h
+  ctx.beginPath();
+  ctx.moveTo(...toScreen(c, r)); ctx.lineTo(...toScreen(c + w, r));
+  ctx.lineTo(...toScreen(c + w, r + h)); ctx.lineTo(...toScreen(c, r + h)); ctx.closePath();
+}
+function text(t, x, y, size, color = "#fff", weight = 700) {
+  ctx.font = `${weight} ${size}px system-ui, "Segoe UI Emoji", sans-serif`;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.lineWidth = Math.max(2, size / 4); ctx.strokeStyle = "rgba(20,12,4,.85)"; ctx.strokeText(t, x, y);
+  ctx.fillStyle = color; ctx.fillText(t, x, y);
+}
+
+function draw() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const s = view.s;
+
+  // cliffs round the edge, then the sand
+  diamond(-0.6, -0.6, N + 1.2, N + 1.2);
+  ctx.fillStyle = "#d9b98a"; ctx.fill();
+  diamond(0, 0, N, N);
+  const [lx] = toScreen(0, 0), [rx] = toScreen(N, N);
+  const g = ctx.createLinearGradient(lx, 0, rx, 0);
+  g.addColorStop(0, "#b77a3e"); g.addColorStop(.5, "#c98d4c"); g.addColorStop(1, "#b77a3e");
+  ctx.fillStyle = g; ctx.fill();
+
+  // grid
+  ctx.strokeStyle = "rgba(70,35,10,.28)"; ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let i = 0; i <= N; i++) {
+    ctx.moveTo(...toScreen(i, 0)); ctx.lineTo(...toScreen(i, N));
+    ctx.moveTo(...toScreen(0, i)); ctx.lineTo(...toScreen(N, i));
+  }
+  ctx.stroke();
+
+  // column letters and row numbers, outside the two edges that meet at A1
+  if (s > 11) {
+    const fs = Math.min(13, s * 0.42);
+    for (let i = 0; i < N; i++) {
+      text(String.fromCharCode(65 + i), ...toScreen(i + 0.5, -1.05), fs, "#f6dc95", 600);
+      text(String(i + 1), ...toScreen(-1.05, i + 0.5), fs, "#f6dc95", 600);
+    }
+  }
+
+  // spawns
+  for (const [side, sp] of Object.entries(SPAWNS)) {
+    diamond(sp.c - 0.25, sp.r - 0.25, 1.5, 1.5);
+    ctx.fillStyle = sp.color + "55"; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = sp.color; ctx.stroke();
+    const [x, y] = toScreen(sp.c + 0.5, sp.r + 0.5);
+    text(side === plan.side ? "Us" : "Enemy", x, y, Math.max(10, s * 0.5), "#fff");
+  }
+
+  // hovered cell
+  if (hover) {
+    diamond(hover.c, hover.r, 1, 1);
+    ctx.fillStyle = "rgba(255,255,255,.14)"; ctx.fill();
+  }
+
+  // buildings
+  for (const b of BUILDINGS) {
+    const e = entry(b), st = STATUS[e.status], sq = squadOf(b);
+    const pad = b.s > 1 ? 0.12 : 0.06;
+    diamond(b.c + pad, b.r + pad, b.s - 2 * pad, b.s - 2 * pad);
+    ctx.fillStyle = st ? st.color + "cc" : "rgba(70,48,28,.62)"; ctx.fill();
+    ctx.lineWidth = sq ? Math.max(3, s * 0.13) : 1.5;
+    ctx.strokeStyle = sq ? sq.color : "rgba(255,240,210,.45)"; ctx.stroke();
+    if (b === selected) {
+      diamond(b.c - 0.05, b.r - 0.05, b.s + 0.1, b.s + 0.1);
+      ctx.lineWidth = 2.5; ctx.setLineDash([6, 4]); ctx.strokeStyle = "#fff"; ctx.stroke(); ctx.setLineDash([]);
+    }
+    const [x, y] = toScreen(b.c + b.s / 2, b.r + b.s / 2);
+    ctx.font = `${Math.round(s * 0.8 * b.s)}px "Segoe UI Emoji", "Apple Color Emoji", sans-serif`;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(KINDS[b.kind].icon, x, y - s * 0.12 * b.s);
+    if (s > 18) {
+      const fs = Math.min(13, s * 0.36);
+      text(nameOf(b), x, y + s * 0.5 * b.s * ISO + fs * 0.4, fs);
+      if (sq) text(sq.name || "Squad", x, y + s * 0.5 * b.s * ISO + fs * 1.6, fs * 0.92, sq.color);
+    }
+    if (e.note && s > 14) text("📝", ...toScreen(b.c + b.s - 0.05, b.r + 0.05), Math.max(10, s * 0.38));
+  }
+
+  // markers
+  for (const m of plan.marks) {
+    if (buildingAt(m)) continue;
+    const [x, y] = toScreen(m.c + 0.5, m.r + 0.5);
+    ctx.font = `${Math.round(s * 0.75)}px "Segoe UI Emoji", "Apple Color Emoji", sans-serif`;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(MARKS[m.t], x, y);
+  }
+}
+
+// ======================= input =======================
+let drag = null;
+const pointers = new Map();
+cv.addEventListener("pointerdown", e => {
+  cv.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+  if (pointers.size === 2) { const [a, b] = [...pointers.values()]; drag = { pinch: Math.hypot(a.x - b.x, a.y - b.y), s: view.s }; return; }
+  drag = { x: e.offsetX, y: e.offsetY, cx: view.cx, cy: view.cy, moved: false };
+});
+cv.addEventListener("pointermove", e => {
+  if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+  if (drag?.pinch && pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    view.s = Math.min(160, Math.max(8, drag.s * Math.hypot(a.x - b.x, a.y - b.y) / drag.pinch));
+    requestDraw(); return;
+  }
+  if (drag && !drag.pinch) {
+    const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 5) drag.moved = true;
+    if (drag.moved) { view.cx = drag.cx + dx; view.cy = drag.cy + dy; cv.style.cursor = "grabbing"; requestDraw(); }
+  }
+  const cell = cellAt(e.offsetX, e.offsetY);
+  if (cell?.c !== hover?.c || cell?.r !== hover?.r) { hover = cell; showStatus(); requestDraw(); }
+});
+function endPointer(e) {
+  pointers.delete(e.pointerId);
+  if (drag && !drag.pinch && !drag.moved) click(e.offsetX, e.offsetY);
+  if (pointers.size === 0) drag = null;
+  cv.style.cursor = "";
+}
+cv.addEventListener("pointerup", endPointer);
+cv.addEventListener("pointercancel", e => { pointers.delete(e.pointerId); drag = null; });
+cv.addEventListener("pointerleave", () => { hover = null; showStatus(); requestDraw(); });
+cv.addEventListener("wheel", e => { e.preventDefault(); zoomAt(e.offsetX, e.offsetY, e.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false });
+
+function zoomAt(x, y, f) {
+  const ns = Math.min(160, Math.max(8, view.s * f)), k = ns / view.s;
+  view.cx = (view.cx + W / 2 - x) * k - W / 2 + x;
+  view.cy = (view.cy + H / 2 - y) * k - H / 2 + y;
+  view.s = ns; requestDraw();
+}
+
+function click(x, y) {
+  const cell = cellAt(x, y);
+  const b = buildingAt(cell);
+  if (tool === "select") { select(b || null); return; }
+  if (!cell) return;
+  const at = plan.marks.findIndex(m => m.c === cell.c && m.r === cell.r);
+  if (tool === "erase") { if (at >= 0) { plan.marks.splice(at, 1); changed(); } return; }
+  if (b) { select(b); toast("That's a building: pick a plan for it here instead."); return; }
+  // same marker again takes it away; a different one replaces it
+  const prev = at >= 0 ? plan.marks.splice(at, 1)[0].t : null;
+  if (prev !== tool) plan.marks.push({ t: tool, c: cell.c, r: cell.r });
+  changed();
+}
+
+function showStatus() {
+  const b = buildingAt(hover);
+  $("status").textContent = hover ? `${cellName(hover.c, hover.r)}${b ? " · " + nameOf(b) : ""}` : "Swordland arena · 16 × 16";
+}
+
+// ======================= side panel =======================
+function setTool(t) {
+  tool = t;
+  for (const btn of $("tools").querySelectorAll("[data-tool]")) btn.classList.toggle("on", btn.dataset.tool === t);
+  cv.classList.toggle("placing", t !== "select");
+  if (t !== "select") select(null);
+}
+$("tools").addEventListener("click", e => { const t = e.target.closest("[data-tool]"); if (t) setTool(t.dataset.tool); });
+
+function select(b) {
+  selected = b;
+  $("selBox").hidden = !b;
+  if (b) {
+    const e = entry(b);
+    $("selTitle").textContent = `${KINDS[b.kind].icon} ${KINDS[b.kind].label} · ${cellName(b.c, b.r)}`;
+    $("selName").value = nameOf(b);
+    $("selStatus").value = e.status || "";
+    $("selSquad").innerHTML = `<option value="">— No squad</option>` + plan.squads.map(s => `<option value="${esc(s.id)}">${esc(s.name || "Unnamed squad")}</option>`).join("");
+    $("selSquad").value = e.squad || "";
+    $("selNote").value = e.note || "";
+    if (window.innerWidth <= 800) $("side").classList.add("open");
+  }
+  requestDraw();
+}
+$("selName").addEventListener("input", e => { if (selected) setEntry(selected, "name", e.target.value.trim() === selected.name ? "" : e.target.value.trim()); });
+$("selReset").addEventListener("click", () => { if (selected) { setEntry(selected, "name", ""); $("selName").value = selected.name; } });
+$("selStatus").addEventListener("change", e => selected && setEntry(selected, "status", e.target.value));
+$("selSquad").addEventListener("change", e => { if (selected) { setEntry(selected, "squad", e.target.value); renderSquads(); } });
+$("selNote").addEventListener("input", e => selected && setEntry(selected, "note", e.target.value.trim()));
+$("selClose").addEventListener("click", () => select(null));
+
+function renderSide() {
+  for (const btn of document.querySelectorAll("[data-side]")) btn.classList.toggle("on", btn.dataset.side === plan.side);
+  $("ourLeft").checked = plan.ourLeft;
+  $("ourLeft").parentElement.hidden = plan.side !== "red";
+  renderSquads();
+}
+function renderSquads() {
+  $("squads").innerHTML = plan.squads.length ? plan.squads.map(s => {
+    const n = BUILDINGS.filter(b => entry(b).squad === s.id).length;
+    return `<div class="sq" data-id="${esc(s.id)}"><div class="top">
+      <input type="color" value="${esc(s.color)}" data-k="color" title="Colour">
+      <input type="text" value="${esc(s.name)}" data-k="name" maxlength="30" placeholder="Squad name">
+      <span class="cnt">${n} 🏯</span><button class="x" title="Delete squad">✕</button></div>
+      <textarea data-k="members" placeholder="Players, one per line">${esc(s.members)}</textarea></div>`;
+  }).join("") : `<p class="hint" style="margin:0">No squads yet.</p>`;
+}
+$("squads").addEventListener("input", e => {
+  const k = e.target.dataset.k, s = plan.squads.find(q => q.id === e.target.closest(".sq")?.dataset.id);
+  if (!k || !s) return;
+  s[k] = e.target.value;
+  if (k === "name" && selected) select(selected);  // refresh the squad names in the picker
+  changed();
+});
+$("squads").addEventListener("click", e => {
+  if (!e.target.classList.contains("x")) return;
+  const id = e.target.closest(".sq").dataset.id, s = plan.squads.find(q => q.id === id);
+  if (!confirm(`Delete ${s.name || "this squad"}? Its buildings keep their plan.`)) return;
+  plan.squads = plan.squads.filter(q => q.id !== id);
+  for (const b of BUILDINGS) if (entry(b).squad === id) setEntry(b, "squad", "");
+  renderSquads(); if (selected) select(selected); changed();
+});
+$("sqAdd").addEventListener("click", () => {
+  if (plan.squads.length >= 20) return toast("That's the most squads a plan can have.");
+  const used = new Set(plan.squads.map(s => s.color));
+  plan.squads.push({
+    id: "s" + Date.now().toString(36),
+    name: `Squad ${plan.squads.length + 1}`,
+    color: SQUAD_COLORS.find(c => !used.has(c)) || SQUAD_COLORS[plan.squads.length % SQUAD_COLORS.length],
+    members: "",
+  });
+  renderSquads(); if (selected) select(selected); changed();
+});
+
+document.querySelectorAll("[data-side]").forEach(btn => btn.addEventListener("click", () => {
+  plan.side = btn.dataset.side; renderSide(); changed();
+}));
+$("ourLeft").addEventListener("change", e => { plan.ourLeft = e.target.checked; changed(); });
+
+// ======================= sharing =======================
+function planText() {
+  const lines = [`🗡️ **Swordland plan** · we are ${plan.side === "blue" ? "🔵 Blue (start on the left)" : "🔴 Red (start on the right)"}`];
+  const describe = b => {
+    const e = entry(b), st = STATUS[e.status];
+    return `${st ? st.icon + " " : ""}${nameOf(b)} (${cellName(b.c, b.r)})${e.note ? ` · ${e.note}` : ""}`;
+  };
+  for (const s of plan.squads) {
+    const list = BUILDINGS.filter(b => entry(b).squad === s.id);
+    const who = s.members.split("\n").map(x => x.trim()).filter(Boolean);
+    lines.push("", `**${s.name || "Squad"}**${who.length ? ` (${who.join(", ")})` : ""}`);
+    lines.push(...(list.length ? list.map(b => "• " + describe(b)) : ["• no buildings yet"]));
+  }
+  const rest = BUILDINGS.filter(b => !squadOf(b) && (entry(b).status || entry(b).note));
+  if (rest.length) lines.push("", "**Everyone else**", ...rest.map(b => "• " + describe(b)));
+  const marks = Object.entries(MARKS).map(([t, icon]) => {
+    const at = plan.marks.filter(m => m.t === t && !buildingAt(m)).map(m => cellName(m.c, m.r));
+    return at.length ? `${icon} ${at.join(", ")}` : "";
+  }).filter(Boolean);
+  if (marks.length) lines.push("", "**Markers**", ...marks);
+  return lines.join("\n");
+}
+$("copyPlan").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(planText()); toast("Plan copied: paste it in Discord."); }
+  catch { prompt("Copy the plan:", planText()); }
+});
+$("fileSave").addEventListener("click", () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(plan, null, 1)], { type: "application/json" }));
+  a.download = "swordland-plan.json"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+$("fileOpen").addEventListener("click", () => $("fileInput").click());
+$("fileInput").addEventListener("change", async e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  try { plan = clean(JSON.parse(await f.text())); select(null); renderSide(); changed(); toast("Plan opened."); }
+  catch { toast("That file isn't a Swordland plan."); }
+});
+$("planNew").addEventListener("click", () => {
+  if (!confirm("Clear the whole plan: squads, building plans and markers?")) return;
+  plan = { ...blank(), side: plan.side, ourLeft: plan.ourLeft };
+  select(null); renderSide(); changed();
+});
+
+// ======================= start =======================
+$("zIn").addEventListener("click", () => zoomAt(W / 2, H / 2, 1.3));
+$("zOut").addEventListener("click", () => zoomAt(W / 2, H / 2, 1 / 1.3));
+$("zFit").addEventListener("click", fit);
+$("sideBtn").addEventListener("click", () => $("side").classList.toggle("open"));
+window.addEventListener("resize", resize);
+window.addEventListener("keydown", e => { if (e.key === "Escape") { setTool("select"); select(null); } });
+resize(); fit(); renderSide(); showStatus();
+</script>
+</body>
+</html>

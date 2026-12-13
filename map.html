@@ -72,7 +72,7 @@
 <body>
 <header>
   <h1>🗺️ Alliance <span>Map</span></h1>
-  <div class="sitetabs"><a href="./" id="backLink">⚔️ KvK Sign-ups</a><a class="active" href="map.html">🗺️ Map</a></div>
+  <div class="sitetabs"><a href="./" id="backLink">⚔️ KvK Sign-ups</a><a class="active" href="map.html">🗺️ Map</a><a href="swordland.html" id="swordLink">🗡️ Swordland</a></div>
 </header>
 
 <div id="wrap">
@@ -214,7 +214,7 @@ const $ = id => document.getElementById(id);
 // Everyone gets their own map. ?k=123 only picks which kingdom's sign-ups can be seated on it.
 const cleanKid = v => String(v || "").replace(/\D/g, "").replace(/^0+/, "").slice(0, 6);
 const urlKid = cleanKid(new URLSearchParams(location.search).get("k"));
-if (urlKid) $("backLink").href = `./?k=${urlKid}`;
+if (urlKid) { $("backLink").href = `./?k=${urlKid}`; $("swordLink").href = `swordland.html?k=${urlKid}`; }
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let toastTimer;
 function toast(text) { const t = $("toast"); t.textContent = text; t.style.opacity = 1; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.opacity = 0, 3200); }

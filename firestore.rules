@@ -125,13 +125,18 @@ service cloud.firestore {
     }
 
     // ---------------- personal maps ----------------
-    // Everyone's own alliance map: only the signed-in owner can read or change it.
+    // Everyone's own alliance map and Swordland plan: only the signed-in owner can read or change it.
     match /users/{uid}/maps/{mapId} {
       allow read, delete: if request.auth != null && request.auth.uid == uid;
-      allow write: if request.auth != null && request.auth.uid == uid && mapId == 'main'
-        && request.resource.data.keys().hasOnly(['alliances', 'objects', 'speed', 'updatedAt'])
-        && request.resource.data.objects is list && request.resource.data.objects.size() <= 5000
-        && request.resource.data.alliances is list && request.resource.data.alliances.size() <= 50;
+      allow write: if request.auth != null && request.auth.uid == uid && (
+        (mapId == 'main'
+          && request.resource.data.keys().hasOnly(['alliances', 'objects', 'speed', 'updatedAt'])
+          && request.resource.data.objects is list && request.resource.data.objects.size() <= 5000
+          && request.resource.data.alliances is list && request.resource.data.alliances.size() <= 50)
+        // the Swordland plan, kept as one block of text
+        || (mapId == 'swordland'
+          && request.resource.data.keys().hasOnly(['plan', 'updatedAt'])
+          && request.resource.data.plan is string && request.resource.data.plan.size() <= 400000));
     }
 
     // ---------------- before kingdoms ----------------

@@ -48,8 +48,10 @@
   .names button .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .names button small { color: var(--muted); flex: none; }
   .names button.on small { color: #4a3510; }
-  .names .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; border: 1px solid rgba(255,255,255,.4); }
+  .names .dot { width: 10px; height: 10px; border-radius: 2px; flex: none; border: 1px solid rgba(255,255,255,.4); }
   .names h4 { margin: 8px 0 4px; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .who { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; font-size: 13px; }
+  .who .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
   .legend { display: grid; grid-template-columns: 22px 1fr; gap: 3px 8px; align-items: center; font-size: 12px; color: var(--muted); }
   .legend i { width: 13px; height: 13px; border-radius: 2px; display: block; }
   .info { font-size: 12.5px; color: var(--muted); background: rgba(10,18,36,.55); border-radius: 7px; padding: 6px 8px; margin-top: 6px; }
@@ -60,7 +62,7 @@
   #phases small { display: block; font-size: 10.5px; opacity: .75; font-weight: 400; }
   #pts { font-size: 12px; color: var(--muted); padding: 0 8px; white-space: nowrap; }
   #pts b { color: var(--accent); }
-  #status { position: absolute; left: 10px; bottom: 10px; background: rgba(11,18,32,.9); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; font-size: 12.5px; pointer-events: none; }
+  #status { position: absolute; left: 10px; bottom: 10px; background: rgba(11,18,32,.9); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; font-size: 12.5px; pointer-events: none; font-variant-numeric: tabular-nums; }
   #tip { position: absolute; z-index: 5; background: rgba(11,18,32,.96); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; font-size: 12.5px; pointer-events: none; display: none; max-width: 260px; }
   #banner { position: absolute; top: 66px; left: 50%; transform: translateX(-50%); background: var(--gold); color: #2b1b05; font-weight: 700; border-radius: 8px; padding: 6px 12px; font-size: 13px; display: none; z-index: 3; }
   #toast { position: absolute; bottom: 48px; left: 50%; transform: translateX(-50%); background: rgba(11,18,32,.96); border: 1px solid var(--accent); border-radius: 8px; padding: 7px 14px; font-size: 13px; opacity: 0; transition: opacity .25s; pointer-events: none; max-width: 90%; z-index: 6; }
@@ -68,6 +70,7 @@
   #zoom button { width: 36px; height: 36px; font-size: 18px; padding: 0; }
   #sideBtn { display: none; position: absolute; left: 10px; top: 10px; z-index: 6; }
   .saved { font-size: 12px; color: var(--muted); float: right; font-family: system-ui, sans-serif; }
+  .saved.err { color: var(--bad); }
   @media (max-width: 800px) {
     #side { position: absolute; z-index: 7; top: 0; bottom: 0; left: 0; width: min(330px, 88vw); transform: translateX(-102%); transition: transform .2s; }
     #side.open { transform: none; }
@@ -95,54 +98,49 @@
 <div id="wrap">
   <aside id="side">
     <div class="box">
-      <h3>🛡️ Our side <span id="saved" class="saved"></span></h3>
-      <div class="row" style="margin:0">
-        <button class="btn blue" data-side="blue">🔵 Blue</button>
-        <button class="btn red" data-side="red">🔴 Red</button>
-      </div>
-      <label class="chk"><input id="ourTop" type="checkbox"> Turn the map so our start is on our side</label>
-      <label class="chk"><input id="gameView" type="checkbox" checked> Diamond view (like in-game)</label>
+      <h3>🔎 Find a player</h3>
+      <input id="findP" type="search" placeholder="Type a name…" autocomplete="off">
+      <div id="findList" class="names"></div>
     </div>
 
     <div class="box">
-      <h3>🛠️ Tools</h3>
+      <h3>🛠️ Build <span id="saved" class="saved"></span></h3>
       <div class="tools" id="tools">
         <button class="btn on" data-tool="select">👆 Select / move</button>
+        <button class="btn" data-tool="erase">🧽 Erase</button>
         <button class="btn" data-tool="arrow">➡️ Arrow</button>
+        <button class="btn" data-tool="rally">📍 Rally point</button>
         <button class="btn" data-tool="attack">⚔️ Attack</button>
         <button class="btn" data-tool="defend">🛡️ Defend</button>
-        <button class="btn" data-tool="rally">📍 Rally point</button>
-        <button class="btn" data-tool="cellar">💰 Undercellar</button>
-        <button class="btn" data-tool="erase" style="grid-column:1/-1">🧽 Erase marker / arrow</button>
+        <button class="btn" data-tool="cellar" style="grid-column:1/-1">💰 Undercellar</button>
+        <button class="btn" id="selAll" style="grid-column:1/-1">☑️ Select all of this squad</button>
       </div>
-      <p class="hint">Each square is 4 × 4 tiles and a town centre takes 2 × 2, like in Kingshot. Click a player in the list, then click the map to place them. Drag players to move them. Drag with ➡️ to draw a route. Scroll or pinch to zoom.</p>
+      <p class="hint">Drag to move the map, scroll or pinch to zoom. Each square is 4 × 4 tiles and a town centre takes 2 × 2, like in Kingshot. <b>Shift+drag</b> selects an area, <b>Shift+click</b> adds or removes one player; drag any selected player to move them all, or use the <b>arrow keys</b>. <b>Ctrl+Z</b> undoes, <b>Delete</b> takes the selection off the map, <b>Esc</b> goes back to Select.</p>
     </div>
 
     <div class="box" id="playerBox" hidden>
       <h3 id="pTitle"></h3>
-      <label class="f" for="pName">Name</label>
-      <input id="pName" type="text" maxlength="30">
-      <div class="row" style="margin:0">
-        <div style="flex:1"><label class="f" for="pRole">Role</label><select id="pRole"></select></div>
-        <div style="flex:1"><label class="f" for="pPower">Power (M)</label><input id="pPower" inputmode="decimal" maxlength="8" placeholder="e.g. 85"></div>
+      <div id="pOne">
+        <label class="f" for="pName">Name</label>
+        <input id="pName" type="text" maxlength="30">
+        <div class="row" style="margin:0">
+          <div style="flex:1"><label class="f" for="pRole">Role</label><select id="pRole"></select></div>
+          <div style="flex:1"><label class="f" for="pPower">Power (M)</label><input id="pPower" inputmode="decimal" maxlength="8" placeholder="e.g. 85"></div>
+        </div>
       </div>
       <label class="f" for="pSquad">Squad</label>
       <select id="pSquad"></select>
       <div class="info" id="pWhere"></div>
       <div class="row">
-        <button class="btn" id="pPlace">📍 Place on map</button>
+        <button class="btn" id="pPlace">📍 Place on the map</button>
         <button class="btn" id="pUnplace">↩ Off the map</button>
       </div>
-      <div class="row"><button class="btn danger" id="pDel">🗑 Remove player</button><button class="btn" id="pClose">Done</button></div>
+      <div class="row"><button class="btn danger" id="pDel">🗑 Remove</button><button class="btn" id="pClose">Done</button></div>
     </div>
 
     <div class="box" id="selBox" hidden>
       <h3 id="selTitle"></h3>
       <div class="info" id="selInfo"></div>
-      <label class="f" for="selName">Name</label>
-      <div class="row" style="margin:0"><input id="selName" type="text" maxlength="40" style="flex:1"><button class="btn" id="selReset" title="Back to the default name" style="flex:none">↺</button></div>
-      <label class="f" for="selKind">Building</label>
-      <select id="selKind"></select>
       <label class="f" for="selStatus">Plan for <span class="phName"></span></label>
       <select id="selStatus">
         <option value="">— No plan yet</option>
@@ -151,10 +149,16 @@
         <option value="enemy">❌ Enemy has it</option>
         <option value="skip">⏭️ Ignore it</option>
       </select>
+      <label class="f">Sent here in <span class="phName"></span></label>
+      <div id="selWho"></div>
+      <div class="row" style="margin-top:4px"><select id="selSend"></select></div>
+      <div class="row" id="selSendSelRow" hidden><button class="btn" id="selSendSel"></button></div>
       <label class="f" for="selNote">Note for <span class="phName"></span></label>
       <textarea id="selNote" maxlength="300" placeholder="e.g. rally at 0:30, hold until the shrine opens"></textarea>
-      <label class="f">Players here in <span class="phName"></span></label>
-      <div id="selPlayers" class="names" style="margin-top:0"></div>
+      <label class="f" for="selName">Name</label>
+      <div class="row" style="margin:0"><input id="selName" type="text" maxlength="40" style="flex:1"><button class="btn" id="selReset" title="Back to the default name" style="flex:none">↺</button></div>
+      <label class="f" for="selKind">Building</label>
+      <select id="selKind"></select>
       <div class="row"><button class="btn" id="selClose">Done</button></div>
     </div>
 
@@ -170,27 +174,59 @@
         <textarea id="pasteText" placeholder="One name per line" style="margin-top:6px;min-height:90px"></textarea>
         <div class="row"><button class="btn" id="pasteAdd">Add them all</button><button class="btn" id="pasteCancel">Cancel</button></div>
       </div>
-      <input id="findP" type="search" placeholder="🔎 Find a player…" autocomplete="off" style="margin-top:8px">
+      <label class="chk"><input id="hidePlaced" type="checkbox"> Hide players already on the map</label>
       <div id="roster" class="names"></div>
+      <p class="hint">Click a player to place them (or, if they're already on the map, to find them).</p>
+    </div>
+
+    <div class="box">
+      <h3>💺 Add from KvK sign-ups <span id="suCount" class="saved"></span></h3>
+      <div class="row" style="margin:0 0 4px"><label for="suKid" class="hint" style="margin:0;flex:1">Sign-ups from kingdom #</label><input id="suKid" inputmode="numeric" maxlength="6" placeholder="e.g. 1630" style="width:100px"></div>
+      <label class="chk"><input id="suApproved" type="checkbox"> Approved players only</label>
+      <div class="row"><button class="btn" id="suAll">+ Add everyone listed</button></div>
+      <div id="suList" class="names"></div>
     </div>
 
     <div class="box">
       <h3>🚩 Squads</h3>
       <div id="squads"></div>
       <div class="row"><button class="btn" id="sqAdd">+ Add squad</button></div>
-      <p class="hint">Each squad's colour is used for its players on the map, and for the arrows you draw while one of its players is selected.</p>
+      <p class="hint">A squad's colour is used for its town centres and their marches, and for arrows drawn while one of its players is selected.</p>
     </div>
 
     <div class="box">
-      <h3>📋 Plan</h3>
-      <div class="row" style="margin:0"><button class="btn" id="copyPlan" style="flex-basis:100%">📋 Copy plan for Discord</button></div>
+      <h3>👁️ View</h3>
+      <div class="row" style="margin:0">
+        <button class="btn blue" data-side="blue">🔵 We're blue</button>
+        <button class="btn red" data-side="red">🔴 We're red</button>
+      </div>
+      <label class="chk" id="ourTopRow"><input id="ourTop" type="checkbox"> Turn the map so our start is where blue's is</label>
+      <label class="chk"><input id="gameView" type="checkbox" checked> Diamond view (like in-game)</label>
+      <label class="chk"><input id="vNames" type="checkbox" checked> Names</label>
+      <label class="chk"><input id="vMarch" type="checkbox" checked> Marches to buildings</label>
+    </div>
+
+    <div class="box">
+      <h3>💾 Your plan</h3>
+      <div id="acctOut">
+        <p class="hint" style="margin:0 0 6px">Sign in to keep your plan in your account and open it on any device. It's the same account as your alliance map.</p>
+        <form id="acctForm">
+          <input id="acctEmail" type="email" placeholder="Email" autocomplete="email" required>
+          <input id="acctPass" type="password" placeholder="Password (6+ characters)" autocomplete="current-password" minlength="6" required style="margin-top:6px">
+          <div class="row"><button class="btn" type="submit">Sign in</button><button class="btn" type="button" id="acctNew">Create account</button></div>
+        </form>
+      </div>
+      <div id="acctIn" hidden>
+        <div class="row" style="margin:0"><span class="hint" style="flex:1;margin:0">Signed in as <b id="acctWho"></b>.</span><button class="btn" id="acctOutBtn" style="flex:none">Sign out</button></div>
+      </div>
+      <div id="acctMsg" class="hint"></div>
+      <div class="row"><button class="btn" id="copyPlan" style="flex-basis:100%">📋 Copy plan for Discord</button></div>
       <div class="row">
         <button class="btn" id="fileSave" title="Download this plan as a file">⬇ Download</button>
         <button class="btn" id="fileOpen" title="Open a plan file">⬆ Open file</button>
         <button class="btn danger" id="planNew" title="Clear the whole plan">🗑 Start over</button>
       </div>
       <input id="fileInput" type="file" accept=".json,application/json" hidden>
-      <p class="hint">Saved in this browser. Download it to share with your officers.</p>
     </div>
 
     <div class="box">
@@ -214,6 +250,8 @@
 </div>
 
 <script type="module">
+import { firebaseConfig } from "./firebase-config.js";
+
 const $ = id => document.getElementById(id);
 const cleanKid = v => String(v || "").replace(/\D/g, "").replace(/^0+/, "").slice(0, 6);
 const urlKid = cleanKid(new URLSearchParams(location.search).get("k"));
@@ -224,9 +262,10 @@ let toastTimer;
 function toast(text) { const t = $("toast"); t.textContent = text; t.style.opacity = 1; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.opacity = 0, 3200); }
 
 // ======================= game facts =======================
-// The arena is 16 x 16 cells. Cell (c, r): c = column A-P, r = row 1-16. Blue starts near A1, red near P16;
+// The arena is 16 x 16 squares, each 4 x 4 tiles (64 x 64 tiles). A player's town centre takes 2 x 2 tiles,
+// as in Kingshot. Square (c, r): c = column A-P, r = row 1-16. Blue starts in the A1 corner, red in P16;
 // the layout is the same turned 180°. Points (per minute, alliance) and buffs are from community guides.
-const N = 16;
+const N = 16, TILES = 4, T = N * TILES, CITY = 2;
 const KINDS = {
   shrine:  { icon: "⚔️", short: "SS", label: "Swordshrine",         pts: 1800, opens: 1, color: "#a97fe0", info: "The big prize: 1,800 points a minute (9,000 for taking it first). Opens at 15 min." },
   sanctum: { icon: "⛪", short: "S",  label: "Sanctum",             pts: 1200, opens: 0, color: "#6c3483", info: "1,200 points a minute. Open from the start." },
@@ -237,7 +276,7 @@ const KINDS = {
   merc:    { icon: "🪓", short: "MC", label: "Mercenary Camp",      pts: 240,  opens: 1, color: "#5d6d7e", info: "Sends a mercenary strike at an enemy building. 240 points a minute. Opens at 15 min." },
   ruin:    { icon: "🪨", short: "",   label: "Ruins",               pts: 0,    opens: 0, color: "#6b7280", info: "Small ruins: no points. Undercellars (loot them for points) pop up around the map from 15 min: mark them with 💰." },
 };
-// [id, kind, column, row, size]
+// [id, kind, column, row, size in squares]
 const BUILDINGS = [
   ["shrine", "shrine",  7, 7, 2],
   ["sanN",   "sanctum", 6, 4, 1], ["sanS",  "sanctum", 9, 11, 1],
@@ -274,38 +313,49 @@ const SQUAD_COLORS = ["#4da3ff", "#ffd166", "#06d6a0", "#c77dff", "#f58f5b", "#5
 const MAX_MAIN = 30, MAX_SUBS = 10, MAX_PLAYERS = 60;
 const cellName = (c, r) => String.fromCharCode(65 + c) + (r + 1);
 const inGrid = (c, r) => c >= 0 && c < N && r >= 0 && r < N;
-// Each square is 4 x 4 tiles (64 x 64 in all). A player's town centre takes 2 x 2 tiles, as in Kingshot.
-const TILES = 4, T = N * TILES, CITY = 2;
-const clampT = v => Math.max(0, Math.min(T - CITY, v));
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+// ======================= tiles =======================
+// A building's footprint in tiles: the whole of its squares, except ruins, which are a 2 x 2 rock in the middle.
+function foot(b, kinds) {
+  const k = kinds[b.id] || b.kind;
+  if (k === "ruin") return { x1: b.c * TILES + 1, y1: b.r * TILES + 1, x2: b.c * TILES + 3, y2: b.r * TILES + 3 };
+  return { x1: b.c * TILES, y1: b.r * TILES, x2: (b.c + b.s) * TILES, y2: (b.r + b.s) * TILES };
+}
+const hitsRect = (at, f) => at[0] < f.x2 && at[0] + CITY > f.x1 && at[1] < f.y2 && at[1] + CITY > f.y1;
 const cityOverlap = (a, b) => Math.abs(a[0] - b[0]) < CITY && Math.abs(a[1] - b[1]) < CITY;
-const cityCell = at => ({ c: Math.floor((at[0] + CITY / 2) / TILES), r: Math.floor((at[1] + CITY / 2) / TILES) });  // the square its centre is in
-// the nearest spot to (x, y) that no other town centre in `taken` overlaps
-function freeSpot(x, y, taken) {
+const onArena = at => at[0] >= 0 && at[1] >= 0 && at[0] <= T - CITY && at[1] <= T - CITY;
+const clampT = v => Math.max(0, Math.min(T - CITY, v));
+const cityCell = at => ({ c: Math.floor((at[0] + CITY / 2) / TILES), r: Math.floor((at[1] + CITY / 2) / TILES) });
+// the nearest spot to (x, y) where blocked(spot) is false
+function freeSpot(x, y, blocked) {
   x = clampT(x); y = clampT(y);
-  let best = null, bestD = Infinity;
-  for (let d = 0; d <= 8 && !best; d++)
+  for (let d = 0; d <= 16; d++) {
+    let best = null, bestD = Infinity;
     for (let dx = -d; dx <= d; dx++) for (let dy = -d; dy <= d; dy++) {
-      const s = [clampT(x + dx), clampT(y + dy)], dist = dx * dx + dy * dy;
-      if (dist < bestD && !taken.some(o => cityOverlap(o, s))) { best = s; bestD = dist; }
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== d) continue;
+      const s = [x + dx, y + dy], dist = dx * dx + dy * dy;
+      if (onArena(s) && dist < bestD && !blocked(s)) { best = s; bestD = dist; }
     }
-  return best;
+    if (best) return best;
+  }
+  return null;
 }
 
 // ======================= the plan =======================
+// v4: town centres can't stand on buildings; who is sent to a building is listed on the building (b[id].who).
 const KEY = "swordland-plan-v2", OLD_KEY = "swordland-plan-v1";
 const blankPhase = () => ({ pos: {}, b: {}, marks: [], arrows: [] });
-const blank = () => ({ v: 3, side: "blue", ourTop: true, diamond: true, phase: 0, squads: [], players: [], names: {}, kinds: {}, phases: [blankPhase(), blankPhase(), blankPhase()] });
-const uid = () => Math.random().toString(36).slice(2, 10);
-let plan = load();
-let tool = "select", selected = null, selPlayer = null, placing = null, hover = null, drag = null;
+const blank = () => ({ v: 4, side: "blue", ourTop: true, diamond: true, phase: 0, squads: [], players: [], names: {}, kinds: {}, phases: [blankPhase(), blankPhase(), blankPhase()] });
+const view = { u: 40, cx: 0, cy: 0, names: true, march: true };  // u = one square's diagonal (diamond) or side (grid) in pixels
 
-function load() {
+function readLocal() {
   try {
-    const v2 = localStorage.getItem(KEY);
-    if (v2) return clean(JSON.parse(v2));
+    const v = localStorage.getItem(KEY);
+    if (v) return clean(JSON.parse(v));
     const v1 = localStorage.getItem(OLD_KEY);
     if (v1) return fromV1(JSON.parse(v1));
-  } catch {}
+  } catch (err) { console.warn(err); }
   return blank();
 }
 // The first version had squads with a list of members and one set of building plans.
@@ -325,15 +375,16 @@ function fromV1(o) {
   p.phases[0].marks = Array.isArray(o.marks) ? o.marks : [];
   return clean(p);
 }
-// Take only what we understand from a saved or opened plan.
+// Take only what we understand from a saved or opened plan, and bring older plans up to date.
 function clean(p) {
   const out = blank();
   if (!p || typeof p !== "object") return out;
+  const ver = +p.v || 2;
   out.side = p.side === "red" ? "red" : "blue";
   out.ourTop = p.ourTop !== false;
   out.diamond = p.diamond !== false;
   out.phase = [0, 1, 2].includes(p.phase) ? p.phase : 0;
-  if (Array.isArray(p.squads)) out.squads = p.squads.slice(0, 20).filter(Boolean).map((s, i) => ({
+  if (Array.isArray(p.squads)) out.squads = p.squads.filter(Boolean).slice(0, 20).map((s, i) => ({
     id: String(s.id || "s" + i).slice(0, 20),
     name: String(s.name || "").slice(0, 30),
     color: /^#[0-9a-f]{6}$/i.test(s.color) ? s.color : SQUAD_COLORS[i % SQUAD_COLORS.length],
@@ -349,25 +400,35 @@ function clean(p) {
   const pIds = new Set(out.players.map(x => x.id));
   for (const [id, v] of Object.entries(p.names || {})) if (byId.has(id) && v) out.names[id] = String(v).slice(0, 40);
   for (const [id, v] of Object.entries(p.kinds || {})) if (byId.has(id) && KINDS[v]) out.kinds[id] = v;
+  const feet = BUILDINGS.map(b => [b, foot(b, out.kinds)]);
   (Array.isArray(p.phases) ? p.phases : []).slice(0, 3).forEach((ph, i) => {
     if (!ph) return;
     const o = out.phases[i];
-    // Before v3 a player stood on a whole square: move them onto tiles near its middle.
-    const taken = [];
-    for (const [pid, at] of Object.entries(ph.pos || {})) {
-      if (!pIds.has(pid) || !Array.isArray(at)) continue;
-      let x = at[0] | 0, y = at[1] | 0;
-      if (p.v !== 3) { if (!inGrid(x, y)) continue; x = x * TILES + 1; y = y * TILES + 1; }
-      else if (x < 0 || y < 0 || x > T - CITY || y > T - CITY) continue;
-      const spot = freeSpot(x, y, taken);
-      if (spot) { o.pos[pid] = spot; taken.push(spot); }
-    }
     for (const [id, v] of Object.entries(ph.b || {})) {
       if (!byId.has(id) || !v) continue;
       const e = {};
       if (STATUS[v.status]) e.status = v.status;
       if (v.note) e.note = String(v.note).slice(0, 300);
+      if (Array.isArray(v.who)) { const who = [...new Set(v.who.map(String))].filter(x => pIds.has(x)).slice(0, 40); if (who.length) e.who = who; }
       if (Object.keys(e).length) o.b[id] = e;
+    }
+    // v2 stood players on whole squares; v2 and v3 let them stand on buildings, which now means "sent there"
+    const taken = [];
+    const blocked = s => taken.some(t => cityOverlap(t, s)) || feet.some(([, f]) => hitsRect(s, f));
+    for (const [pid, at] of Object.entries(ph.pos || {})) {
+      if (!pIds.has(pid) || !Array.isArray(at)) continue;
+      let x = at[0] | 0, y = at[1] | 0;
+      if (ver < 3) { if (!inGrid(x, y)) continue; x = x * TILES + 1; y = y * TILES + 1; }
+      if (!onArena([x, y])) continue;
+      if (ver < 4) {
+        const ctr = [x + CITY / 2, y + CITY / 2], hit = feet.find(([, f]) => ctr[0] >= f.x1 && ctr[0] < f.x2 && ctr[1] >= f.y1 && ctr[1] < f.y2);
+        if (hit && KINDS[out.kinds[hit[0].id] || hit[0].kind].pts) {
+          const e = o.b[hit[0].id] || (o.b[hit[0].id] = {});
+          e.who = [...new Set([...(e.who || []), pid])];
+        }
+      }
+      const spot = blocked([x, y]) ? freeSpot(x, y, blocked) : [x, y];
+      if (spot) { o.pos[pid] = spot; taken.push(spot); }
     }
     if (Array.isArray(ph.marks)) o.marks = ph.marks.filter(m => MARKS[m?.t] && inGrid(m.c, m.r)).slice(0, 200).map(m => ({ t: m.t, c: m.c | 0, r: m.r | 0 }));
     if (Array.isArray(ph.arrows)) o.arrows = ph.arrows.filter(a => a && inGrid(a.c1, a.r1) && inGrid(a.c2, a.r2)).slice(0, 100)
@@ -375,19 +436,55 @@ function clean(p) {
   });
   return out;
 }
-let saveTimer;
-function changed() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try { localStorage.setItem(KEY, JSON.stringify(plan)); $("saved").textContent = "Saved ✓"; }
-    catch { $("saved").textContent = "Couldn't save"; }
-  }, 300);
-  renderPoints();
-  requestDraw();
+
+let plan = readLocal();
+let tool = "select", selected = null, selPlayer = null, placing = null, hover = null, hoverT = null, drag = null, ghost = null;
+let multi = new Set();  // ids of the players selected together
+
+// ---- undo: every change made within a moment of the last one is one step ----
+const undoStack = [];
+let base = JSON.stringify(plan), stepOpen = false, stepTimer;
+function recordStep() {
+  if (!stepOpen) { undoStack.push(base); if (undoStack.length > 80) undoStack.shift(); stepOpen = true; }
+  clearTimeout(stepTimer);
+  stepTimer = setTimeout(() => { stepOpen = false; base = JSON.stringify(plan); }, 700);
 }
+function undo() {
+  if (stepOpen) { clearTimeout(stepTimer); stepOpen = false; }
+  const prev = undoStack.pop();
+  if (!prev) return toast("Nothing to undo");
+  // keep the same players selected, if they're still there
+  const keep = [...multi], one = selPlayer?.id;
+  plan = clean(JSON.parse(prev)); base = prev;
+  refreshAll();
+  const ids = keep.filter(id => playerById(id) && posOf(playerById(id)));
+  if (ids.length > 1) { multi = new Set(ids); afterMultiChange(); }
+  else if (one && playerById(one)) selectPlayer(playerById(one), false);
+  save(); toast("Undone");
+}
+
+// ---- saving: this browser always, and the account when signed in ----
+let saveTimer, dirty = false, cloud = null;
+function setSaved(text, err) { $("saved").textContent = text; $("saved").className = "saved" + (err ? " err" : ""); }
+function save() { dirty = true; clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 600); }
+async function saveNow() {
+  clearTimeout(saveTimer);
+  if (!dirty) return;
+  dirty = false;
+  const data = JSON.stringify(plan);
+  try { localStorage.setItem(KEY, data); } catch { setSaved("Not saved: this browser's storage is full", true); return; }
+  if (!cloud) { setSaved("Saved on this device ✓"); return; }
+  setSaved("Saving…");
+  try { await cloud(data); if (!dirty) setSaved("Saved to your account ✓"); }
+  catch (err) { console.error(err); setSaved("Saved on this device only: " + (err.code || err.message), true); }
+}
+// a change to the plan: one undo step, saved, redrawn
+function changed() { recordStep(); save(); renderPoints(); requestDraw(); }
+
 const ph = () => plan.phases[plan.phase];
 const kindKey = b => plan.kinds[b.id] || b.kind;
 const kindOf = b => KINDS[kindKey(b)];
+const footOf = b => foot(b, plan.kinds);
 function defaultName(b) {
   const k = kindKey(b), same = BUILDINGS.filter(x => kindKey(x) === k);
   return same.length > 1 ? `${KINDS[k].label} ${same.indexOf(b) + 1}` : KINDS[k].label;
@@ -395,27 +492,45 @@ function defaultName(b) {
 const nameOf = b => plan.names[b.id] || defaultName(b);
 const entry = (b, phase = ph()) => phase.b[b.id] || {};
 const isOpen = (b, i = plan.phase) => kindOf(b).opens <= i;
-function setEntry(b, key, value) {
-  const e = { ...entry(b) };
-  if (value) e[key] = value; else delete e[key];
-  if (Object.keys(e).length) ph().b[b.id] = e; else delete ph().b[b.id];
+function setEntry(b, key, value, phase = ph()) {
+  const e = { ...entry(b, phase) };
+  if (value && (!Array.isArray(value) || value.length)) e[key] = value; else delete e[key];
+  if (Object.keys(e).length) phase.b[b.id] = e; else delete phase.b[b.id];
   changed();
 }
 const playerById = id => plan.players.find(x => x.id === id);
 const squadById = id => plan.squads.find(s => s.id === id);
 const colorOf = p => squadById(p.squad)?.color || "#d8d2c0";
 const posOf = (p, phase = ph()) => phase.pos[p.id];
+const sentTo = (p, phase = ph()) => BUILDINGS.filter(b => (entry(b, phase).who || []).includes(p.id));
+const whoAt = (b, phase = ph()) => (entry(b, phase).who || []).map(playerById).filter(Boolean);
 const playerAtTile = (tx, ty, phase = ph()) => plan.players.find(p => { const at = phase.pos[p.id]; return at && tx >= at[0] && tx < at[0] + CITY && ty >= at[1] && ty < at[1] + CITY; });
-const playersIn = (b, phase = ph()) => plan.players.filter(p => { const at = phase.pos[p.id]; return at && buildingAt(cityCell(at)) === b; });
-const blocker = (at, id, phase = ph()) => plan.players.find(p => p.id !== id && phase.pos[p.id] && cityOverlap(phase.pos[p.id], at));
-const whereName = at => { const cell = cityCell(at), b = buildingAt(cell); return b ? nameOf(b) : cellName(cell.c, cell.r); };
+const buildingAtTile = (tx, ty) => BUILDINGS.find(b => { const f = footOf(b); return tx >= f.x1 && tx < f.x2 && ty >= f.y1 && ty < f.y2; });
 const xy = at => `X ${at[0]} Y ${at[1]}`;
+function whereText(p, phase = ph()) {
+  const at = posOf(p, phase), to = sentTo(p, phase).map(nameOf);
+  const cell = at && cityCell(at);
+  return (at ? cellName(cell.c, cell.r) : "not placed") + (to.length ? " → " + to.join(", ") : "");
+}
+// why a town centre can't stand at `at` (empty if it can). `ignore`: ids of players being moved.
+function whyBlocked(at, ignore = new Set()) {
+  if (!onArena(at)) return "that's off the arena";
+  const b = BUILDINGS.find(b => hitsRect(at, footOf(b)));
+  if (b) return `that's the ${nameOf(b)}: send players to it from its panel instead`;
+  const o = plan.players.find(p => !ignore.has(p.id) && ph().pos[p.id] && cityOverlap(ph().pos[p.id], at));
+  return o ? `${o.name}'s town centre is there` : "";
+}
+function groupBlocked(ids, dx, dy) {
+  const set = new Set(ids);
+  for (const id of ids) { const at = ph().pos[id]; if (!at) continue; const why = whyBlocked([at[0] + dx, at[1] + dy], set); if (why) return why; }
+  return "";
+}
+const selection = () => multi.size ? [...multi] : selPlayer && posOf(selPlayer) ? [selPlayer.id] : [];
 
 // ======================= view =======================
 const cv = $("map"), ctx = cv.getContext("2d");
 let W = 0, H = 0, dpr = 1;
-const view = { u: 40, cx: 0, cy: 0 };  // u = the map's width across one cell's diagonal (diamond) or side (grid), in pixels
-// Turned so our side starts where blue does: red players see the map the other way round.
+// Turned so our start is where blue's is: red players see the map the other way round.
 const turned = () => plan.side === "red" && plan.ourTop;
 function toScreen(c, r) {
   if (turned()) { c = N - c; r = N - r; }
@@ -431,17 +546,12 @@ function toGrid(x, y) {
   if (turned()) { c = N - c; r = N - r; }
   return [c, r];
 }
-// the tile under a screen point (fractional), and where a town centre dropped there would sit
-function tileAt(x, y) { const [c, r] = toGrid(x, y); return { x: c * TILES, y: r * TILES }; }
-const cityAt = t => [clampT(Math.round(t.x - CITY / 2)), clampT(Math.round(t.y - CITY / 2))];
+const tileAt = (x, y) => { const [c, r] = toGrid(x, y); return { x: c * TILES, y: r * TILES }; };
 const onMap = t => t && t.x >= 0 && t.y >= 0 && t.x < T && t.y < T;
-let hoverT = null;  // the tile under the mouse
-function cellAt(x, y) {
-  const [c, r] = toGrid(x, y);
-  return inGrid(c, r) ? { c: Math.floor(c), r: Math.floor(r) } : null;
-}
-const buildingAt = cell => cell && BUILDINGS.find(b => cell.c >= b.c && cell.c < b.c + b.s && cell.r >= b.r && cell.r < b.r + b.s);
-const cellPx = () => plan.diamond ? view.u * Math.SQRT1_2 : view.u;  // a cell's side on screen
+const cityAt = t => [Math.round(t.x - CITY / 2), Math.round(t.y - CITY / 2)];
+function cellAt(x, y) { const [c, r] = toGrid(x, y); return inGrid(c, r) ? { c: Math.floor(c), r: Math.floor(r) } : null; }
+const cellPx = () => plan.diamond ? view.u * Math.SQRT1_2 : view.u;  // a square's side on screen
+const tScreen = (tx, ty) => toScreen(tx / TILES, ty / TILES);
 
 function resize() {
   dpr = window.devicePixelRatio || 1;
@@ -449,10 +559,11 @@ function resize() {
   cv.width = W * dpr; cv.height = H * dpr;
   requestDraw();
 }
-function fit() {
-  view.cx = 0; view.cy = 24;
-  view.u = Math.max(14, Math.min(W, H - 64) / 17.2);
-  requestDraw();
+function fit() { view.cx = 0; view.cy = 24; view.u = Math.max(14, Math.min(W, H - 64) / 17.2); requestDraw(); }
+function centerOn(c, r, u) {
+  if (u) view.u = Math.max(view.u, u);
+  const [x, y] = toScreen(c, r);
+  view.cx += W / 2 - x; view.cy += H / 2 - y; requestDraw();
 }
 let drawQueued = false;
 function requestDraw() { if (!drawQueued) { drawQueued = true; requestAnimationFrame(() => { drawQueued = false; draw(); }); } }
@@ -462,6 +573,7 @@ function quad(c, r, w, h) {
   ctx.moveTo(...toScreen(c, r)); ctx.lineTo(...toScreen(c + w, r));
   ctx.lineTo(...toScreen(c + w, r + h)); ctx.lineTo(...toScreen(c, r + h)); ctx.closePath();
 }
+const tquad = (x, y, w, h) => quad(x / TILES, y / TILES, w / TILES, h / TILES);
 function label(t, x, y, size, color = "#fff") {
   if (!t) return;
   ctx.font = `600 ${size}px system-ui, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
@@ -522,13 +634,12 @@ function draw() {
     ctx.strokeStyle = "rgba(60,35,10,.17)"; ctx.lineWidth = 1; ctx.beginPath();
     for (let i = 0; i <= T; i++) {
       if (i % TILES === 0) continue;
-      ctx.moveTo(...toScreen(i / TILES, 0)); ctx.lineTo(...toScreen(i / TILES, N));
-      ctx.moveTo(...toScreen(0, i / TILES)); ctx.lineTo(...toScreen(N, i / TILES));
+      ctx.moveTo(...tScreen(i, 0)); ctx.lineTo(...tScreen(i, T));
+      ctx.moveTo(...tScreen(0, i)); ctx.lineTo(...tScreen(T, i));
     }
     ctx.stroke();
   }
-  ctx.strokeStyle = "rgba(60,35,10,.38)"; ctx.lineWidth = 1.2;
-  ctx.beginPath();
+  ctx.strokeStyle = "rgba(60,35,10,.38)"; ctx.lineWidth = 1.2; ctx.beginPath();
   for (let i = 0; i <= N; i++) {
     ctx.moveTo(...toScreen(i, 0)); ctx.lineTo(...toScreen(i, N));
     ctx.moveTo(...toScreen(0, i)); ctx.lineTo(...toScreen(N, i));
@@ -544,152 +655,202 @@ function draw() {
     }
   }
 
-  if (hover && !placing && !drag?.player) { quad(hover.c, hover.r, 1, 1); ctx.fillStyle = "rgba(255,255,255,.14)"; ctx.fill(); }
-
   // buildings: flat squares, like the structures on the alliance map
   const lowest = (c, r, s) => Math.max(...[[c, r], [c + s, r], [c, r + s], [c + s, r + s]].map(([a, b]) => toScreen(a, b)[1]));
   for (const b of BUILDINGS) {
-    const k = kindOf(b), e = entry(b), st = STATUS[e.status], open = isOpen(b);
-    const pad = b.s > 1 ? 0.08 : k.pts ? 0.12 : 0.3;
-    quad(b.c + pad, b.r + pad, b.s - 2 * pad, b.s - 2 * pad);
+    const k = kindOf(b), e = entry(b), st = STATUS[e.status], open = isOpen(b), f = footOf(b);
+    const c = f.x1 / TILES, r = f.y1 / TILES, s = (f.x2 - f.x1) / TILES, pad = 0.04;
+    quad(c + pad, r + pad, s - 2 * pad, s - 2 * pad);
     ctx.globalAlpha = open ? 1 : 0.4; ctx.fillStyle = k.color; ctx.fill(); ctx.globalAlpha = 1;
     ctx.lineWidth = 1; ctx.strokeStyle = "rgba(0,0,0,.55)"; ctx.stroke();
-    if (st) {
-      quad(b.c + 0.03, b.r + 0.03, b.s - 0.06, b.s - 0.06);
-      ctx.lineWidth = Math.max(2.5, px * 0.08); ctx.strokeStyle = st.color; ctx.stroke();
+    if (st) { quad(c + pad, r + pad, s - 2 * pad, s - 2 * pad); ctx.lineWidth = Math.max(2.5, px * 0.08); ctx.strokeStyle = st.color; ctx.stroke(); }
+    if (b === selected) { quad(c - 0.08, r - 0.08, s + 0.16, s + 0.16); ctx.lineWidth = 3; ctx.strokeStyle = "#fbe39a"; ctx.stroke(); }
+    const [x, y] = centre(c, r, s);
+    if (k.short) fitText(k.short, x, y, s * u * 0.6, "#fff", 13 * (s > 1 ? 1.4 : 1.1));
+    if (px > 18) {
+      if (!open) emoji("🔒", ...toScreen(c + s - 0.2, r + 0.2), Math.min(14, px * 0.26));
+      if (st) emoji(st.icon, ...toScreen(c + 0.2, r + 0.2), Math.min(14, px * 0.26));
+      if (e.note) emoji("📝", ...toScreen(c + 0.2, r + s - 0.2), Math.min(13, px * 0.24));
+      const n = (e.who || []).length;
+      if (n) label(`👥${n}`, ...toScreen(c + s - 0.22, r + s - 0.22), Math.min(12, px * 0.24));
     }
-    if (b === selected) {
-      quad(b.c - 0.1, b.r - 0.1, b.s + 0.2, b.s + 0.2);
-      ctx.lineWidth = 3; ctx.strokeStyle = "#fbe39a"; ctx.stroke();
-    }
-    const [x, y] = centre(b.c, b.r, b.s);
-    if (k.short) fitText(k.short, x, y, (b.s - 2 * pad) * u * 0.7, "#fff", 13 * (b.s > 1 ? 1.3 : 1));
-    if (!open && px > 18) emoji("🔒", ...toScreen(b.c + b.s - 0.18, b.r + 0.18), Math.min(14, px * 0.26));
-    if (st && px > 18) emoji(st.icon, ...toScreen(b.c + 0.18, b.r + 0.18), Math.min(14, px * 0.26));
-    if (e.note && px > 18) emoji("📝", ...toScreen(b.c + 0.18, b.r + b.s - 0.18), Math.min(13, px * 0.24));
-    if (k.pts && px > 16) label(nameOf(b), x, lowest(b.c + pad, b.r + pad, b.s - 2 * pad) + 8, b.s > 1 ? 12 : 11);
+    if (k.pts && px > 16 && view.names) label(nameOf(b), x, lowest(c + pad, r + pad, s - 2 * pad) + 8, s > 1 ? 12 : 11);
   }
   for (const [side, sp] of Object.entries(SPAWNS)) label(side === plan.side ? "Our start" : "Enemy start", ...centre(sp.c, sp.r, SPAWN), 13);
+
+  // marches: a dashed line from each player's town centre to every building they're sent to
+  if (view.march) {
+    ctx.setLineDash([6, 5]); ctx.lineWidth = 2;
+    for (const b of BUILDINGS) for (const p of whoAt(b)) {
+      const at = posOf(p); if (!at) continue;
+      const f = footOf(b);
+      ctx.strokeStyle = colorOf(p) + "cc";
+      ctx.beginPath(); ctx.moveTo(...tScreen(at[0] + CITY / 2, at[1] + CITY / 2)); ctx.lineTo(...tScreen((f.x1 + f.x2) / 2, (f.y1 + f.y2) / 2)); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+  }
 
   // arrows
   const aw = Math.max(3, px * 0.08);
   for (const a of P.arrows) arrowLine(...centre(a.c1, a.r1), ...centre(a.c2, a.r2), a.color, aw);
-  if (drag?.arrow && drag.to) { ctx.globalAlpha = 0.7; arrowLine(...centre(drag.arrow.c, drag.arrow.r), ...centre(drag.to.c, drag.to.r), arrowColor(), aw); ctx.globalAlpha = 1; }
+  if (drag?.mode === "arrow" && drag.to) { ctx.globalAlpha = 0.7; arrowLine(...centre(drag.from.c, drag.from.r), ...centre(drag.to.c, drag.to.r), arrowColor(), aw); ctx.globalAlpha = 1; }
 
   // markers
-  for (const m of P.marks) emoji(MARKS[m.t], ...centre(m.c, m.r), px * (buildingAt(m) ? 0.3 : 0.5));
+  for (const m of P.marks) emoji(MARKS[m.t], ...centre(m.c, m.r), px * 0.5);
 
-  // players: 2 x 2 town centres in their squad's colour, like cities on the alliance map
-  const s = 1 / TILES, side = CITY * s;
+  // town centres: 2 x 2 tiles in the squad's colour, like cities on the alliance map
   for (const p of plan.players) {
     const at = P.pos[p.id];
     if (!at) continue;
-    const moving = drag?.player === p && drag.cand;
-    quad(at[0] * s + 0.02, at[1] * s + 0.02, side - 0.04, side - 0.04);
-    ctx.globalAlpha = moving ? 0.35 : 1; ctx.fillStyle = colorOf(p); ctx.fill(); ctx.globalAlpha = 1;
-    const sel = p === selPlayer;
+    tquad(at[0] + 0.08, at[1] + 0.08, CITY - 0.16, CITY - 0.16);
+    ctx.fillStyle = colorOf(p); ctx.fill();
+    const sel = p === selPlayer || multi.has(p.id);
     ctx.lineWidth = sel ? 3 : 1; ctx.strokeStyle = sel ? "#fbe39a" : "rgba(0,0,0,.6)"; ctx.stroke();
-    if (!moving) fitText(p.name, ...toScreen((at[0] + CITY / 2) * s, (at[1] + CITY / 2) * s), (side - 0.04) * u, "#fff", 12);
+    if (view.names) fitText(p.name, ...tScreen(at[0] + CITY / 2, at[1] + CITY / 2), (CITY - 0.2) / TILES * u, "#fff", 12);
   }
 
-  // where a town centre being placed or dragged would go: green if free, red if it would overlap
-  const ghost = drag?.player && drag.cand ? { at: drag.cand, id: drag.player.id } : placing && onMap(hoverT) ? { at: cityAt(hoverT), id: placing.id } : null;
+  // where a town centre (or a group) would go: green if it can, red if it can't
   if (ghost) {
-    quad(ghost.at[0] * s, ghost.at[1] * s, side, side);
-    ctx.fillStyle = blocker(ghost.at, ghost.id) ? "rgba(255,80,70,.6)" : "rgba(87,208,143,.6)"; ctx.fill();
+    ctx.fillStyle = ghost.why ? "rgba(255,80,70,.55)" : "rgba(87,208,143,.55)";
+    for (const at of ghost.at) { tquad(at[0], at[1], CITY, CITY); ctx.fill(); }
+  }
+
+  // the Shift+drag box, in screen space
+  if (drag?.mode === "box" && drag.moved) {
+    ctx.fillStyle = "rgba(251,227,154,.12)"; ctx.strokeStyle = "#fbe39a"; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
+    const x = Math.min(drag.sx, drag.lx), y = Math.min(drag.sy, drag.ly), w = Math.abs(drag.lx - drag.sx), h = Math.abs(drag.ly - drag.sy);
+    ctx.fillRect(x, y, w, h); ctx.strokeRect(x, y, w, h); ctx.setLineDash([]);
   }
 }
 
-// ======================= input =======================
-const pointers = new Map();
+// ======================= pointer input =======================
+const pts = new Map();
+let pinch = null;
+const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+
 cv.addEventListener("pointerdown", e => {
-  cv.setPointerCapture(e.pointerId);
-  pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
-  hideTip();
-  if (pointers.size === 2) { const [a, b] = [...pointers.values()]; drag = { pinch: Math.hypot(a.x - b.x, a.y - b.y), u: view.u }; return; }
-  const cell = cellAt(e.offsetX, e.offsetY);
-  drag = { x: e.offsetX, y: e.offsetY, cx: view.cx, cy: view.cy, moved: false };
-  if (tool === "arrow" && cell) drag.arrow = cell;
-  else if (tool === "select" && !placing && cell) {
-    const t = tileAt(e.offsetX, e.offsetY), p = playerAtTile(Math.floor(t.x), Math.floor(t.y));
-    if (p) { drag.player = p; drag.grab = [t.x - ph().pos[p.id][0], t.y - ph().pos[p.id][1]]; }
-  }
+  try { cv.setPointerCapture(e.pointerId); } catch {}
+  const [sx, sy] = pos(e);
+  pts.set(e.pointerId, { x: sx, y: sy });
+  if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), u: view.u }; drag = null; return; }
+  const t = tileAt(sx, sy), o = onMap(t) ? playerAtTile(Math.floor(t.x), Math.floor(t.y)) : null, cell = cellAt(sx, sy);
+  const editing = tool === "select" && e.button === 0 && !placing;
+  const mode = tool === "arrow" && cell ? "arrow"
+    : editing && e.shiftKey ? "box"
+    : editing && o && multi.has(o.id) && multi.size > 1 ? "group"
+    : editing && o ? "move" : "pan";
+  drag = { mode, sx, sy, lx: sx, ly: sy, moved: false, obj: o, t0: t, from: cell, cx: view.cx, cy: view.cy, dx: 0, dy: 0, button: e.button };
+  if (o) drag.grab = [t.x - posOf(o)[0], t.y - posOf(o)[1]];
 });
 cv.addEventListener("pointermove", e => {
-  if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
-  if (drag?.pinch && pointers.size === 2) {
-    const [a, b] = [...pointers.values()];
-    view.u = Math.min(220, Math.max(14, drag.u * Math.hypot(a.x - b.x, a.y - b.y) / drag.pinch));
-    requestDraw(); return;
+  const [sx, sy] = pos(e);
+  if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: sx, y: sy });
+  if (pinch && pts.size === 2) {
+    const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+    zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, (pinch.u * d / pinch.d) / view.u); return;
   }
-  const cell = cellAt(e.offsetX, e.offsetY);
-  if (drag && !drag.pinch) {
-    const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y;
-    if (Math.abs(dx) + Math.abs(dy) > 5) drag.moved = true;
+  const t = tileAt(sx, sy), cell = cellAt(sx, sy);
+  hoverT = onMap(t) ? t : null; hover = cell;
+  if (drag) {
+    if (!drag.moved && Math.hypot(sx - drag.sx, sy - drag.sy) > 5) drag.moved = true;
     if (drag.moved) {
-      if (drag.arrow) { drag.to = cell; requestDraw(); }
-      else if (drag.player) { const t = tileAt(e.offsetX, e.offsetY); drag.cand = [clampT(Math.round(t.x - drag.grab[0])), clampT(Math.round(t.y - drag.grab[1]))]; requestDraw(); }
-      else { view.cx = drag.cx + dx; view.cy = drag.cy + dy; cv.style.cursor = "grabbing"; requestDraw(); }
+      if (drag.mode === "pan") { view.cx = drag.cx + sx - drag.sx; view.cy = drag.cy + sy - drag.sy; cv.style.cursor = "grabbing"; }
+      else if (drag.mode === "arrow") drag.to = cell;
+      else if (drag.mode === "move") {
+        const at = [Math.round(t.x - drag.grab[0]), Math.round(t.y - drag.grab[1])];
+        ghost = { at: [at], why: whyBlocked(at, new Set([drag.obj.id])) };
+      } else if (drag.mode === "group") {
+        const dx = Math.round(t.x - drag.t0.x), dy = Math.round(t.y - drag.t0.y);
+        drag.dx = dx; drag.dy = dy;
+        ghost = { at: [...multi].map(id => posOf(playerById(id))).filter(Boolean).map(a => [a[0] + dx, a[1] + dy]), why: groupBlocked([...multi], dx, dy) };
+      }
     }
+    drag.lx = sx; drag.ly = sy; hideTip(); showStatus(); requestDraw(); return;
   }
-    const t = tileAt(e.offsetX, e.offsetY), tNow = onMap(t) ? t : null;
-  const tileMoved = Math.floor(tNow?.x) !== Math.floor(hoverT?.x) || Math.floor(tNow?.y) !== Math.floor(hoverT?.y);
-  hoverT = tNow;
-  if (tileMoved || cell?.c !== hover?.c || cell?.r !== hover?.r) { hover = cell; showStatus(); requestDraw(); }
-  if (!drag) showTip(e, cell, hoverT);
+  if (placing && hoverT) { const at = cityAt(hoverT); ghost = { at: [at], why: whyBlocked(at, new Set([placing.id])) }; }
+  else ghost = null;
+  showStatus(); showTip(sx, sy); requestDraw();
 });
 function endPointer(e) {
-  pointers.delete(e.pointerId);
-  if (drag && !drag.pinch) {
-    if (drag.arrow && drag.moved) {
-      const to = cellAt(e.offsetX, e.offsetY);
-      if (to && (to.c !== drag.arrow.c || to.r !== drag.arrow.r)) {
-        ph().arrows.push({ c1: drag.arrow.c, r1: drag.arrow.r, c2: to.c, r2: to.r, color: arrowColor() });
-        changed();
-      }
-    } else if (drag.player && drag.moved) {
-      const p = drag.player, to = drag.cand, b = to && blocker(to, p.id);
-      if (to && !b) { ph().pos[p.id] = to; changed(); } else if (b) toast(`That spot is taken by ${b.name}.`);
-      selectPlayer(p, false);
-    }
-    else if (!drag.moved) click(e.offsetX, e.offsetY);
+  pts.delete(e.pointerId);
+  if (pinch) { if (pts.size < 2) pinch = null; drag = null; return; }
+  if (!drag) return;
+  const d = drag; drag = null; cv.style.cursor = "";
+  if (d.mode === "arrow") {
+    if (d.moved && d.to && (d.to.c !== d.from.c || d.to.r !== d.from.r)) { ph().arrows.push({ c1: d.from.c, r1: d.from.r, c2: d.to.c, r2: d.to.r, color: arrowColor() }); changed(); }
+    requestDraw(); return;
   }
-  if (pointers.size === 0) { drag = null; requestDraw(); }
-  cv.style.cursor = "";
+  if (d.mode === "box") {
+    if (!d.moved) {
+      if (d.obj) {
+        if (selPlayer && posOf(selPlayer)) multi.add(selPlayer.id);
+        multi.has(d.obj.id) ? multi.delete(d.obj.id) : multi.add(d.obj.id);
+      }
+    } else {
+      const x1 = Math.min(d.sx, d.lx), x2 = Math.max(d.sx, d.lx), y1 = Math.min(d.sy, d.ly), y2 = Math.max(d.sy, d.ly);
+      if (selPlayer && posOf(selPlayer)) multi.add(selPlayer.id);
+      for (const p of plan.players) {
+        const at = posOf(p); if (!at) continue;
+        const [x, y] = tScreen(at[0] + CITY / 2, at[1] + CITY / 2);
+        if (x >= x1 && x <= x2 && y >= y1 && y <= y2) multi.add(p.id);
+      }
+    }
+    afterMultiChange(); return;
+  }
+  if (d.mode === "group" && d.moved) {
+    const gh = ghost; ghost = null;
+    if (gh && !gh.why && (d.dx || d.dy)) { for (const id of multi) { const at = ph().pos[id]; if (at) ph().pos[id] = [at[0] + d.dx, at[1] + d.dy]; } changed(); renderRoster(); }
+    else { if (gh?.why) toast(`Can't move there: ${gh.why}`); requestDraw(); }
+    return;
+  }
+  if (d.mode === "group" && !d.moved) { selectPlayer(d.obj); return; }
+  if (d.mode === "move" && d.moved) {
+    const gh = ghost; ghost = null;
+    if (gh && !gh.why) { ph().pos[d.obj.id] = gh.at[0]; changed(); }
+    else toast(gh ? `Can't move there: ${gh.why}` : "Not moved");
+    selectPlayer(d.obj, false); return;
+  }
+  if (!d.moved && d.button === 0) click(d.sx, d.sy);
+  requestDraw();
 }
 cv.addEventListener("pointerup", endPointer);
-cv.addEventListener("pointercancel", e => { pointers.delete(e.pointerId); drag = null; requestDraw(); });
-cv.addEventListener("pointerleave", () => { hover = null; hoverT = null; hideTip(); showStatus(); requestDraw(); });
-cv.addEventListener("wheel", e => { e.preventDefault(); zoomAt(e.offsetX, e.offsetY, e.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false });
+cv.addEventListener("pointercancel", e => { pts.delete(e.pointerId); pinch = null; drag = null; ghost = null; requestDraw(); });
+cv.addEventListener("pointerleave", () => { if (!drag) { ghost = null; hover = null; hoverT = null; hideTip(); showStatus(); requestDraw(); } });
+cv.addEventListener("contextmenu", e => e.preventDefault());
+cv.addEventListener("wheel", e => { e.preventDefault(); const [x, y] = pos(e); zoomAt(x, y, e.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false });
 
 function zoomAt(x, y, f) {
-  const nu = Math.min(220, Math.max(14, view.u * f)), k = nu / view.u;
+  const nu = Math.min(320, Math.max(14, view.u * f)), k = nu / view.u;
   view.cx = (view.cx + W / 2 - x) * k - W / 2 + x;
   view.cy = (view.cy + H / 2 - y) * k - H / 2 + y;
   view.u = nu; requestDraw();
 }
 
-function click(x, y) {
-  const cell = cellAt(x, y);
-  const t = tileAt(x, y);
+function click(sx, sy) {
+  const t = tileAt(sx, sy), cell = cellAt(sx, sy);
+  const o = onMap(t) ? playerAtTile(Math.floor(t.x), Math.floor(t.y)) : null;
+  const b = onMap(t) ? buildingAtTile(Math.floor(t.x), Math.floor(t.y)) : null;
   if (placing) {
     if (!onMap(t)) return;
-    const p = placing, at = cityAt(t), b = blocker(at, p.id);
-    if (b) return toast(`That spot is taken by ${b.name}.`);
+    if (b && kindOf(b).pts) {  // clicking a building with a player picked: send them there
+      const p = placing; setPlacing(null); sendTo(b, [p.id]); select(b); return;
+    }
+    const p = placing, at = cityAt(t), why = whyBlocked(at, new Set([p.id]));
+    if (why) return toast(`Can't place ${p.name} here: ${why}`);
     ph().pos[p.id] = at;
-    setPlacing(null); selectPlayer(p, false); changed();
+    setPlacing(null); selectPlayer(p, false); changed(); renderRoster(); renderSignups();
     return;
   }
-  const b = buildingAt(cell);
   if (tool === "select") {
-    const p = onMap(t) && playerAtTile(Math.floor(t.x), Math.floor(t.y));
-    if (p) { selectPlayer(p); return; }
-    if (b) select(b); else { select(null); selectPlayer(null); }
-    return;
+    if (o) return selectPlayer(o);
+    if (b && multi.size && kindOf(b).pts) return select(b);
+    multi.clear();
+    return b ? select(b) : (select(null), selectPlayer(null));
   }
   if (!cell) return;
   const marks = ph().marks, at = marks.findIndex(m => m.c === cell.c && m.r === cell.r);
   if (tool === "erase") {
+    if (o) { delete ph().pos[o.id]; changed(); renderRoster(); return toast(`${o.name} is off the map`); }
     if (at >= 0) { marks.splice(at, 1); changed(); return; }
     const arrows = ph().arrows, ai = arrows.findIndex(a => (a.c1 === cell.c && a.r1 === cell.r) || (a.c2 === cell.c && a.r2 === cell.r));
     if (ai >= 0) { arrows.splice(ai, 1); changed(); }
@@ -703,27 +864,67 @@ function click(x, y) {
 }
 
 function showStatus() {
-  const b = buildingAt(hover);
-  $("status").textContent = hover && hoverT ? `X ${Math.floor(hoverT.x)} · Y ${Math.floor(hoverT.y)} · square ${cellName(hover.c, hover.r)}${b ? " · " + nameOf(b) : ""}` : "Move the mouse over the map to see coordinates";
+  if (!hoverT || !hover) { $("status").textContent = "Move the mouse over the map to see coordinates"; return; }
+  const b = buildingAtTile(Math.floor(hoverT.x), Math.floor(hoverT.y));
+  let s = `X ${Math.floor(hoverT.x)} · Y ${Math.floor(hoverT.y)} · square ${cellName(hover.c, hover.r)}${b ? " · " + nameOf(b) : ""}`;
+  if (ghost?.why) s += ` · ⛔ ${ghost.why}`;
+  $("status").textContent = s;
 }
 function hideTip() { $("tip").style.display = "none"; }
-function showTip(e, cell, t) {
-  if (!cell || !t) return hideTip();
-  const me = playerAtTile(Math.floor(t.x), Math.floor(t.y)), b = me ? null : buildingAt(cell), here = me ? [me] : b ? playersIn(b) : [];
+function showTip(sx, sy) {
+  if (!hoverT || placing) return hideTip();
+  const tx = Math.floor(hoverT.x), ty = Math.floor(hoverT.y), o = playerAtTile(tx, ty), b = o ? null : buildingAtTile(tx, ty);
   let html = "";
-  if (b) {
-    const k = kindOf(b), st = STATUS[entry(b).status];
+  if (o) {
+    const sq = squadById(o.squad), to = sentTo(o).map(nameOf);
+    html = `<b>${esc(o.name)}</b>${o.power ? ` · ${esc(o.power)}M` : ""}<br><span class="hint">${ROLES[o.role].icon} ${ROLES[o.role].label}${sq ? ` · <span style="color:${esc(sq.color)}">■</span> ${esc(sq.name)}` : ""} · ${xy(posOf(o))}</span>`;
+    if (to.length) html += `<br>→ ${esc(to.join(", "))}`;
+  } else if (b) {
+    const k = kindOf(b), st = STATUS[entry(b).status], who = whoAt(b);
     html = `<b>${esc(k.icon + " " + nameOf(b))}</b>${k.pts ? `<br><span class="hint">${fmt(k.pts)} pts/min${isOpen(b) ? "" : " · 🔒 opens at 15 min"}</span>` : ""}`;
     if (st) html += `<br>${st.icon} ${st.text}`;
+    if (who.length) html += `<br>👥 ${esc(who.map(p => p.name).join(", "))}`;
     if (entry(b).note) html += `<br>📝 ${esc(entry(b).note)}`;
   }
-  if (here.length) html += (html ? "<br>" : "") + here.map(p => `<span style="color:${esc(colorOf(p))}">●</span> ${ROLES[p.role].icon} ${esc(p.name)}`).join("<br>");
   if (!html) return hideTip();
   const box = $("tip");
   box.innerHTML = html; box.style.display = "block";
-  box.style.left = Math.min(e.offsetX + 14, W - box.offsetWidth - 6) + "px";
-  box.style.top = Math.min(e.offsetY + 14, H - box.offsetHeight - 6) + "px";
+  box.style.left = Math.min(sx + 14, W - box.offsetWidth - 6) + "px";
+  box.style.top = Math.min(sy + 14, H - box.offsetHeight - 6) + "px";
 }
+
+// ======================= keyboard =======================
+document.addEventListener("keydown", e => {
+  if (e.target.matches?.("input, select, textarea")) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); }
+  else if (e.key === "Escape") { if (placing) setPlacing(null); else setTool("select"); multi.clear(); select(null); selectPlayer(null); }
+  else if ((e.key === "Delete" || e.key === "Backspace") && selection().length) { e.preventDefault(); takeOff(selection()); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") { e.preventDefault(); selectSquad(); }
+  else if (e.key.startsWith("Arrow") && selection().length) {
+    e.preventDefault();
+    // one tile in the direction the arrow points on screen
+    const v = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
+    const a = tileAt(W / 2, H / 2), b = tileAt(W / 2 + v[0] * 100, H / 2 + v[1] * 100);
+    let wx = b.x - a.x, wy = b.y - a.y; const m = Math.max(Math.abs(wx), Math.abs(wy));
+    const dx = Math.round(wx / m), dy = Math.round(wy / m), ids = selection(), why = groupBlocked(ids, dx, dy);
+    if (why) return toast(`Can't move there: ${why}`);
+    for (const id of ids) { const at = ph().pos[id]; ph().pos[id] = [at[0] + dx, at[1] + dy]; }
+    changed(); renderRoster();
+  }
+});
+function takeOff(ids) {
+  for (const id of ids) delete ph().pos[id];
+  toast(ids.length > 1 ? `${ids.length} players taken off the map` : `${playerById(ids[0])?.name} is off the map`);
+  multi.clear(); changed(); renderRoster(); renderSignups();
+  if (selPlayer) selectPlayer(selPlayer, false); else afterMultiChange();
+}
+function selectSquad() {
+  const sq = selPlayer?.squad ?? (multi.size ? playerById([...multi][0])?.squad : undefined);
+  const ids = plan.players.filter(p => posOf(p) && (sq === undefined || p.squad === sq)).map(p => p.id);
+  if (!ids.length) return toast("Nobody from this squad is on the map");
+  multi = new Set(ids); afterMultiChange();
+}
+$("selAll").onclick = selectSquad;
 
 // ======================= tools + phases =======================
 function setTool(t) {
@@ -735,10 +936,10 @@ function setTool(t) {
 $("tools").addEventListener("click", e => { const t = e.target.closest("[data-tool]"); if (t) setTool(t.dataset.tool); });
 
 function setPlacing(p) {
-  placing = p;
+  placing = p; ghost = null;
   const bn = $("banner");
   bn.style.display = p ? "block" : "none";
-  bn.textContent = p ? `Click the map to place ${p.name} · Esc to stop` : "";
+  bn.textContent = p ? `Click the map to place ${p.name}, or a building to send them there · Esc to stop` : "";
   cv.classList.toggle("placing", tool !== "select" || !!p);
   renderRoster(); requestDraw();
 }
@@ -758,28 +959,35 @@ $("phases").addEventListener("click", e => {
     if (!empty && !confirm(`Replace ${PHASES[plan.phase + 1].name}'s plan with a copy of ${PHASES[plan.phase].name}?`)) return;
     plan.phases[plan.phase + 1] = JSON.parse(JSON.stringify(ph()));
     plan.phase++;
+    changed();
     toast(`Copied into ${PHASES[plan.phase].name}: now change what's different.`);
-  } else plan.phase = +b.dataset.ph;
-  renderPhases(); renderRoster();
+  } else { plan.phase = +b.dataset.ph; save(); }
+  multi.clear();
+  renderPhases(); renderRoster(); renderSignups();
   if (selected) select(selected);
   if (selPlayer) selectPlayer(selPlayer, false);
-  changed();
+  requestDraw();
 });
 function renderPoints() {
   const el = $("pts");
   if (!el) return;
   const ours = BUILDINGS.filter(b => isOpen(b) && ["take", "hold"].includes(entry(b).status));
-  const per = ours.reduce((s, b) => s + kindOf(b).pts, 0);
-  el.innerHTML = ours.length ? `Our targets: <b>${fmt(per)}</b> pts/min` : "Mark buildings 🎯 / 🛡️ to see points";
+  el.innerHTML = ours.length ? `Our targets: <b>${fmt(ours.reduce((s, b) => s + kindOf(b).pts, 0))}</b> pts/min` : "Mark buildings 🎯 / 🛡️ to see points";
 }
 
 // ======================= building panel =======================
 $("selKind").innerHTML = Object.entries(KINDS).map(([k, v]) => `<option value="${k}">${v.icon} ${v.label}</option>`).join("");
+function sendTo(b, ids) {
+  const who = [...new Set([...(entry(b).who || []), ...ids])];
+  setEntry(b, "who", who);
+  toast(ids.length > 1 ? `${ids.length} players sent to ${nameOf(b)}` : `${playerById(ids[0])?.name} sent to ${nameOf(b)}`);
+  renderRoster();
+}
 function select(b) {
   selected = b;
   $("selBox").hidden = !b;
   if (b) {
-    if (selPlayer) { selPlayer = null; $("playerBox").hidden = true; renderRoster(); }
+    if (selPlayer) { selPlayer = null; $("playerBox").hidden = true; }
     const k = kindOf(b), e = entry(b);
     $("selTitle").textContent = `${k.icon} ${nameOf(b)} · ${cellName(b.c, b.r)}`;
     $("selInfo").innerHTML = esc(k.info) + (isOpen(b) ? "" : `<br><span class="warn">🔒 Not open yet in ${PHASES[plan.phase].name}.</span>`);
@@ -788,15 +996,27 @@ function select(b) {
     $("selKind").value = kindKey(b);
     $("selStatus").value = e.status || "";
     $("selNote").value = e.note || "";
-    const here = playersIn(b);
-    $("selPlayers").innerHTML = here.length
-      ? here.map(p => `<button class="btn" data-pid="${esc(p.id)}"><span class="dot" style="background:${esc(colorOf(p))}"></span><span class="nm">${ROLES[p.role].icon} ${esc(p.name)}</span><small>${esc(ROLES[p.role].label)}</small></button>`).join("")
-      : `<p class="hint" style="margin:0">Nobody yet. Click a player in the list, then click this building (4 town centres fit on one).</p>`;
+    const who = whoAt(b);
+    $("selWho").innerHTML = who.length
+      ? who.map(p => `<div class="who"><span class="names"><span class="dot" style="background:${esc(colorOf(p))};display:inline-block"></span></span><span class="nm" data-pid="${esc(p.id)}">${ROLES[p.role].icon} ${esc(p.name)} <small class="hint">${esc(posOf(p) ? cellName(cityCell(posOf(p)).c, cityCell(posOf(p)).r) : "not placed")}</small></span><button class="x" data-rm="${esc(p.id)}" title="Don't send">✕</button></div>`).join("")
+      : `<p class="hint" style="margin:0">Nobody yet.</p>`;
+    const here = new Set(e.who || []);
+    $("selSend").innerHTML = `<option value="">+ Send a player here…</option>` + plan.players.filter(p => !here.has(p.id)).map(p => `<option value="${esc(p.id)}">${ROLES[p.role].icon} ${esc(p.name)}</option>`).join("");
+    const many = [...multi].filter(id => !here.has(id));
+    $("selSendSelRow").hidden = !many.length;
+    $("selSendSel").textContent = `Send the ${many.length} selected player${many.length === 1 ? "" : "s"} here`;
+    $("selSend").disabled = !k.pts; $("selSendSel").disabled = !k.pts;
     if (window.innerWidth <= 800) $("side").classList.add("open");
   }
   requestDraw();
 }
-$("selPlayers").addEventListener("click", e => { const b = e.target.closest("[data-pid]"); if (b) selectPlayer(playerById(b.dataset.pid)); });
+$("selWho").addEventListener("click", e => {
+  const rm = e.target.closest("[data-rm]"), nm = e.target.closest("[data-pid]");
+  if (rm && selected) { setEntry(selected, "who", (entry(selected).who || []).filter(id => id !== rm.dataset.rm)); select(selected); renderRoster(); }
+  else if (nm) findPlayer(playerById(nm.dataset.pid));
+});
+$("selSend").addEventListener("change", e => { if (selected && e.target.value) { sendTo(selected, [e.target.value]); select(selected); } });
+$("selSendSel").addEventListener("click", () => { if (selected) { sendTo(selected, [...multi]); select(selected); } });
 $("selName").addEventListener("input", e => {
   if (!selected) return;
   const v = e.target.value.trim();
@@ -819,11 +1039,11 @@ const roleOptions = Object.entries(ROLES).map(([k, v]) => `<option value="${k}">
 $("addRole").innerHTML = roleOptions; $("addRole").value = "joiner";
 $("pRole").innerHTML = roleOptions;
 
-function addPlayer(name, role) {
-  name = name.trim().slice(0, 30);
+function addPlayer(name, role, quiet) {
+  name = String(name).trim().slice(0, 30);
   if (!name) return null;
-  if (plan.players.length >= MAX_PLAYERS) { toast(`A plan can hold ${MAX_PLAYERS} players.`); return null; }
-  if (plan.players.some(p => p.name.toLowerCase() === name.toLowerCase())) { toast(`${name} is already on the list.`); return null; }
+  if (plan.players.length >= MAX_PLAYERS) { if (!quiet) toast(`A plan can hold ${MAX_PLAYERS} players.`); return null; }
+  if (plan.players.some(p => p.name.toLowerCase() === name.toLowerCase())) { if (!quiet) toast(`${name} is already on the list.`); return null; }
   const p = { id: uid(), name, role, squad: "", power: "" };
   plan.players.push(p);
   return p;
@@ -832,7 +1052,7 @@ $("addBtn").addEventListener("click", () => {
   const p = addPlayer($("addName").value, $("addRole").value);
   if (!p) return;
   $("addName").value = ""; $("addName").focus();
-  renderRoster(); renderSquads(); changed();
+  renderRoster(); renderSquads(); renderSignups(); changed();
 });
 $("addName").addEventListener("keydown", e => { if (e.key === "Enter") $("addBtn").click(); });
 $("pasteBtn").addEventListener("click", () => { $("pasteBox").hidden = false; $("pasteText").focus(); });
@@ -840,82 +1060,121 @@ $("pasteCancel").addEventListener("click", () => { $("pasteBox").hidden = true; 
 $("pasteAdd").addEventListener("click", () => {
   const names = $("pasteText").value.split(/\r?\n|,|;/).map(s => s.trim()).filter(Boolean);
   let n = 0;
-  for (const name of names) if (addPlayer(name, "joiner")) n++;
+  for (const name of names) if (addPlayer(name, "joiner", true)) n++;
   $("pasteBox").hidden = true; $("pasteText").value = "";
   toast(`Added ${n} player${n === 1 ? "" : "s"}.`);
-  renderRoster(); renderSquads(); changed();
+  renderRoster(); renderSquads(); renderSignups(); changed();
 });
-$("findP").addEventListener("input", renderRoster);
+$("hidePlaced").addEventListener("change", renderRoster);
 
+const playerRow = p => {
+  const on = p === selPlayer || p === placing || multi.has(p.id);
+  return `<button class="btn${on ? " on" : ""}" data-pid="${esc(p.id)}"><span class="dot" style="background:${esc(colorOf(p))}"></span><span class="nm">${ROLES[p.role].icon} ${esc(p.name)}${p.power ? ` <small>${esc(p.power)}M</small>` : ""}</span><small>${esc(whereText(p))}</small></button>`;
+};
 function renderRoster() {
   const main = plan.players.filter(p => p.role !== "sub").length, subs = plan.players.length - main;
   $("rosterCount").innerHTML = `<span class="${main > MAX_MAIN ? "warn" : ""}">${main}/${MAX_MAIN}</span> · <span class="${subs > MAX_SUBS ? "warn" : ""}">${subs}/${MAX_SUBS} subs</span>`;
-  if (!plan.players.length) { $("roster").innerHTML = `<p class="hint" style="margin:0">No players yet. Add your 30 fighters and up to 10 substitutes.</p>`; return; }
-  const q = $("findP").value.trim().toLowerCase();
-  const list = plan.players.filter(p => !q || p.name.toLowerCase().includes(q));
+  renderFind();
+  if (!plan.players.length) { $("roster").innerHTML = `<p class="hint" style="margin:0">No players yet. Add your 30 fighters and up to 10 substitutes, or add them from your KvK sign-ups below.</p>`; return; }
+  const list = plan.players.filter(p => !$("hidePlaced").checked || !posOf(p) || p === placing);
   const groups = [...plan.squads.map(s => [s.id, s.name || "Unnamed squad"]), ["", plan.squads.length ? "No squad" : ""]];
   let html = "";
   for (const [sid, title] of groups) {
     const ps = list.filter(p => p.squad === sid);
     if (!ps.length) continue;
     if (title) html += `<h4>${esc(title)} · ${ps.length}</h4>`;
-    html += ps.map(p => {
-      const at = posOf(p), on = p === selPlayer || p === placing;
-      return `<button class="btn${on ? " on" : ""}" data-pid="${esc(p.id)}"><span class="dot" style="background:${esc(colorOf(p))}"></span><span class="nm">${ROLES[p.role].icon} ${esc(p.name)}${p.power ? ` <small>${esc(p.power)}M</small>` : ""}</span><small>${esc(at ? whereName(at) : "not placed")}</small></button>`;
-    }).join("");
+    html += ps.map(playerRow).join("");
   }
-  $("roster").innerHTML = html || `<p class="hint" style="margin:0">No one matches.</p>`;
+  $("roster").innerHTML = html || `<p class="hint" style="margin:0">Everyone is on the map.</p>`;
 }
-$("roster").addEventListener("click", e => {
+function renderFind() {
+  const q = $("findP").value.trim().toLowerCase();
+  $("findList").innerHTML = q ? (plan.players.filter(p => p.name.toLowerCase().includes(q)).slice(0, 20).map(playerRow).join("") || `<p class="hint" style="margin:0">No one matches.</p>`) : "";
+}
+$("findP").addEventListener("input", renderFind);
+// a placed player: select them and bring them into view; one not on the map yet: pick them to place
+function rosterClick(e) {
   const b = e.target.closest("[data-pid]");
   if (!b) return;
   const p = playerById(b.dataset.pid);
   if (tool !== "select") setTool("select");
-  selectPlayer(p, false);
-  setPlacing(p);
+  if (posOf(p) && placing !== p) return findPlayer(p);
+  multi.clear();
+  if (placing === p) return setPlacing(null);
+  selectPlayer(p, false); setPlacing(p);
   if (window.innerWidth <= 800) $("side").classList.remove("open");
-});
+}
+$("roster").addEventListener("click", rosterClick);
+$("findList").addEventListener("click", rosterClick);
+function findPlayer(p) {
+  if (!p) return;
+  multi.clear(); selectPlayer(p, false);
+  const at = posOf(p);
+  if (at) centerOn((at[0] + CITY / 2) / TILES, (at[1] + CITY / 2) / TILES, 110);
+  else toast(`${p.name} isn't on the map in ${PHASES[plan.phase].name}`);
+}
 
 function selectPlayer(p, openSide = true) {
   selPlayer = p;
-  $("playerBox").hidden = !p;
-  if (p) {
-    if (selected) { selected = null; $("selBox").hidden = true; }
+  if (p) { multi.clear(); if (selected) { selected = null; $("selBox").hidden = true; } }
+  showPlayerBox(openSide);
+  renderRoster(); requestDraw();
+}
+function afterMultiChange() {
+  if (multi.size === 1) { const p = playerById([...multi][0]); multi.clear(); return selectPlayer(p, false); }
+  if (multi.size) { selPlayer = null; if (selected) { selected = null; $("selBox").hidden = true; } }
+  showPlayerBox(false); renderRoster(); requestDraw();
+}
+// the panel for one player, or for a group picked with Shift
+function showPlayerBox(openSide) {
+  const group = multi.size > 1, p = selPlayer;
+  $("playerBox").hidden = !p && !group;
+  if (!p && !group) return;
+  $("pOne").hidden = group; $("pPlace").hidden = group; $("pDel").hidden = group;
+  $("pSquad").innerHTML = (group ? `<option value="">Squad for all of them…</option><option value="-">— No squad</option>` : `<option value="">— No squad</option>`)
+    + plan.squads.map(s => `<option value="${esc(s.id)}">${esc(s.name || "Unnamed squad")}</option>`).join("");
+  if (group) {
+    $("pTitle").textContent = `☑️ ${multi.size} players selected`;
+    $("pSquad").value = "";
+    $("pWhere").innerHTML = `Drag any of them or use the arrow keys to move them all. Click a building to send them there. <b>Delete</b> takes them off the map.`;
+  } else {
     $("pTitle").textContent = `${ROLES[p.role].icon} ${p.name}`;
-    $("pName").value = p.name;
-    $("pRole").value = p.role;
-    $("pPower").value = p.power;
-    $("pSquad").innerHTML = `<option value="">— No squad</option>` + plan.squads.map(s => `<option value="${esc(s.id)}">${esc(s.name || "Unnamed squad")}</option>`).join("");
+    $("pName").value = p.name; $("pRole").value = p.role; $("pPower").value = p.power;
     $("pSquad").value = p.squad;
+    $("pPlace").textContent = posOf(p) ? "📍 Move on the map" : "📍 Place on the map";
     $("pWhere").innerHTML = PHASES.map((P, i) => {
       const at = posOf(p, plan.phases[i]);
-      const line = `${P.name}: ${esc(at ? `${whereName(at)} · ${xy(at)}` : "not placed")}`;
+      const line = `${P.name}: ${esc(whereText(p, plan.phases[i]))}${at ? ` · ${xy(at)}` : ""}`;
       return i === plan.phase ? `<b>${line}</b>` : line;
     }).join("<br>");
-    if (openSide && window.innerWidth <= 800) $("side").classList.add("open");
   }
-  renderRoster(); requestDraw();
+  if (openSide && window.innerWidth <= 800) $("side").classList.add("open");
 }
 $("pName").addEventListener("input", e => {
   const v = e.target.value.trim();
   if (!selPlayer || !v) return;
   selPlayer.name = v.slice(0, 30); $("pTitle").textContent = `${ROLES[selPlayer.role].icon} ${selPlayer.name}`;
-  renderRoster(); changed();
+  renderRoster(); renderSignups(); changed();
 });
-$("pRole").addEventListener("change", e => { if (selPlayer) { selPlayer.role = e.target.value; selectPlayer(selPlayer, false); changed(); } });
+$("pRole").addEventListener("change", e => { if (selPlayer) { selPlayer.role = e.target.value; showPlayerBox(false); renderRoster(); changed(); } });
 $("pPower").addEventListener("input", e => { if (selPlayer) { selPlayer.power = e.target.value.replace(/[^\d.]/g, "").slice(0, 8); renderRoster(); changed(); } });
-$("pSquad").addEventListener("change", e => { if (selPlayer) { selPlayer.squad = e.target.value; renderSquads(); renderRoster(); changed(); } });
+$("pSquad").addEventListener("change", e => {
+  const v = e.target.value;
+  if (multi.size > 1) { if (!v) return; for (const id of multi) { const p = playerById(id); if (p) p.squad = v === "-" ? "" : v; } }
+  else if (selPlayer) selPlayer.squad = v;
+  showPlayerBox(false); renderSquads(); renderRoster(); changed();
+});
 $("pPlace").addEventListener("click", () => { if (selPlayer) { setTool("select"); setPlacing(selPlayer); if (window.innerWidth <= 800) $("side").classList.remove("open"); } });
-$("pUnplace").addEventListener("click", () => { if (selPlayer) { delete ph().pos[selPlayer.id]; selectPlayer(selPlayer, false); changed(); } });
+$("pUnplace").addEventListener("click", () => { const ids = selection(); if (ids.length) takeOff(ids); });
 $("pDel").addEventListener("click", () => {
-  if (!selPlayer || !confirm(`Remove ${selPlayer.name} from the plan?`)) return;
+  if (!selPlayer || !confirm(`Remove ${selPlayer.name} from the plan? (Ctrl+Z can undo)`)) return;
   const id = selPlayer.id;
   plan.players = plan.players.filter(p => p.id !== id);
-  for (const P of plan.phases) delete P.pos[id];
+  for (const P of plan.phases) { delete P.pos[id]; for (const e of Object.values(P.b)) if (e.who) e.who = e.who.filter(x => x !== id); }
   if (placing?.id === id) setPlacing(null);
-  selectPlayer(null); renderSquads(); changed();
+  selectPlayer(null); renderSquads(); renderSignups(); changed();
 });
-$("pClose").addEventListener("click", () => { setPlacing(null); selectPlayer(null); });
+$("pClose").addEventListener("click", () => { setPlacing(null); multi.clear(); selectPlayer(null); });
 
 // ======================= squads =======================
 function renderSquads() {
@@ -931,36 +1190,57 @@ $("squads").addEventListener("input", e => {
   const k = e.target.dataset.k, s = squadById(e.target.closest(".sq")?.dataset.id);
   if (!k || !s) return;
   s[k] = e.target.value.slice(0, 30);
-  renderRoster();
-  if (selPlayer) selectPlayer(selPlayer, false);
-  changed();
+  renderRoster(); showPlayerBox(false); changed();
 });
 $("squads").addEventListener("click", e => {
   if (!e.target.classList.contains("x")) return;
   const id = e.target.closest(".sq").dataset.id, s = squadById(id);
-  if (!confirm(`Delete ${s.name || "this squad"}? Its players stay on the plan.`)) return;
+  if (!confirm(`Delete ${s.name || "this squad"}? Its players stay on the plan. (Ctrl+Z can undo)`)) return;
   plan.squads = plan.squads.filter(q => q.id !== id);
   for (const p of plan.players) if (p.squad === id) p.squad = "";
-  renderSquads(); renderRoster(); if (selPlayer) selectPlayer(selPlayer, false); changed();
+  renderSquads(); renderRoster(); showPlayerBox(false); changed();
 });
 $("sqAdd").addEventListener("click", () => {
   if (plan.squads.length >= 20) return toast("That's the most squads a plan can have.");
   const used = new Set(plan.squads.map(s => s.color));
-  plan.squads.push({
-    id: "s" + uid(),
-    name: `Squad ${plan.squads.length + 1}`,
-    color: SQUAD_COLORS.find(c => !used.has(c)) || SQUAD_COLORS[plan.squads.length % SQUAD_COLORS.length],
-  });
-  renderSquads(); renderRoster(); if (selPlayer) selectPlayer(selPlayer, false); changed();
+  plan.squads.push({ id: "s" + uid(), name: `Squad ${plan.squads.length + 1}`, color: SQUAD_COLORS.find(c => !used.has(c)) || SQUAD_COLORS[plan.squads.length % SQUAD_COLORS.length] });
+  renderSquads(); renderRoster(); showPlayerBox(false); changed();
 });
+
+// ======================= sign-ups (filled in once Firebase loads) =======================
+let signups = [];
+const APPROVED = new Set(["approved", "verified", "confirmed"]);
+function renderSignups() {
+  const have = new Set(plan.players.map(p => p.name.toLowerCase()));
+  const list = signups.filter(p => !$("suApproved").checked || APPROVED.has(p.status));
+  $("suCount").textContent = list.length ? `${list.filter(p => have.has(p.name.toLowerCase())).length}/${list.length} added` : "";
+  $("suList").innerHTML = list.length ? list.map(p => `<button class="btn" data-name="${esc(p.name)}"${have.has(p.name.toLowerCase()) ? " disabled" : ""}>
+      <span class="nm">${esc(p.name)}${have.has(p.name.toLowerCase()) ? " ✓" : ""}</span><small>${esc(p.alliance ? "[" + p.alliance + "] " : "")}${APPROVED.has(p.status) ? "approved" : esc(p.status || "")}</small></button>`).join("")
+    : `<p class="hint" style="margin:0">${$("suKid").value ? (firebaseConfig.apiKey ? "No sign-ups in this kingdom yet." : "Sign-ups aren't connected on this site.") : "Type a kingdom number to list its KvK sign-ups."}</p>`;
+}
+$("suList").addEventListener("click", e => {
+  const b = e.target.closest("button[data-name]"); if (!b || b.disabled) return;
+  if (addPlayer(b.dataset.name, "joiner")) { renderRoster(); renderSquads(); renderSignups(); changed(); }
+});
+$("suAll").addEventListener("click", () => {
+  const list = signups.filter(p => !$("suApproved").checked || APPROVED.has(p.status));
+  let n = 0;
+  for (const p of list) if (addPlayer(p.name, "joiner", true)) n++;
+  toast(n ? `Added ${n} player${n === 1 ? "" : "s"}` : "Everyone listed is already on the plan");
+  renderRoster(); renderSquads(); renderSignups(); if (n) changed();
+});
+$("suApproved").addEventListener("change", renderSignups);
 
 // ======================= side + view =======================
 function renderSide() {
   for (const btn of document.querySelectorAll("[data-side]")) btn.classList.toggle("on", btn.dataset.side === plan.side);
   $("ourTop").checked = plan.ourTop;
-  $("ourTop").parentElement.hidden = plan.side !== "red";
+  $("ourTopRow").hidden = plan.side !== "red";
   $("gameView").checked = plan.diamond;
-  renderSquads(); renderRoster(); renderPhases(); renderLegend();
+  renderSquads(); renderRoster(); renderPhases(); renderLegend(); renderSignups();
+}
+function refreshAll() {
+  setPlacing(null); multi.clear(); select(null); selectPlayer(null); ghost = null; renderSide(); requestDraw();
 }
 function renderLegend() {
   const counts = {};
@@ -969,28 +1249,26 @@ function renderLegend() {
     `<i style="background:${v.color}"></i><span><b style="color:var(--text)">${v.label}</b>${counts[k] > 1 ? ` ×${counts[k]}` : ""}${v.pts ? ` · ${fmt(v.pts)}/min` : ""}${v.opens === 1 ? " · 🔒 15 min" : ""}</span>`).join("")
     + Object.values(STATUS).map(s => `<i style="border:3px solid ${s.color}"></i><span>${s.icon} ${s.text}</span>`).join("");
 }
-document.querySelectorAll("[data-side]").forEach(btn => btn.addEventListener("click", () => {
-  plan.side = btn.dataset.side; renderSide(); changed();
-}));
-$("ourTop").addEventListener("change", e => { plan.ourTop = e.target.checked; changed(); });
-$("gameView").addEventListener("change", e => { plan.diamond = e.target.checked; fit(); changed(); });
+document.querySelectorAll("[data-side]").forEach(btn => btn.addEventListener("click", () => { plan.side = btn.dataset.side; renderSide(); save(); requestDraw(); }));
+$("ourTop").addEventListener("change", e => { plan.ourTop = e.target.checked; save(); requestDraw(); });
+$("gameView").addEventListener("change", e => { plan.diamond = e.target.checked; fit(); save(); });
+$("vNames").addEventListener("change", e => { view.names = e.target.checked; requestDraw(); });
+$("vMarch").addEventListener("change", e => { view.march = e.target.checked; requestDraw(); });
 
 // ======================= sharing =======================
 function planText() {
   const lines = [`🗡️ **Swordland plan** · we are ${plan.side === "blue" ? "🔵 Blue" : "🔴 Red"}`];
   PHASES.forEach((P, i) => {
     const phase = plan.phases[i];
-    const targets = BUILDINGS.filter(b => entry(b, phase).status || entry(b, phase).note);
+    const targets = BUILDINGS.filter(b => { const e = entry(b, phase); return e.status || e.note || (e.who || []).length; });
     const placed = plan.players.filter(p => phase.pos[p.id]);
     if (!targets.length && !placed.length && !phase.marks.length) return;
     lines.push("", `__**${P.name} (${P.time})**__`);
     for (const b of targets) {
-      const e = entry(b, phase), st = STATUS[e.status];
-      const who = playersIn(b, phase).map(p => p.name);
+      const e = entry(b, phase), st = STATUS[e.status], who = whoAt(b, phase).map(p => p.name);
       lines.push(`${st ? st.icon : "•"} **${nameOf(b)}**${st ? ` ${st.text.toLowerCase()}` : ""}${who.length ? ` · ${who.join(", ")}` : ""}${e.note ? ` · ${e.note}` : ""}`);
     }
-    const elsewhere = placed.filter(p => { const b = buildingAt(cityCell(phase.pos[p.id])); return !b || !targets.includes(b); });
-    if (elsewhere.length) lines.push("📍 " + elsewhere.map(p => `${p.name} → ${whereName(phase.pos[p.id])} (${xy(phase.pos[p.id])})`).join(", "));
+    if (placed.length) lines.push("🏠 " + placed.map(p => { const c = cityCell(phase.pos[p.id]); return `${p.name} ${cellName(c.c, c.r)}`; }).join(", "));
     const marks = Object.entries(MARKS).map(([t, icon]) => {
       const at = phase.marks.filter(m => m.t === t).map(m => cellName(m.c, m.r));
       return at.length ? `${icon} ${at.join(", ")}` : "";
@@ -1022,14 +1300,16 @@ $("fileInput").addEventListener("change", async e => {
   if (!f) return;
   try {
     const o = JSON.parse(await f.text());
-    plan = o && (o.v === 2 || o.v === 3) ? clean(o) : fromV1(o);
-    setPlacing(null); select(null); selectPlayer(null); renderSide(); fit(); changed(); toast("Plan opened.");
+    recordStep();
+    plan = o && o.v >= 2 ? clean(o) : fromV1(o);
+    refreshAll(); fit(); changed(); toast("Plan opened (Ctrl+Z goes back).");
   } catch { toast("That file isn't a Swordland plan."); }
 });
 $("planNew").addEventListener("click", () => {
-  if (!confirm("Clear the whole plan: players, squads, building plans, markers and arrows?")) return;
+  if (!confirm("Clear the whole plan: players, squads, building plans, markers and arrows? (Ctrl+Z can undo)")) return;
+  recordStep();
   plan = { ...blank(), side: plan.side, ourTop: plan.ourTop, diamond: plan.diamond };
-  setPlacing(null); select(null); selectPlayer(null); renderSide(); changed();
+  refreshAll(); changed();
 });
 
 // ======================= start =======================
@@ -1038,12 +1318,102 @@ $("zOut").addEventListener("click", () => zoomAt(W / 2, H / 2, 1 / 1.3));
 $("zFit").addEventListener("click", fit);
 $("sideBtn").addEventListener("click", () => $("side").classList.toggle("open"));
 window.addEventListener("resize", resize);
-window.addEventListener("keydown", e => {
-  if (e.target.matches("input, textarea, select")) return;
-  if (e.key === "Escape") { setPlacing(null); setTool("select"); select(null); selectPlayer(null); }
-  if ((e.key === "Delete" || e.key === "Backspace") && selPlayer && posOf(selPlayer)) { delete ph().pos[selPlayer.id]; selectPlayer(selPlayer, false); changed(); }
-});
+window.addEventListener("pagehide", () => { if (dirty) saveNow(); });
 resize(); fit(); renderSide(); showStatus();
+setSaved("Saved on this device ✓");
+if (JSON.stringify(plan) !== localStorage.getItem(KEY)) save();  // an older plan, brought up to date
+
+// ======================= Firebase: account + sign-ups =======================
+if (firebaseConfig.apiKey) {
+  const V = "13.4.0";
+  const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
+  const { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
+  const { getFirestore, doc, collection, onSnapshot, setDoc, getDoc, serverTimestamp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
+  const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getFirestore(app);
+
+  // ---- account ----
+  const say = (t, err) => { $("acctMsg").textContent = t; $("acctMsg").style.color = err ? "var(--bad)" : ""; };
+  const authError = err => ({
+    "auth/invalid-credential": "Wrong email or password.", "auth/wrong-password": "Wrong email or password.",
+    "auth/user-not-found": "No account with that email yet. Click Create account.", "auth/invalid-email": "That email doesn't look right.",
+    "auth/email-already-in-use": "That email already has an account. Click Sign in instead.", "auth/weak-password": "Use at least 6 characters for the password.",
+    "auth/too-many-requests": "Too many tries. Wait a few minutes and try again.", "auth/missing-password": "Type a password.",
+  }[err.code] || "Something went wrong: " + (err.code || err.message));
+  $("acctForm").addEventListener("submit", async e => {
+    e.preventDefault(); say("Signing in…");
+    try { await signInWithEmailAndPassword(auth, $("acctEmail").value.trim(), $("acctPass").value); $("acctPass").value = ""; say(""); }
+    catch (err) { say(authError(err), true); }
+  });
+  $("acctNew").onclick = async () => {
+    if (!$("acctForm").reportValidity()) return;
+    say("Creating your account…");
+    try { await createUserWithEmailAndPassword(auth, $("acctEmail").value.trim(), $("acctPass").value); $("acctPass").value = ""; say(""); }
+    catch (err) { say(authError(err), true); }
+  };
+  $("acctOutBtn").onclick = async () => { await saveNow(); await signOut(auth); say("Signed out. The plan stays saved on this device."); };
+
+  let unsubPlan = null;
+  onAuthStateChanged(auth, async user => {
+    if (unsubPlan) { unsubPlan(); unsubPlan = null; }
+    cloud = null;
+    $("acctOut").hidden = !!user; $("acctIn").hidden = !user;
+    if (!user) { setSaved("Saved on this device ✓"); return; }
+    const m = /^kingdom-(\d+)@/.exec(user.email || "");
+    $("acctWho").textContent = m ? `Kingdom #${m[1]} admin` : user.email;
+    const ref = doc(db, "users", user.uid, "maps", "swordland");
+    try {
+      await saveNow();
+      const snap = await getDoc(ref), d = snap.data();
+      const mine = JSON.stringify(plan), hasLocal = plan.players.length > 0 || plan.phases.some(P => Object.keys(P.b).length || P.marks.length || P.arrows.length);
+      if (d?.plan) {
+        // the account's plan is the one that counts; this device's plan is kept as a backup in the browser
+        if (hasLocal && d.plan !== mine) try { localStorage.setItem(KEY + "-backup", mine); } catch {}
+        plan = clean(JSON.parse(d.plan)); undoStack.length = 0; base = JSON.stringify(plan);
+        try { localStorage.setItem(KEY, base); } catch {}
+        refreshAll(); fit();
+        toast("Opened the plan saved in your account");
+      } else {
+        await setDoc(ref, { plan: mine, updatedAt: serverTimestamp() });
+        if (hasLocal) toast("Your plan is now saved to your account");
+      }
+      cloud = data => setDoc(ref, { plan: data, updatedAt: serverTimestamp() });
+      setSaved("Saved to your account ✓");
+      // stay in step with the same account open on another device or tab
+      unsubPlan = onSnapshot(ref, s => {
+        if (s.metadata.hasPendingWrites || dirty || drag || stepOpen || !s.exists()) return;
+        const incoming = s.data().plan;
+        if (!incoming || incoming === JSON.stringify(plan)) return;
+        plan = clean(JSON.parse(incoming)); base = JSON.stringify(plan);
+        try { localStorage.setItem(KEY, base); } catch {}
+        refreshAll();
+      });
+    } catch (err) {
+      console.error(err);
+      setSaved("Saved on this device only (your account couldn't be reached)", true);
+    }
+  });
+
+  // ---- sign-ups (any kingdom's sign-up list is public) ----
+  let unsubSignups = null;
+  function watchSignups(kid) {
+    if (unsubSignups) { unsubSignups(); unsubSignups = null; }
+    signups = []; renderSignups();
+    if (!kid) return;
+    try { localStorage.setItem("kvk-map-kingdom", kid); } catch {}
+    unsubSignups = onSnapshot(collection(db, "kingdoms", kid, "signups"), snap => {
+      signups = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .filter(p => p.name && p.status !== "withdrawn" && p.status !== "declined")
+        .sort((a, b) => (b.power || 0) - (a.power || 0));
+      renderSignups();
+    }, err => { console.warn("sign-ups unavailable", err); renderSignups(); });
+  }
+  $("suKid").value = urlKid || cleanKid(localStorage.getItem("kvk-map-kingdom")) || cleanKid(localStorage.getItem("kvk-kingdom"));
+  $("suKid").addEventListener("change", () => { $("suKid").value = cleanKid($("suKid").value); watchSignups($("suKid").value); });
+  watchSignups($("suKid").value);
+} else {
+  $("acctOut").hidden = true;
+  $("suKid").addEventListener("change", renderSignups);
+}
 </script>
 </body>
 </html>

@@ -249,7 +249,8 @@ const BUILDINGS = [
   ["r5", "ruin", 7, 13, 1], ["r6", "ruin", 7, 11, 1], ["r7", "ruin", 3, 9, 1], ["r8", "ruin", 3, 7, 1],
 ].map(([id, kind, c, r, s]) => ({ id, kind, c, r, s }));
 const byId = new Map(BUILDINGS.map(b => [b.id, b]));
-const SPAWNS = { blue: { c: 2, r: 2, color: "#4da3ff" }, red: { c: 12, r: 12, color: "#ff6b5e" } };  // 2 x 2 each
+const SPAWN = 4;  // each start fills a 4 x 4 corner, out to the arena's edges
+const SPAWNS = { blue: { c: 0, r: 0, color: "#4da3ff" }, red: { c: N - SPAWN, r: N - SPAWN, color: "#ff6b5e" } };
 const STATUS = {
   take:  { color: "#e8b84a", icon: "🎯", text: "Take it" },
   hold:  { color: "#57d08f", icon: "🛡️", text: "Hold it" },
@@ -473,20 +474,20 @@ function draw() {
   const px = cellPx(), u = view.u, P = ph();
   const fill = (c, r, w, h, color) => { quad(c, r, w, h); ctx.fillStyle = color; ctx.fill(); };
 
-  // the arena: an edge, then rings towards the Swordshrine (the alliance map's colours)
-  fill(-0.4, -0.4, N + 0.8, N + 0.8, "#24331f");
-  fill(0, 0, N, N, "#2d4127");
-  fill(3, 3, N - 6, N - 6, "#3d5530");
-  fill(6, 6, N - 12, N - 12, "#5a4a32");
+  // the arena: a cliff edge, then sand in rings towards the Swordshrine
+  fill(-0.4, -0.4, N + 0.8, N + 0.8, "#6e5235");
+  fill(0, 0, N, N, "#a87c4c");
+  fill(3, 3, N - 6, N - 6, "#b88a56");
+  fill(6, 6, N - 12, N - 12, "#c99a62");
 
   // starts
   for (const sp of Object.values(SPAWNS)) {
-    quad(sp.c, sp.r, 2, 2); ctx.fillStyle = sp.color + "38"; ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = sp.color; ctx.stroke();
+    quad(sp.c, sp.r, SPAWN, SPAWN); ctx.fillStyle = sp.color + "40"; ctx.fill();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = sp.color; ctx.stroke();
   }
 
   // grid
-  ctx.strokeStyle = "rgba(255,255,255,.09)"; ctx.lineWidth = 1;
+  ctx.strokeStyle = "rgba(60,35,10,.22)"; ctx.lineWidth = 1;
   ctx.beginPath();
   for (let i = 0; i <= N; i++) {
     ctx.moveTo(...toScreen(i, 0)); ctx.lineTo(...toScreen(i, N));
@@ -503,7 +504,7 @@ function draw() {
     }
   }
 
-  if (hover) { quad(hover.c, hover.r, 1, 1); ctx.fillStyle = "rgba(255,255,255,.1)"; ctx.fill(); }
+  if (hover) { quad(hover.c, hover.r, 1, 1); ctx.fillStyle = "rgba(255,255,255,.18)"; ctx.fill(); }
 
   // buildings: flat squares, like the structures on the alliance map
   const lowest = (c, r, s) => Math.max(...[[c, r], [c + s, r], [c, r + s], [c + s, r + s]].map(([a, b]) => toScreen(a, b)[1]));
@@ -528,7 +529,7 @@ function draw() {
     if (e.note && px > 18) emoji("📝", ...toScreen(b.c + 0.18, b.r + b.s - 0.18), Math.min(13, px * 0.24));
     if (k.pts && px > 16) label(nameOf(b), x, lowest(b.c + pad, b.r + pad, b.s - 2 * pad) + 8, b.s > 1 ? 12 : 11);
   }
-  for (const [side, sp] of Object.entries(SPAWNS)) label(side === plan.side ? "Our start" : "Enemy start", ...centre(sp.c, sp.r, 2), 12);
+  for (const [side, sp] of Object.entries(SPAWNS)) label(side === plan.side ? "Our start" : "Enemy start", ...centre(sp.c, sp.r, SPAWN), 13);
 
   // arrows
   const aw = Math.max(3, px * 0.08);

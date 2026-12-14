@@ -811,6 +811,40 @@ function buildHive(wx, wy) {
   toast(`Hive placed: 1 trap, ${cities.length} cities, ${banners} banners${capped || (cities.length < count ? ` (only room for ${cities.length})` : "")}`);
 }
 
+// ======================= rename on the map =======================
+// Double-click a placed piece (not the map's own buildings) to type its name right where it stands.
+const nameBox = document.createElement("input");
+nameBox.id = "nameBox"; nameBox.maxLength = 30; nameBox.autocomplete = "off"; nameBox.setAttribute("list", "signupNames");
+nameBox.style.cssText = "position:absolute;z-index:8;display:none;width:170px;padding:5px 8px;font:600 13px system-ui;border:2px solid #fbe39a;border-radius:7px;transform:translate(-50%,-50%)";
+cv.parentElement.appendChild(nameBox);
+let naming = null;
+function startRename(o) {
+  naming = o;
+  const z = TYPES[o.t].size, c = toScreen(o.x + z / 2, o.y + z / 2);
+  nameBox.style.left = Math.max(90, Math.min(W - 90, c.x)) + "px"; nameBox.style.top = Math.max(20, Math.min(H - 20, c.y)) + "px";
+  nameBox.placeholder = o.t === "city" ? "Player name" : `${TYPES[o.t].label} label`;
+  nameBox.value = o.n || ""; nameBox.style.display = "block"; nameBox.focus(); nameBox.select();
+}
+function endRename(keep) {
+  const o = naming; if (!o) return;
+  naming = null; nameBox.style.display = "none";
+  const name = nameBox.value.trim().slice(0, 30);
+  if (!keep || name === (o.n || "") || !byId.has(o.id)) return;
+  remember();
+  if (o.t === "city" && name) for (const c of layout.objects) if (c !== o && c.t === "city" && c.n === name) c.n = "";  // one city per player
+  o.n = name; select(o); changed();
+  toast(name ? `Named it ${name}` : "Name removed");
+}
+nameBox.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); endRename(true); } else if (e.key === "Escape") { e.preventDefault(); endRename(false); } e.stopPropagation(); });
+nameBox.addEventListener("blur", () => endRename(true));
+cv.addEventListener("dblclick", e => {
+  if (isAdmin === false || pendingName) return;
+  const r = cv.getBoundingClientRect(), t = tileAt(e.clientX - r.left, e.clientY - r.top), o = objAt(t.x, t.y);
+  if (o) { e.preventDefault(); startRename(o); }
+});
+// keep the box over its piece while the map moves
+const _draw = draw; draw = function () { _draw(); if (naming) { const z = TYPES[naming.t].size, c = toScreen(naming.x + z / 2, naming.y + z / 2); nameBox.style.left = c.x + "px"; nameBox.style.top = c.y + "px"; } };
+
 // ======================= tooltip + status =======================
 function showStatus(t) {
   if (t.x < 0 || t.y < 0 || t.x >= GRID || t.y >= GRID) { $("status").textContent = "Off the map"; return; }

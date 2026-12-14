@@ -39,6 +39,12 @@
   .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .tools button { text-align: left; }
   .tools .sz { float: right; opacity: .65; font-size: 11px; margin-top: 2px; }
+  .tools .blk { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; }
+  .tools .blk button { flex: 1; }
+  .tools .blk input { width: 44px; padding: 4px 5px; text-align: center; }
+  kbd { font: 11px ui-monospace, monospace; background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+  details > summary { cursor: pointer; font-weight: 600; }
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; font-size: 12px; color: var(--muted); margin-top: 6px; }
   .al { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
   .al input[type=text] { flex: 1; min-width: 0; padding: 4px 7px; }
   .al .cnt { font-size: 11px; color: var(--muted); flex: none; }
@@ -100,17 +106,35 @@
     <div class="box">
       <h3>🛠️ Build <span id="saved" class="saved"></span></h3>
       <div class="tools" id="tools">
-        <button class="btn on" data-tool="select">👆 Select / move</button>
-        <button class="btn" data-tool="erase">🧽 Erase</button>
-        <button class="btn" data-tool="city" style="grid-column:1/-1">🏠 Town centre <span class="sz">2×2</span></button>
+        <button class="btn on" data-tool="select" title="V">👆 Select</button>
+        <button class="btn" data-tool="erase" title="E">🧽 Erase</button>
+        <button class="btn" data-tool="city" style="grid-column:1/-1" title="T">🏠 Town centre <span class="sz">2×2</span></button>
+        <div class="blk"><button class="btn" data-tool="block" title="B: place a whole block of town centres in one click">🧱 Block of</button>
+          <input id="blkC" type="number" min="1" max="10" value="5" title="Columns"> × <input id="blkR" type="number" min="1" max="10" value="6" title="Rows"></div>
         <button class="btn" data-tool="rally">📍 Rally point</button>
         <button class="btn" data-tool="attack">⚔️ Attack</button>
         <button class="btn" data-tool="defend">🛡️ Defend</button>
         <button class="btn" data-tool="cellar">💰 Undercellar</button>
-        <button class="btn" data-tool="arrow" style="grid-column:1/-1">➡️ Arrow (drag on the map)</button>
-        <button class="btn" id="selAll" style="grid-column:1/-1">☑️ Select all of this squad</button>
+        <button class="btn" data-tool="arrow" style="grid-column:1/-1" title="A">➡️ Arrow (drag on the map)</button>
       </div>
-      <p class="hint">Places for the <b id="activeName">—</b> squad. Drag to move the map, scroll or pinch to zoom. <b>Shift+drag</b> selects an area, <b>Shift+click</b> adds or removes one piece; drag any selected piece to move them all, or use the <b>arrow keys</b>. <b>Ctrl+Z</b> undoes, <b>Delete</b> removes the selection, <b>Esc</b> goes back to Select. Click a building to plan it.</p>
+      <div class="row">
+        <button class="btn" id="selEvery" style="white-space:nowrap;padding:6px 6px" title="Ctrl+A: every building, piece and arrow, so you can drag the whole plan">☑️ Select all</button>
+        <button class="btn" id="selAll" style="white-space:nowrap;padding:6px 6px" title="Everything the active squad has placed in this phase">🚩 Squad</button>
+        <button class="btn" id="undoBtn" title="Undo (Ctrl+Z)" style="flex:none">↶</button>
+        <button class="btn" id="redoBtn" title="Redo (Ctrl+Y)" style="flex:none">↷</button>
+      </div>
+      <p class="hint">Places for the <b id="activeName">—</b> squad. Drag a building or piece to move it; drag empty ground to move the map.</p>
+      <details style="margin-top:6px"><summary class="hint" style="display:list-item">⌨️ Shortcuts</summary>
+        <div class="keys">
+          <kbd>Shift</kbd><span>drag a box to select an area · click to add or remove one</span>
+          <kbd>Ctrl+A</kbd><span>select everything (drag it to move the whole plan)</span>
+          <kbd>← ↑ → ↓</kbd><span>nudge the selection one tile</span>
+          <kbd>Ctrl+Z / Y</kbd><span>undo / redo</span>
+          <kbd>Delete</kbd><span>remove the selected pieces</span>
+          <kbd>V E T B A</kbd><span>select, erase, town centre, block, arrow</span>
+          <kbd>Esc</kbd><span>stop placing and clear the selection</span>
+        </div>
+      </details>
     </div>
 
     <!-- selected piece -->
@@ -121,7 +145,8 @@
         <label for="selName" class="hint" style="margin:0 0 3px">Player / label</label>
         <input id="selName" list="signupNames" autocomplete="off" maxlength="30">
       </div>
-      <div class="row"><select id="selSquad" style="flex:1"></select><button class="btn danger" id="selDel" style="flex:none">🗑️ Delete</button></div>
+      <div class="row" id="selPieceRow"><select id="selSquad" style="flex:1"></select><button class="btn danger" id="selDel" style="flex:none">🗑️ Delete</button></div>
+      <div class="row" id="selHomeRow"><button class="btn" id="selHome">↺ Put the selected buildings back</button></div>
     </div>
 
     <!-- selected building -->
@@ -144,7 +169,7 @@
         <label class="f" for="bKind">Building</label>
         <select id="bKind"></select>
       </div>
-      <div class="row"><button class="btn" id="bClose">Done</button></div>
+      <div class="row"><button class="btn" id="bHome" title="Move it back to where it starts">↺ Put it back</button><button class="btn" id="bClose">Done</button></div>
     </div>
 
     <div class="box">
@@ -172,6 +197,7 @@
       <label class="chk" id="ourTopRow"><input id="ourTop" type="checkbox"> Turn the map so our start is where blue's is</label>
       <label class="chk"><input id="vDiamond" type="checkbox" checked> Diamond view (like in-game)</label>
       <label class="chk"><input id="vNames" type="checkbox" checked> Names</label>
+      <div class="row" id="homeAllRow"><button class="btn" id="homeAll">↺ Put every building back where it starts</button></div>
       <div class="legend" style="margin-top:8px" id="legend"></div>
     </div>
 
@@ -189,7 +215,7 @@
         <div class="row" style="margin:0"><span class="hint" style="flex:1;margin:0">Signed in as <b id="acctWho"></b>.</span><button class="btn" id="acctOutBtn" style="flex:none">Sign out</button></div>
       </div>
       <div id="acctMsg" class="hint"></div>
-      <div class="row"><button class="btn" id="copyPlan">📋 Copy plan for Discord</button></div>
+      <div class="row"><button class="btn" id="copyPlan">📋 Copy for Discord</button><button class="btn" id="savePic" title="Save the whole map as a picture">📷 Picture</button></div>
       <div class="row">
         <button class="btn" id="fileSave" title="Download this plan as a file">⬇ Download</button>
         <button class="btn" id="fileOpen" title="Open a plan file">⬆ Open file</button>
@@ -198,11 +224,11 @@
       </div>
     </div>
 
-    <div class="box">
-      <h3>📖 The event</h3>
-      <p class="hint" style="margin:0"><b>Phase 1</b> (0–15 min): Sanctums, Abbeys, Bell Tower and Royal Stables are open. <b>Phase 2</b> (15 min): the Swordshrine, Hall of Reformation and Mercenary Camp open, and Undercellars start to appear (more at 20 min). Each side has 30 players plus 10 substitutes.</p>
-      <p class="hint">Building sizes follow the kingdom map (6×6, ruins 2×2). Which of the four buff buildings is which is my best guess from the arena picture: if one's wrong, click it and change <i>Building</i>.</p>
-    </div>
+    <details class="box">
+      <summary>📖 The event</summary>
+      <p class="hint"><b>Phase 1</b> (0–15 min): Sanctums, Abbeys, Bell Tower and Royal Stables are open. <b>Phase 2</b> (15 min): the Swordshrine, Hall of Reformation and Mercenary Camp open, and Undercellars start to appear (more at 20 min). Each side has 30 players plus 10 substitutes.</p>
+      <p class="hint">Building sizes follow the kingdom map (6×6, ruins 2×2). Which of the four buff buildings is which is my best guess from the arena picture: if one's wrong, click it and change <i>Building</i>. If a building stands in the wrong place, drag it.</p>
+    </details>
   </aside>
 
   <div id="stage">
@@ -268,8 +294,10 @@ const STRUCTS = [
   ["r5", "ruin", 7, 13, 1], ["r6", "ruin", 7, 11, 1], ["r7", "ruin", 3, 9, 1], ["r8", "ruin", 3, 7, 1],
 ].map(([id, kind, c, r, s]) => {
   const size = kind === "ruin" ? 2 : 6, cx = (c + s / 2) * SQ, cy = (r + s / 2) * SQ;
-  return { id, kind, size, x1: cx - size / 2, y1: cy - size / 2, x2: cx + size / 2, y2: cy + size / 2 };
+  const b = { id, kind, size, hx: cx - size / 2, hy: cy - size / 2 };  // hx, hy = where it starts
+  setB(b, b.hx, b.hy); return b;
 });
+function setB(b, x, y) { b.x1 = x; b.y1 = y; b.x2 = x + b.size; b.y2 = y + b.size; }
 const structById = new Map(STRUCTS.map(b => [b.id, b]));
 const STARTS = { blue: { x1: 0, y1: 0, color: "#4da3ff" }, red: { x1: GRID - START, y1: GRID - START, color: "#ff6b5e" } };
 const STATUS = {
@@ -286,11 +314,11 @@ const squareName = (x, y) => String.fromCharCode(65 + Math.floor(x / SQ)) + (Mat
 // ======================= plan state =======================
 // phases[i] = { objects: [{id, t, x, y, a, n}], b: {buildingId: {status, note}}, arrows: [{x1, y1, x2, y2, c}] }
 const blankPhase = () => ({ objects: [], b: {}, arrows: [] });
-let layout = { v: 5, side: "blue", ourTop: true, phase: 0, squads: [], names: {}, kinds: {}, phases: [blankPhase(), blankPhase(), blankPhase()] };
+let layout = { v: 5, side: "blue", ourTop: true, phase: 0, squads: [], names: {}, kinds: {}, pos: {}, phases: [blankPhase(), blankPhase(), blankPhase()] };
 let nextId = 1;
 const byId = new Map();
 const occ = new Int32Array(GRID * GRID);
-let active = null, selected = null, selB = null, multi = new Set(), tool = "select", pendingName = null;
+let active = null, selected = null, selB = null, multi = new Set(), multiB = new Set(), allSel = false, tool = "select", pendingName = null;
 const hidden = new Set();
 const view = { cx: GRID / 2, cy: GRID / 2, s: 8, diamond: true, names: true };
 const cur = () => layout.phases[layout.phase];
@@ -315,14 +343,66 @@ function stamp(o, v) {
 function addObj(t, x, y, a, n = "") { const o = { id: nextId++, t, x, y, a, n }; objects().push(o); byId.set(o.id, o); stamp(o, o.id); return o; }
 function delObj(o) { stamp(o, 0); byId.delete(o.id); cur().objects = objects().filter(p => p !== o); multi.delete(o); if (selected === o) selected = null; }
 function moveObj(o, x, y) { stamp(o, 0); o.x = x; o.y = y; stamp(o, o.id); }
-function groupBlocked(objs, dx, dy) {
-  const ids = new Set(objs.map(o => o.id));
-  for (const o of objs) { const w = whyBlocked(o.t, o.x + dx, o.y + dy, ids); if (w) return w; }
-  return null;
-}
 function moveGroup(objs, dx, dy) {
   for (const o of objs) stamp(o, 0);
   for (const o of objs) { o.x += dx; o.y += dy; stamp(o, o.id); }
+}
+// ---- the selection: pieces and buildings together ----
+// allSel = "Select all": every building, plus every piece and arrow in every phase, moved as one.
+const selPieces = () => multi.size || multiB.size ? [...multi] : selected ? [selected] : [];
+const selBuildings = () => multi.size || multiB.size ? [...multiB] : selB ? [selB] : [];
+const hasSel = () => !!(selected || selB || multi.size || multiB.size);
+function clearSel() { selected = null; selB = null; multi.clear(); multiB.clear(); allSel = false; }
+function tidySel() {  // one thing in the multi-selection = a plain selection
+  allSel = false;
+  if (multi.size + multiB.size === 1) { selected = [...multi][0] || null; selB = [...multiB][0] || null; multi.clear(); multiB.clear(); }
+}
+function whyBlockedB(b, x, y, ids = new Set(), bs = new Set([b])) {
+  const x2 = x + b.size, y2 = y + b.size;
+  if (x < 0 || y < 0 || x2 > GRID || y2 > GRID) return "off the arena";
+  for (const o of STRUCTS) if (!bs.has(o) && overlaps(x, y, x2, y2, o)) return `the ${nameOf(o)}`;
+  for (let yy = y; yy < y2; yy++) for (let xx = x; xx < x2; xx++) { const k = occ[yy * GRID + xx]; if (k && !ids.has(k)) return "a town centre or marker is in the way"; }
+  return null;
+}
+function everythingFits(dx, dy) {
+  const inside = (x, y, z) => x >= 0 && y >= 0 && x + z <= GRID && y + z <= GRID;
+  if (!STRUCTS.every(b => inside(b.x1 + dx, b.y1 + dy, b.size))) return false;
+  for (const P of layout.phases) {
+    if (!P.objects.every(o => inside(o.x + dx, o.y + dy, TYPES[o.t].size))) return false;
+    if (!P.arrows.every(a => inside(a.x1 + dx, a.y1 + dy, 1) && inside(a.x2 + dx, a.y2 + dy, 1))) return false;
+  }
+  return true;
+}
+function selBlocked(objs, bs, dx, dy) {
+  if (allSel) return everythingFits(dx, dy) ? null : "that would push something off the arena";
+  const ids = new Set(objs.map(o => o.id)), bset = new Set(bs);
+  for (const o of objs) { const w = whyBlocked(o.t, o.x + dx, o.y + dy, ids, occ, bset); if (w) return w; }
+  for (const b of bs) { const w = whyBlockedB(b, b.x1 + dx, b.y1 + dy, ids, bset); if (w) return w; }
+  return null;
+}
+function savePos(b) { if (b.x1 === b.hx && b.y1 === b.hy) delete layout.pos[b.id]; else layout.pos[b.id] = [b.x1, b.y1]; }
+// Buildings stand in every phase: anything in another phase that's now in the way steps aside.
+function clearOtherPhases() {
+  let moved = false;
+  layout.phases.forEach((P, i) => {
+    if (i === layout.phase) return;
+    const before = JSON.stringify(P.objects); P.objects = settle(P.objects);
+    if (JSON.stringify(P.objects) !== before) moved = true;
+  });
+  if (moved) toast("Pieces in other phases that were in the way moved to the nearest free spot");
+}
+function moveSel(objs, bs, dx, dy) {
+  if (allSel) {
+    for (const b of STRUCTS) { setB(b, b.x1 + dx, b.y1 + dy); savePos(b); }
+    for (const P of layout.phases) {
+      for (const o of P.objects) { o.x += dx; o.y += dy; }
+      for (const a of P.arrows) { a.x1 += dx; a.y1 += dy; a.x2 += dx; a.y2 += dy; }
+    }
+    rebuildIndex(); return;
+  }
+  moveGroup(objs, dx, dy);
+  for (const b of bs) { setB(b, b.x1 + dx, b.y1 + dy); savePos(b); }
+  if (bs.length) clearOtherPhases();
 }
 function rebuildIndex() {
   occ.fill(0); byId.clear();
@@ -332,11 +412,11 @@ const objAt = (x, y) => (x >= 0 && y >= 0 && x < GRID && y < GRID) ? byId.get(oc
 const structAt = (x, y) => STRUCTS.find(r => x >= r.x1 && x < r.x2 && y >= r.y1 && y < r.y2) || null;
 
 // Why a piece can't go here (null = it can)
-function whyBlocked(t, x, y, ignore = 0, grid = occ) {
+function whyBlocked(t, x, y, ignore = 0, grid = occ, ignoreB = null) {
   const s = TYPES[t].size, x2 = x + s, y2 = y + s;
   const ignored = typeof ignore === "number" ? id => id === ignore : id => ignore.has(id);
   if (x < 0 || y < 0 || x2 > GRID || y2 > GRID) return "off the arena";
-  for (const b of STRUCTS) if (overlaps(x, y, x2, y2, b)) return `the ${nameOf(b)}`;
+  for (const b of STRUCTS) if (!ignoreB?.has(b) && overlaps(x, y, x2, y2, b)) return `the ${nameOf(b)}`;
   for (let yy = y; yy < y2; yy++) for (let xx = x; xx < x2; xx++) {
     const k = grid[yy * GRID + xx];
     if (k && !ignored(k)) return "something is already there";
@@ -399,8 +479,15 @@ function unpack(d) {
   for (const [id, v] of Object.entries(d.kinds || {})) { const b = structById.get(id); if (b && KINDS[v] && (v === "ruin") === (b.kind === "ruin")) kinds[id] = v; }
   layout = {
     v: 5, side: d.side === "red" ? "red" : "blue", ourTop: d.ourTop !== false, phase: [0, 1, 2].includes(d.phase) ? d.phase : 0,
-    squads, names, kinds, phases: [0, 1, 2].map(() => blankPhase()),
+    squads, names, kinds, pos: {}, phases: [0, 1, 2].map(() => blankPhase()),
   };
+  // where buildings were dragged to (a building that would overlap another goes back to its start)
+  for (const [id, v] of Object.entries(d.pos || {})) {
+    const b = structById.get(id);
+    if (b && Array.isArray(v) && Number.isInteger(v[0]) && Number.isInteger(v[1]) && v[0] >= 0 && v[1] >= 0 && v[0] + b.size <= GRID && v[1] + b.size <= GRID) layout.pos[id] = [v[0], v[1]];
+  }
+  for (const b of STRUCTS) { const p = layout.pos[b.id]; setB(b, p ? p[0] : b.hx, p ? p[1] : b.hy); }
+  for (const b of STRUCTS) if (layout.pos[b.id] && STRUCTS.some(o => o !== b && overlaps(b.x1, b.y1, b.x2, b.y2, o))) { delete layout.pos[b.id]; setB(b, b.hx, b.hy); }
   if (typeof d.diamond === "boolean") view.diamond = d.diamond;
   (Array.isArray(d.phases) ? d.phases : []).slice(0, 3).forEach((ph, i) => {
     if (!ph) return;
@@ -417,23 +504,28 @@ function unpack(d) {
     P.arrows = (Array.isArray(ph.arrows) ? ph.arrows : []).filter(a => a && [a.x1, a.y1, a.x2, a.y2].every(v => Number.isFinite(v) && v >= 0 && v <= GRID)).slice(0, 100)
       .map(a => ({ x1: Math.round(a.x1), y1: Math.round(a.y1), x2: Math.round(a.x2), y2: Math.round(a.y2), c: /^#[0-9a-f]{6}$/i.test(a.c) ? a.c : "#e8b84a" }));
   });
-  selected = null; selB = null; multi.clear();
+  clearSel();
   if (!squad(active)) active = layout.squads[0]?.id || null;
   rebuildIndex();
 }
 const pack = () => ({
   v: 5, side: layout.side, ourTop: layout.ourTop, diamond: view.diamond, phase: layout.phase,
-  squads: layout.squads.map(({ id, name, color }) => ({ id, name, color })), names: layout.names, kinds: layout.kinds,
+  squads: layout.squads.map(({ id, name, color }) => ({ id, name, color })), names: layout.names, kinds: layout.kinds, pos: layout.pos,
   phases: layout.phases.map(P => ({ objects: P.objects.map(({ t, x, y, a, n }) => ({ t, x, y, a, n: n || "" })), b: P.b, arrows: P.arrows })),
 });
 
 // ======================= undo + save =======================
 const history = [];
 const snapshot = () => JSON.stringify(pack());
-function remember() { history.push(snapshot()); if (history.length > 80) history.shift(); }
+const future = [];
+function remember() { history.push(snapshot()); if (history.length > 80) history.shift(); future.length = 0; }
 function undo() {
   if (!history.length) return toast("Nothing to undo");
-  unpack(JSON.parse(history.pop())); changed(); toast("Undone");
+  future.push(snapshot()); unpack(JSON.parse(history.pop())); changed(); toast("Undone");
+}
+function redo() {
+  if (!future.length) return toast("Nothing to redo");
+  history.push(snapshot()); unpack(JSON.parse(future.pop())); changed(); toast("Redone");
 }
 let dirty = false, saveTimer = null;
 function changed(save = true) {
@@ -495,7 +587,7 @@ function draw() {
     g.globalAlpha = isOpen(b) ? 1 : .45; g.fillStyle = kindOf(b).color; g.fillRect(b.x1, b.y1, b.size, b.size); g.globalAlpha = 1;
     g.strokeStyle = "rgba(0,0,0,.55)"; g.lineWidth = 1 / s; g.strokeRect(b.x1, b.y1, b.size, b.size);
     if (st) { g.strokeStyle = st.color; g.lineWidth = Math.max(2.5, s * .3) / s; g.strokeRect(b.x1 + .15, b.y1 + .15, b.size - .3, b.size - .3); }
-    if (b === selB) { g.strokeStyle = "#fbe39a"; g.lineWidth = 3 / s; g.strokeRect(b.x1 - .4, b.y1 - .4, b.size + .8, b.size + .8); }
+    if (b === selB || multiB.has(b)) { g.strokeStyle = "#fbe39a"; g.lineWidth = 3 / s; g.strokeRect(b.x1 - .4, b.y1 - .4, b.size + .8, b.size + .8); }
   }
 
   // pieces
@@ -518,9 +610,9 @@ function draw() {
   }
   if (ghost?.group) {
     g.fillStyle = ghost.why ? "rgba(255,80,70,.5)" : "rgba(87,208,143,.5)";
-    for (const p of ghost.group) { const z = TYPES[p.t].size; g.fillRect(p.x, p.y, z, z); }
+    for (const p of ghost.group) g.fillRect(p.x, p.y, p.z, p.z);
   } else if (ghost) {
-    const z = TYPES[ghost.t].size;
+    const z = ghost.z || TYPES[ghost.t].size;
     g.fillStyle = ghost.why ? "rgba(255,80,70,.55)" : "rgba(87,208,143,.55)"; g.fillRect(ghost.x, ghost.y, z, z);
   }
 
@@ -529,6 +621,11 @@ function draw() {
   const k = view.diamond ? Math.SQRT1_2 : 1;
   const aw = Math.max(3, s * .4);
   for (const a of P.arrows) { const p = toScreen(a.x1 + .5, a.y1 + .5), q = toScreen(a.x2 + .5, a.y2 + .5); arrowLine(p.x, p.y, q.x, q.y, a.c, aw); }
+  if (allSel && drag?.mode === "group" && ghost && !ghost.why) {  // arrows ride along with Select all
+    g.globalAlpha = .5;
+    for (const a of P.arrows) { const p = toScreen(a.x1 + ghost.dx + .5, a.y1 + ghost.dy + .5), q = toScreen(a.x2 + ghost.dx + .5, a.y2 + ghost.dy + .5); arrowLine(p.x, p.y, q.x, q.y, a.c, aw); }
+    g.globalAlpha = 1;
+  }
   if (drag?.mode === "arrow" && drag.to) {
     const p = toScreen(drag.t0.x + .5, drag.t0.y + .5), q = toScreen(drag.to.x + .5, drag.to.y + .5);
     g.globalAlpha = .7; arrowLine(p.x, p.y, q.x, q.y, squad(active)?.color || "#e8b84a", aw); g.globalAlpha = 1;
@@ -623,6 +720,14 @@ const tileAt = (sx, sy) => { const w = toWorld(sx, sy); return { x: Math.floor(w
 const onArena = t => t.x >= 0 && t.y >= 0 && t.x < GRID && t.y < GRID;
 const placeType = () => TYPES[tool] ? tool : (pendingName ? "city" : null);
 function placePos(t, wx, wy) { const z = TYPES[t].size; return { x: Math.round(wx - z / 2), y: Math.round(wy - z / 2) }; }
+const blockSize = id => Math.max(1, Math.min(10, parseInt($(id).value, 10) || 1));
+function blockGhost(wx, wy) {  // a block of town centres, side by side, centred on the pointer
+  const c = blockSize("blkC"), r = blockSize("blkR"), x0 = Math.round(wx - c), y0 = Math.round(wy - r), group = [];
+  for (let j = 0; j < r; j++) for (let i = 0; i < c; i++) group.push({ t: "city", x: x0 + i * 2, y: y0 + j * 2, z: 2 });
+  let why = null;
+  for (const p of group) if ((why = whyBlocked("city", p.x, p.y))) break;
+  return { group, why };
+}
 
 cv.addEventListener("pointerdown", e => {
   try { cv.setPointerCapture(e.pointerId); } catch {}
@@ -632,12 +737,13 @@ cv.addEventListener("pointerdown", e => {
     const [a, b] = [...pts.values()];
     pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: view.s }; drag = null; return;
   }
-  const t = tileAt(sx, sy), o = objAt(t.x, t.y);
+  const t = tileAt(sx, sy), o = objAt(t.x, t.y), b = o ? null : structAt(t.x, t.y);
   const editing = tool === "select" && e.button === 0 && !pendingName;
+  const inGroup = (o && multi.has(o)) || (b && multiB.has(b));
   const mode = tool === "arrow" && e.button === 0 && onArena(t) ? "arrow"
-    : editing && e.shiftKey ? "box" : editing && o && multi.has(o) && multi.size > 1 ? "group" : editing && o ? "move" : "pan";
-  drag = { mode, sx, sy, lx: sx, ly: sy, moved: false, obj: o, t0: t, dx: 0, dy: 0,
-    off: o ? { x: t.x - o.x, y: t.y - o.y } : null, button: e.button };
+    : editing && e.shiftKey ? "box" : editing && inGroup ? "group" : editing && o ? "move" : editing && b ? "moveB" : "pan";
+  drag = { mode, sx, sy, lx: sx, ly: sy, moved: false, obj: o, b, t0: t, dx: 0, dy: 0,
+    off: o ? { x: t.x - o.x, y: t.y - o.y } : b ? { x: t.x - b.x1, y: t.y - b.y1 } : null, button: e.button };
 });
 cv.addEventListener("pointermove", e => {
   const r = cv.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top;
@@ -649,13 +755,19 @@ cv.addEventListener("pointermove", e => {
   const t = tileAt(sx, sy);
   hoverTile = t;
   if (drag) {
-    if (!drag.moved && Math.hypot(sx - drag.sx, sy - drag.sy) > 5) { drag.moved = true; if (drag.mode === "move" || drag.mode === "group") remember(); }
+    if (!drag.moved && Math.hypot(sx - drag.sx, sy - drag.sy) > 5) { drag.moved = true; if (["move", "moveB", "group"].includes(drag.mode)) remember(); }
     if (drag.moved && drag.mode === "group") {
-      const objs = [...multi], dx = t.x - drag.t0.x, dy = t.y - drag.t0.y;
+      const objs = selPieces(), bs = selBuildings(), dx = t.x - drag.t0.x, dy = t.y - drag.t0.y;
       if (dx !== drag.dx || dy !== drag.dy || !ghost) {
         drag.dx = dx; drag.dy = dy;
-        ghost = { group: objs.map(o => ({ t: o.t, x: o.x + dx, y: o.y + dy })), why: groupBlocked(objs, dx, dy) };
+        ghost = { dx, dy, why: selBlocked(objs, bs, dx, dy), group: [
+          ...objs.filter(o => !hidden.has(o.a)).map(o => ({ x: o.x + dx, y: o.y + dy, z: TYPES[o.t].size })),
+          ...bs.map(b => ({ x: b.x1 + dx, y: b.y1 + dy, z: b.size }))] };
       }
+    }
+    if (drag.moved && drag.mode === "moveB") {
+      const b = drag.b, nx = t.x - drag.off.x, ny = t.y - drag.off.y;
+      ghost = { z: b.size, x: nx, y: ny, why: whyBlockedB(b, nx, ny) };
     }
     if (drag.moved && drag.mode === "pan") {
       const a = -ang(), dx = (sx - drag.lx) / view.s, dy = (sy - drag.ly) / view.s;
@@ -668,7 +780,8 @@ cv.addEventListener("pointermove", e => {
     drag.lx = sx; drag.ly = sy; showStatus(t); hideTip(); requestDraw(); return;
   }
   const pt = placeType();
-  if (pt) { const p = placePos(pt, t.wx, t.wy); ghost = { t: pt, ...p, why: whyBlocked(pt, p.x, p.y) }; }
+  if (tool === "block" && !pendingName) ghost = blockGhost(t.wx, t.wy);
+  else if (pt) { const p = placePos(pt, t.wx, t.wy); ghost = { t: pt, ...p, why: whyBlocked(pt, p.x, p.y) }; }
   else ghost = null;
   showStatus(t); showTip(e, t); requestDraw();
 });
@@ -684,26 +797,33 @@ function endPointer(e) {
     requestDraw(); return;
   }
   if (d.mode === "box") {
-    if (!d.moved) { if (d.obj) { multi.has(d.obj) ? multi.delete(d.obj) : multi.add(d.obj); if (selected && !multi.has(selected)) multi.add(selected); selected = null; } }
-    else {
+    if (selected) multi.add(selected);
+    if (selB) multiB.add(selB);
+    selected = null; selB = null;
+    if (!d.moved) {
+      if (d.obj) multi.has(d.obj) ? multi.delete(d.obj) : multi.add(d.obj);
+      else if (d.b) multiB.has(d.b) ? multiB.delete(d.b) : multiB.add(d.b);
+    } else {
       const x1 = Math.min(d.sx, d.lx), x2 = Math.max(d.sx, d.lx), y1 = Math.min(d.sy, d.ly), y2 = Math.max(d.sy, d.ly);
-      for (const o of objects()) {
-        if (hidden.has(o.a)) continue;
-        const z = TYPES[o.t].size, c = toScreen(o.x + z / 2, o.y + z / 2);
-        if (c.x >= x1 && c.x <= x2 && c.y >= y1 && c.y <= y2) multi.add(o);
-      }
-      if (selected) { multi.add(selected); selected = null; }
+      const inBox = (x, y) => { const c = toScreen(x, y); return c.x >= x1 && c.x <= x2 && c.y >= y1 && c.y <= y2; };
+      for (const o of objects()) { const z = TYPES[o.t].size; if (!hidden.has(o.a) && inBox(o.x + z / 2, o.y + z / 2)) multi.add(o); }
+      for (const b of STRUCTS) if (inBox(b.x1 + b.size / 2, b.y1 + b.size / 2)) multiB.add(b);
     }
-    if (multi.size === 1) { selected = [...multi][0]; multi.clear(); }
-    selB = null; renderSide(); requestDraw(); return;
+    tidySel(); renderSide(); requestDraw(); return;
   }
   if (d.mode === "group" && d.moved) {
-    const gh = ghost; ghost = null; const objs = [...multi];
-    if (gh && !gh.why && (d.dx || d.dy) && objs.every(o => byId.get(o.id) === o)) { moveGroup(objs, d.dx, d.dy); changed(); }
+    const gh = ghost; ghost = null; const objs = selPieces(), bs = selBuildings();
+    if (gh && !gh.why && (d.dx || d.dy) && objs.every(o => byId.get(o.id) === o)) { moveSel(objs, bs, d.dx, d.dy); changed(); }
     else { history.pop(); if (gh?.why) toast(`Can't move there: ${gh.why}`); requestDraw(); }
     return;
   }
-  if (d.mode === "group" && !d.moved) { select(d.obj); return; }
+  if (d.mode === "group" && !d.moved) { d.obj ? select(d.obj) : selectBuilding(d.b); return; }
+  if (d.mode === "moveB" && d.moved) {
+    const gh = ghost; ghost = null;
+    if (gh && !gh.why) { setB(d.b, gh.x, gh.y); savePos(d.b); clearOtherPhases(); selectBuilding(d.b); changed(); }
+    else { history.pop(); toast(gh ? `Can't move there: ${gh.why}` : "Not moved"); requestDraw(); }
+    return;
+  }
   if (d.mode === "move" && d.moved) {
     const gh = ghost; ghost = null;
     if (gh && !gh.why && byId.get(d.obj.id) === d.obj) { moveObj(d.obj, gh.x, gh.y); selected = d.obj; selB = null; changed(); }
@@ -731,6 +851,14 @@ function click(sx, sy) {
   if (tool === "arrow") return;
   if (o) return select(o);
   if (!ensureSquad()) return;
+  if (tool === "block") {
+    const bl = blockGhost(t.wx, t.wy);
+    if (bl.why) return toast(`Can't place the block here: ${bl.why}`);
+    remember(); clearSel();
+    for (const p of bl.group) multi.add(addObj("city", p.x, p.y, active));
+    tidySel(); setTool("select"); changed();
+    return toast(`Placed ${bl.group.length} town centres for ${squad(active).name}. They're selected: drag to move them`);
+  }
   const p = placePos(tool, t.wx, t.wy), why = whyBlocked(tool, p.x, p.y);
   if (why) return toast(`Can't place here: ${why}`);
   remember(); const n = addObj(tool, p.x, p.y, active); if (tool !== "city") selected = n; changed();
@@ -776,6 +904,7 @@ function showTip(e, t) {
     html = `<b>${esc(k.icon + " " + nameOf(b))}</b><br><span class="hint">${b.size}×${b.size}${k.pts ? ` · ${fmt(k.pts)} pts/min` : ""}${isOpen(b) ? "" : " · 🔒 opens at 15 min"}</span>`;
     if (st) html += `<br>${st.icon} ${st.text}`;
     if (e2.note) html += `<br>📝 ${esc(e2.note)}`;
+    if (tool === "select") html += `<br><span class="hint">Click to plan it · drag to move it</span>`;
   }
   const tip = $("tip");
   if (!html) return hideTip();
@@ -834,7 +963,7 @@ $("alList").addEventListener("click", e => {
   for (const P of layout.phases) P.objects = P.objects.filter(o => o.a !== a.id);
   layout.squads = layout.squads.filter(x => x !== a);
   if (active === a.id) active = layout.squads[0]?.id || null;
-  multi.clear(); selected = null; rebuildIndex(); changed();
+  clearSel(); rebuildIndex(); changed();
 });
 
 function renderSide() {
@@ -851,14 +980,18 @@ function renderSide() {
   }
   $("activeName").textContent = squad(active)?.name || "—";
   // selection
-  const o = selected && byId.has(selected.id) ? selected : null;
-  $("selBox").hidden = !o && !multi.size;
-  $("selNameRow").hidden = !!multi.size;
-  if (multi.size) {
+  const o = selected && byId.has(selected.id) ? selected : null, many = multi.size + multiB.size;
+  $("selBox").hidden = !o && !many;
+  $("selNameRow").hidden = !!many;
+  $("selPieceRow").hidden = !o && !multi.size;
+  $("selHomeRow").hidden = ![...multiB].some(b => layout.pos[b.id]);
+  if (many) {
     const n = {}; for (const p of multi) n[p.t] = (n[p.t] || 0) + 1;
-    $("selTitle").textContent = `${multi.size} pieces selected`;
-    $("selInfo").innerHTML = Object.entries(n).map(([t, c]) => `${c} ${TYPES[t].label.toLowerCase()}${c > 1 ? "s" : ""}`).join(", ")
-      + `<br>Drag any of them to move them all together, or use the arrow keys.`;
+    const parts = Object.entries(n).map(([t, c]) => `${c} ${TYPES[t].label.toLowerCase()}${c > 1 ? "s" : ""}`);
+    if (multiB.size) parts.push(`${multiB.size} building${multiB.size > 1 ? "s" : ""}`);
+    $("selTitle").textContent = allSel ? "☑️ Everything selected" : `${many} selected`;
+    $("selInfo").innerHTML = parts.join(", ")
+      + (allSel ? `<br>Drag anything to move the whole plan (every phase and arrow comes along), or use the arrow keys.` : `<br>Drag any of them to move them all together, or use the arrow keys.`);
     const als = new Set([...multi].map(p => p.a));
     $("selSquad").innerHTML = (als.size > 1 ? `<option value="">Mixed squads…</option>` : "")
       + layout.squads.map(a => `<option value="${esc(a.id)}" ${als.size === 1 && als.has(a.id) ? "selected" : ""}>${esc(a.name)}</option>`).join("");
@@ -871,6 +1004,8 @@ function renderSide() {
     $("selName").placeholder = o.t === "city" ? "Player name" : "Label (optional)";
     $("selSquad").innerHTML = layout.squads.map(a => `<option value="${esc(a.id)}" ${a.id === o.a ? "selected" : ""}>${esc(a.name)}</option>`).join("");
   }
+  $("homeAllRow").hidden = !Object.keys(layout.pos).length;
+  $("undoBtn").disabled = !history.length; $("redoBtn").disabled = !future.length;
   renderBuilding(); renderPhases(); renderSeats(); renderFind();
   for (const btn of document.querySelectorAll("[data-side]")) btn.classList.toggle("on", btn.dataset.side === layout.side);
   $("ourTop").checked = layout.ourTop; $("ourTopRow").hidden = layout.side !== "red";
@@ -887,37 +1022,62 @@ $("selSquad").onchange = () => {
   if (!objs.length || !a) return; remember(); for (const o of objs) o.a = a; changed();
 };
 function deleteSelection() {
-  const objs = multi.size ? [...multi] : selected ? [selected] : []; if (!objs.length) return;
+  const objs = selPieces(); if (!objs.length) return toast(hasSel() ? "Buildings can't be deleted: drag them where they belong" : "Nothing selected");
   if (objs.length > 1 && !confirm(`Delete ${objs.length} pieces? (Ctrl+Z can undo)`)) return;
-  remember(); for (const o of objs) delObj(o); multi.clear(); changed();
+  remember(); for (const o of objs) delObj(o); clearSel(); changed();
 }
 $("selDel").onclick = deleteSelection;
 function selectSquad() {
   const a = squad(active); if (!a) return toast("Add a squad first");
   setTool("select");
-  multi = new Set(objects().filter(o => o.a === a.id)); selected = null; selB = null;
-  if (multi.size === 1) { selected = [...multi][0]; multi.clear(); }
+  clearSel(); multi = new Set(objects().filter(o => o.a === a.id)); tidySel();
   toast(multi.size || selected ? `Selected all of ${a.name}. Drag any of them to move` : `${a.name} has nothing placed in ${PHASES[layout.phase].name}`);
   renderSide(); requestDraw();
 }
 $("selAll").onclick = selectSquad;
-function select(o) { selected = o; selB = null; multi.clear(); renderSide(); requestDraw(); if (o && window.innerWidth <= 800) $("side").classList.add("open"); }
+function selectAll() {
+  setTool("select"); setPending(null);
+  clearSel(); multi = new Set(objects()); multiB = new Set(STRUCTS); allSel = true;
+  toast("Everything is selected: drag any building or piece to move the whole plan");
+  renderSide(); requestDraw();
+}
+$("selEvery").onclick = selectAll;
+$("undoBtn").onclick = undo;
+$("redoBtn").onclick = redo;
+function putBack(bs) {
+  bs = bs.filter(b => layout.pos[b.id]); if (!bs.length) return;
+  remember();
+  const moving = new Set(bs);
+  for (const b of bs) {
+    const clash = STRUCTS.find(o => !moving.has(o) && overlaps(b.hx, b.hy, b.hx + b.size, b.hy + b.size, o));
+    if (clash) { toast(`${nameOf(b)} can't go back: the ${nameOf(clash)} is on its spot`); continue; }
+    setB(b, b.hx, b.hy); savePos(b);
+  }
+  // anything now under a building steps aside, in this phase too
+  cur().objects = settle(objects()); rebuildIndex(); clearOtherPhases();
+  clearSel(); changed();
+}
+$("selHome").onclick = () => putBack([...multiB]);
+$("bHome").onclick = () => { const b = selB; putBack([b]); selectBuilding(b); };
+$("homeAll").onclick = () => { if (confirm("Put every building back where it starts? (Ctrl+Z can undo)")) putBack([...STRUCTS]); };
+function select(o) { clearSel(); selected = o; renderSide(); requestDraw(); if (o && window.innerWidth <= 800) $("side").classList.add("open"); }
 
 // ---- buildings ----
-function selectBuilding(b) { selB = b; selected = null; multi.clear(); renderSide(); requestDraw(); if (b && window.innerWidth <= 800) $("side").classList.add("open"); }
+function selectBuilding(b) { clearSel(); selB = b; renderSide(); requestDraw(); if (b && window.innerWidth <= 800) $("side").classList.add("open"); }
 function renderBuilding() {
   const b = selB;
   $("bBox").hidden = !b;
   if (!b) return;
   const k = kindOf(b), e = entry(b);
   $("bTitle").textContent = `${k.icon} ${nameOf(b)}`;
-  $("bInfo").innerHTML = `${b.size}×${b.size} tiles · X ${b.x1} Y ${toGameY(b.y1, b.size)} · square ${squareName(b.x1 + b.size / 2, b.y1 + b.size / 2)}<br>${esc(k.info)}`
+  $("bInfo").innerHTML = `${b.size}×${b.size} tiles · X ${b.x1} Y ${toGameY(b.y1, b.size)} · square ${squareName(b.x1 + b.size / 2, b.y1 + b.size / 2)}${layout.pos[b.id] ? " · moved" : ""}<br>${esc(k.info)}`
     + (isOpen(b) ? "" : `<br><span class="warn">🔒 Not open yet in ${PHASES[layout.phase].name}.</span>`);
   if (document.activeElement !== $("bStatus")) $("bStatus").value = e.status || "";
   if (document.activeElement !== $("bNote")) $("bNote").value = e.note || "";
   if (document.activeElement !== $("bName")) $("bName").value = layout.names[b.id] || "";
   $("bName").placeholder = defaultName(b);
   $("bKindRow").hidden = b.kind === "ruin";
+  $("bHome").hidden = !layout.pos[b.id];
   $("bKind").innerHTML = Object.entries(KINDS).filter(([key]) => key !== "ruin").map(([key, v]) => `<option value="${key}">${v.icon} ${v.label}</option>`).join("");
   $("bKind").value = kindKey(b);
 }
@@ -956,7 +1116,7 @@ $("phases").addEventListener("click", e => {
     layout.phase++;
     toast(`Copied into ${PHASES[layout.phase].name}: now change what's different.`);
   } else layout.phase = +b.dataset.ph;
-  selected = null; multi.clear(); rebuildIndex(); changed();
+  clearSel(); rebuildIndex(); changed();
 });
 
 // ---- view ----
@@ -1014,19 +1174,22 @@ $("hideSeated").onchange = renderSeats;
 // ======================= keyboard =======================
 document.addEventListener("keydown", e => {
   if (e.target.matches?.("input, select, textarea")) return;
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); }
+  const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+  if (mod && (k === "y" || (k === "z" && e.shiftKey))) { e.preventDefault(); redo(); }
+  else if (mod && k === "z") { e.preventDefault(); undo(); }
   else if (e.key === "Escape") { if (pendingName) setPending(null); else setTool("select"); select(null); }
-  else if ((e.key === "Delete" || e.key === "Backspace") && (selected || multi.size)) { e.preventDefault(); deleteSelection(); }
-  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") { e.preventDefault(); selectSquad(); }
-  else if (e.key.startsWith("Arrow") && (selected || multi.size)) {
+  else if ((e.key === "Delete" || e.key === "Backspace") && hasSel()) { e.preventDefault(); deleteSelection(); }
+  else if (mod && k === "a") { e.preventDefault(); selectAll(); }
+  else if (!mod && !e.altKey && { v: "select", e: "erase", t: "city", b: "block", a: "arrow" }[k]) setTool({ v: "select", e: "erase", t: "city", b: "block", a: "arrow" }[k]);
+  else if (e.key.startsWith("Arrow") && hasSel()) {
     e.preventDefault();
     // one tile in the direction the arrow points on screen
     const v = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
     const w0 = toWorld(0, 0), w1 = toWorld(v[0], v[1]), wx = w1.x - w0.x, wy = w1.y - w0.y, m = Math.max(Math.abs(wx), Math.abs(wy));
     const dx = Math.round(wx / m), dy = Math.round(wy / m);
-    const objs = multi.size ? [...multi] : [selected], why = groupBlocked(objs, dx, dy);
+    const objs = selPieces(), bs = selBuildings(), why = selBlocked(objs, bs, dx, dy);
     if (why) return toast(`Can't move there: ${why}`);
-    remember(); moveGroup(objs, dx, dy); changed();
+    remember(); moveSel(objs, bs, dx, dy); if (selB && !multiB.size) selectBuilding(selB); changed();
   }
 });
 
@@ -1051,6 +1214,33 @@ function planText() {
 $("copyPlan").onclick = async () => {
   try { await navigator.clipboard.writeText(planText()); toast("Plan copied: paste it in Discord."); }
   catch { prompt("Copy the plan:", planText()); }
+};
+// A picture of the whole arena with a title and the squads, ready for Discord
+$("savePic").onclick = () => {
+  const keep = { cx: view.cx, cy: view.cy, s: view.s }, sel = [selected, selB, new Set(multi), new Set(multiB), allSel];
+  clearSel(); ghost = null; fitAll(); draw();
+  const head = 46, out = document.createElement("canvas");
+  out.width = cv.width; out.height = cv.height + Math.round(head * dpr);
+  const c = out.getContext("2d");
+  c.fillStyle = "#0a1018"; c.fillRect(0, 0, out.width, out.height);
+  c.drawImage(cv, 0, Math.round(head * dpr));
+  c.scale(dpr, dpr); c.textBaseline = "middle";
+  c.font = "700 17px system-ui"; c.fillStyle = "#f3ecd9";
+  const title = `🗡️ Swordland · ${PHASES[layout.phase].name} (${PHASES[layout.phase].time}) · we are ${layout.side === "blue" ? "Blue" : "Red"}`;
+  c.fillText(title, 14, head / 2);
+  let x = 14 + c.measureText(title).width + 22; c.font = "600 13px system-ui";
+  for (const a of layout.squads) {
+    const n = objects().filter(o => o.a === a.id && o.t === "city").length; if (!n && layout.squads.length > 1) continue;
+    const t = `${a.name} (${n})`, w = c.measureText(t).width;
+    if (x + w + 24 > W) break;
+    c.fillStyle = a.color; c.fillRect(x, head / 2 - 6, 12, 12); c.fillStyle = "#f3ecd9"; c.fillText(t, x + 17, head / 2); x += w + 32;
+  }
+  [selected, selB, multi, multiB, allSel] = sel; Object.assign(view, keep); requestDraw();
+  out.toBlob(blob => {
+    const l = document.createElement("a"); l.href = URL.createObjectURL(blob);
+    l.download = `swordland-${PHASES[layout.phase].name.replace(" ", "").toLowerCase()}.png`; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 1000);
+  });
+  toast("Picture saved");
 };
 $("fileSave").onclick = () => {
   const a = document.createElement("a");

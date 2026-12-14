@@ -112,6 +112,7 @@
         <button class="btn" data-tool="banner">🚩 Banner <span class="sz">1×1</span></button>
         <button class="btn" data-tool="city">🏠 City <span class="sz">2×2</span></button>
         <button class="btn" data-tool="trap">🐻 Trap <span class="sz">3×3</span></button>
+        <button class="btn" data-tool="node" style="grid-column:1/-1" title="The alliance's own resource node">⛏️ Alliance node <span class="sz">3×3</span></button>
         <button class="btn" data-tool="hive" style="grid-column:1/-1">🐝 Hive: trap + cities + banners</button>
         <button class="btn" id="selAll" style="grid-column:1/-1">☑️ Select all of this alliance</button>
       </div>
@@ -171,7 +172,7 @@
         <i style="background:linear-gradient(90deg,#e0a21a 25%,#66bb6a 25% 50%,#b0bec5 50% 75%,#42a5f5 75%)"></i><span>Bread · wood · stone · iron tiles</span>
         <i style="background:#2d4127"></i><span>Plains (HQ allowed)</span>
         <i style="background:#3d5530"></i><span>Fertile (no HQ)</span>
-        <i style="background:#5a4a32"></i><span>Ruins (no HQ, banners or traps)</span>
+        <i style="background:#5a4a32"></i><span>Ruins (no HQ, banners, traps or alliance nodes)</span>
       </div>
       <div class="admin-only">
         <div class="row"><label for="speed" style="flex:1" class="hint">March speed (tiles / minute)</label><input id="speed" type="number" min="1" max="1000" value="60" style="width:80px"></div>
@@ -235,10 +236,11 @@ const TYPES = {
   banner: { label: "Banner",      short: "B",  size: 1, reach: 3 },
   city:   { label: "City",        short: "",   size: 2, reach: 0 },
   trap:   { label: "Bear trap",   short: "T",  size: 3, reach: 0 },
+  node:   { label: "Alliance node", short: "AN", size: 3, reach: 0 },
 };
 // The most each alliance can have in-game
 const LIMITS = { hq: 1, trap: 2, city: 100, banner: 285 };
-const PLURAL = { hq: "HQ", trap: "bear traps", city: "cities", banner: "banners" };
+const PLURAL = { hq: "HQs", trap: "bear traps", city: "cities", banner: "banners", node: "alliance nodes" };
 const countOf = (a, t) => layout.objects.reduce((n, o) => n + (o.a === a && o.t === t ? 1 : 0), 0);
 // adding {type: how many} to alliance a: null if allowed, otherwise why not
 function overLimit(a, add) {
@@ -366,7 +368,7 @@ function whyBlocked(t, x, y, ignore = 0) {
     if (occ[k] && !ignored(occ[k])) return "something is already there";
     if (live.block && live.on && live.occ?.[k]) return `${live.players[live.occ[k] - 1][2] || "a player"}'s city (real server)`;
   }
-  if (t !== "city" && overlaps(x, y, x2, y2, RUINS)) return "the Ruins (no HQ, banners or traps)";
+  if (t !== "city" && overlaps(x, y, x2, y2, RUINS)) return "the Ruins (no HQ, banners, traps or alliance nodes)";
   if (t === "hq" && overlaps(x, y, x2, y2, FERTILE)) return "the Fertile ring (HQ only goes in Plains or Badlands)";
   for (const st of STRUCTS) if (overlaps(x, y, x2, y2, st.zone) && !(t === "city" && st.citiesOk)) return `${st.name}'s no-build zone`;
   return null;
@@ -934,14 +936,14 @@ function renderSide() {
       ${isAdmin ? `<input type="radio" name="activeAl" title="Place for this alliance" ${a.id === active ? "checked" : ""}>
         <input type="color" value="${esc(a.color)}"><input type="text" value="${esc(a.name)}" maxlength="30">`
         : `<span style="color:${esc(a.color)}">■</span><span style="flex:1">${esc(a.name)}</span>`}
-      <span class="cnt" title="${Object.keys(LIMITS).map(t => `${countOf(a.id, t)}/${LIMITS[t]} ${PLURAL[t]}`).join(' · ')}"${(counts[a.id] || 0) > LIMITS.city ? ' style="color:var(--bad)"' : ""}>${counts[a.id] || 0}/${LIMITS.city} 🏠</span>
+      <span class="cnt" title="${Object.keys(PLURAL).map(t => `${countOf(a.id, t)}${LIMITS[t] ? "/" + LIMITS[t] : ""} ${PLURAL[t]}`).join(' · ')}"${(counts[a.id] || 0) > LIMITS.city ? ' style="color:var(--bad)"' : ""}>${counts[a.id] || 0}/${LIMITS.city} 🏠</span>
       ${isAdmin ? `<button class="x" title="Delete alliance">✕</button>` : ""}</div>`).join("")
       : `<p class="hint">${isAdmin ? "No alliances yet. Placing anything creates one." : "Nothing has been planned yet."}</p>`;
   }
   $("activeName").textContent = alliance(active)?.name || "—";
   const al = alliance(active);
-  $("limits").innerHTML = al ? `<b style="color:${esc(al.color)}">${esc(al.name)}</b>: ` + [["hq", "🏰 HQ"], ["trap", "🐻 Traps"], ["city", "🏠 Cities"], ["banner", "🚩 Banners"]]
-    .map(([t, l]) => { const n = countOf(al.id, t); return `<span${n > LIMITS[t] ? ' class="warn"' : n === LIMITS[t] ? ' style="color:var(--good, #57d08f)"' : ""}>${l} ${n}/${LIMITS[t]}</span>`; }).join(" · ") : "";
+  $("limits").innerHTML = al ? `<b style="color:${esc(al.color)}">${esc(al.name)}</b>: ` + [["hq", "🏰 HQ"], ["trap", "🐻 Traps"], ["city", "🏠 Cities"], ["banner", "🚩 Banners"], ["node", "⛏️ Nodes"]]
+    .map(([t, l]) => { const n = countOf(al.id, t); if (!LIMITS[t]) return `${l} ${n}`; return `<span${n > LIMITS[t] ? ' class="warn"' : n === LIMITS[t] ? ' style="color:var(--good, #57d08f)"' : ""}>${l} ${n}/${LIMITS[t]}</span>`; }).join(" · ") : "";
   // selection
   const o = selected && byId.has(selected.id) ? selected : null;
   $("selBox").hidden = !o && !multi.size;
@@ -949,7 +951,7 @@ function renderSide() {
   if (multi.size) {
     const n = {}; for (const p of multi) n[p.t] = (n[p.t] || 0) + 1;
     $("selTitle").textContent = `${multi.size} pieces selected`;
-    $("selInfo").innerHTML = Object.entries(n).map(([t, c]) => `${c} ${c > 1 ? { hq: "HQs", banner: "banners", city: "cities", trap: "bear traps" }[t] : TYPES[t].label.toLowerCase()}`).join(", ")
+    $("selInfo").innerHTML = Object.entries(n).map(([t, c]) => `${c} ${c > 1 ? PLURAL[t] : TYPES[t].label.toLowerCase()}`).join(", ")
       + `<br>Drag any of them to move them all together, or use the arrow keys.`;
     const als = new Set([...multi].map(p => p.a));
     $("selAlliance").innerHTML = (als.size > 1 ? `<option value="">Mixed alliances…</option>` : "")

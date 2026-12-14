@@ -141,6 +141,7 @@
     <div class="box">
       <h3>🛡️ Alliances</h3>
       <div id="alList"></div>
+      <div id="limits" class="hint" style="margin:2px 0 0"></div>
       <div class="admin-only">
         <div class="row"><button class="btn" id="alAdd">+ Add alliance</button><button class="btn danger" id="alClear">Clear active</button></div>
         <p class="hint">The dot (●) picks which alliance you're placing for.</p>
@@ -235,6 +236,19 @@ const TYPES = {
   city:   { label: "City",        short: "",   size: 2, reach: 0 },
   trap:   { label: "Bear trap",   short: "T",  size: 3, reach: 0 },
 };
+// The most each alliance can have in-game
+const LIMITS = { hq: 1, trap: 2, city: 100, banner: 285 };
+const PLURAL = { hq: "HQ", trap: "bear traps", city: "cities", banner: "banners" };
+const countOf = (a, t) => layout.objects.reduce((n, o) => n + (o.a === a && o.t === t ? 1 : 0), 0);
+// adding {type: how many} to alliance a: null if allowed, otherwise why not
+function overLimit(a, add) {
+  for (const [t, n] of Object.entries(add)) {
+    const have = countOf(a, t);
+    if (n > 0 && LIMITS[t] && have + n > LIMITS[t])
+      return `${alliance(a)?.name || "This alliance"} can only have ${LIMITS[t]} ${LIMITS[t] === 1 ? TYPES[t].label : PLURAL[t]} (it has ${have})`;
+  }
+  return null;
+}
 const COLORS = ["#4da3ff", "#ff6b6b", "#ffd166", "#06d6a0", "#c77dff", "#f58f5b", "#5be7e0", "#ff9ff3"];
 
 // ======================= static map =======================
@@ -713,6 +727,7 @@ function click(sx, sy) {
   if (tool === "hive") return buildHive(t.wx, t.wy);
   const p = placePos(tool, t.wx, t.wy), why = whyBlocked(tool, p.x, p.y);
   if (why) return toast(`Can't place here: ${why}`);
+  const lim = overLimit(active, { [tool]: 1 }); if (lim) return toast(lim);
   remember(); const n = addObj(tool, p.x, p.y, active); if (tool !== "city") selected = n; changed();
 }
 function ensureAlliance() {
@@ -730,6 +745,7 @@ function seat(o, t) {
     ensureAlliance();
     const p = placePos("city", t.wx, t.wy), why = whyBlocked("city", p.x, p.y);
     if (why) { history.pop(); return toast(`Can't place a city here: ${why}`); }
+    const lim = overLimit(active, { city: 1 }); if (lim) { history.pop(); return toast(lim); }
     selected = addObj("city", p.x, p.y, active, name);
   }
   setPending(null); changed(); toast(`Seated ${name}`);
@@ -737,9 +753,13 @@ function seat(o, t) {
 
 // ======================= hive builder =======================
 function buildHive(wx, wy) {
-  const count = Math.max(1, Math.min(200, +$("hiveN").value || 50));
   const tp = placePos("trap", wx, wy), why = whyBlocked("trap", tp.x, tp.y);
   if (why) return toast(`Can't put the trap here: ${why}`);
+  const lim = overLimit(active, { trap: 1 }); if (lim) return toast(lim);
+  const room = LIMITS.city - countOf(active, "city");
+  if (room <= 0) return toast(overLimit(active, { city: 1 }));
+  const count = Math.max(1, Math.min(room, +$("hiveN").value || 50));
+  let capped = room < (+$("hiveN").value || 50) ? ` (capped: ${alliance(active).name} reached ${LIMITS.city} cities)` : "";
   remember();
   const aid = active, trap = addObj("trap", tp.x, tp.y, aid, "");
   const tcx = tp.x + 1.5, tcy = tp.y + 1.5;
@@ -777,6 +797,7 @@ function buildHive(wx, wy) {
         }
       }
       if (!best) break;
+      if (countOf(aid, "banner") >= LIMITS.banner) { capped = ` (stopped: ${LIMITS.banner} banners is the most an alliance can have)`; break; }
       if (best.city) { delObj(best.city); cities.splice(cities.indexOf(best.city), 1); }
       addObj("banner", best.x, best.y, aid); banners++;
       for (let y = best.y - REACH; y <= best.y + REACH; y++) if (y >= 0 && y < GRID)
@@ -787,7 +808,7 @@ function buildHive(wx, wy) {
     if (left) toast(`⚠ ${left} tiles of the hive are still outside territory, so add a banner or HQ nearby`);
   }
   selected = trap; changed();
-  toast(`Hive placed: 1 trap, ${cities.length} cities, ${banners} banners${cities.length < count ? ` (only room for ${cities.length})` : ""}`);
+  toast(`Hive placed: 1 trap, ${cities.length} cities, ${banners} banners${capped || (cities.length < count ? ` (only room for ${cities.length})` : "")}`);
 }
 
 // ======================= tooltip + status =======================
@@ -879,11 +900,14 @@ function renderSide() {
       ${isAdmin ? `<input type="radio" name="activeAl" title="Place for this alliance" ${a.id === active ? "checked" : ""}>
         <input type="color" value="${esc(a.color)}"><input type="text" value="${esc(a.name)}" maxlength="30">`
         : `<span style="color:${esc(a.color)}">■</span><span style="flex:1">${esc(a.name)}</span>`}
-      <span class="cnt">${counts[a.id] || 0} cities</span>
+      <span class="cnt" title="${Object.keys(LIMITS).map(t => `${countOf(a.id, t)}/${LIMITS[t]} ${PLURAL[t]}`).join(' · ')}"${(counts[a.id] || 0) > LIMITS.city ? ' style="color:var(--bad)"' : ""}>${counts[a.id] || 0}/${LIMITS.city} 🏠</span>
       ${isAdmin ? `<button class="x" title="Delete alliance">✕</button>` : ""}</div>`).join("")
       : `<p class="hint">${isAdmin ? "No alliances yet. Placing anything creates one." : "Nothing has been planned yet."}</p>`;
   }
   $("activeName").textContent = alliance(active)?.name || "—";
+  const al = alliance(active);
+  $("limits").innerHTML = al ? `<b style="color:${esc(al.color)}">${esc(al.name)}</b>: ` + [["hq", "🏰 HQ"], ["trap", "🐻 Traps"], ["city", "🏠 Cities"], ["banner", "🚩 Banners"]]
+    .map(([t, l]) => { const n = countOf(al.id, t); return `<span${n > LIMITS[t] ? ' class="warn"' : n === LIMITS[t] ? ' style="color:var(--good, #57d08f)"' : ""}>${l} ${n}/${LIMITS[t]}</span>`; }).join(" · ") : "";
   // selection
   const o = selected && byId.has(selected.id) ? selected : null;
   $("selBox").hidden = !o && !multi.size;
@@ -923,7 +947,10 @@ $("selName").addEventListener("input", () => {
 });
 $("selAlliance").onchange = () => {
   const objs = multi.size ? [...multi] : selected ? [selected] : [], a = $("selAlliance").value;
-  if (!objs.length || !a) return; remember(); for (const o of objs) o.a = a; changed();
+  if (!objs.length || !a) return;
+  const add = {}; for (const o of objs) if (o.a !== a) add[o.t] = (add[o.t] || 0) + 1;
+  const lim = overLimit(a, add); if (lim) { toast(lim); renderSide(); return; }
+  remember(); for (const o of objs) o.a = a; changed();
 };
 function deleteSelection() {
   const objs = multi.size ? [...multi] : selected ? [selected] : []; if (!objs.length) return;
